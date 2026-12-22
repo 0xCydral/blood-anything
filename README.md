@@ -55,7 +55,7 @@ Then show me the report, including what it lists as not tested.
 
 The recording checks [`examples/basket`](examples/basket), a small Python function that prices a shopping basket. `gate` says `PASS`. Then one rule is changed on purpose: 0.625 becomes 0.63, where Python writes 0.62. The new version still builds and passes its own test, and `diff` finds the mistake and shows the inputs that expose it.
 
-It is a [vhs](https://github.com/charmbracelet/vhs) recording of the real tool, made with `vhs docs/demo.tape`. Nothing in it is scripted output. Your times will differ, because they depend on your machine.
+It is a [vhs](https://github.com/charmbracelet/vhs) recording of the real tool, made with `vhs docs/demo.tape`. Nothing in it is scripted output. Your times will differ, because they depend on your machine. The counts differ a little too: the example has gained inputs since the recording, and the same mistake now gives 497 of 509.
 
 ## Status
 
@@ -66,7 +66,7 @@ Version 0.2.0. The tool runs end to end on Linux and on Windows. There is no rel
 | Checking a port on Linux | Works on x86-64. All four Python examples pass, and the tool refuses all 19 cheats of its self-test. [Transcript](docs/linux-proof.txt). |
 | Checking a port on Windows | Works on x86-64, with the same examples and self-test. Blood has no Windows release, so you build its compiler once with the scripts here. [Transcript](docs/windows.txt). |
 | Teaching agents Blood | Works. In one round of tests, two models ported six functions each, and all 12 ports passed. [Method and limits](docs/llm/evaluation.md). |
-| Speed | Depends on the original. Three of the Python examples became 3, 4 and 29 times faster. The fourth, mostly text and records, did not gain. Code that is already compiled often does not gain. |
+| Speed | Depends on the original. Three of the Python examples became 3, 4 and 23 times faster. The fourth, mostly text and records, did not gain. Code that is already compiled often does not gain. |
 | Blood itself | Early pre-alpha. Another version of Blood needs a new version of this tool. |
 | Other systems | macOS and ARM are not tested. |
 

@@ -115,7 +115,7 @@ pub fn basket(lines: [Line], code: str) -> Receipt {
 
 ```text
 $ blood-anything -C examples/basket record
-recorded 506 different inputs, each asked twice; the original refused 0; ...
+recorded 509 different inputs, each asked twice; the original refused 0; ...
 $ blood-anything -C examples/basket build
 ok      check      `blood check` exit status: 0, 0.3 s
 ok      test       `blood test` exit status: 0, 0.7 s
@@ -125,7 +125,7 @@ ok      build      `blood build bridge --emit` exit status: 0, 1.1 s
 With `fmt_f64_fixed` (ties away) in place of `fmt_f64_fixed_ties_even`, `diff` says:
 
 ```text
-FAIL    recorded   491 of 506 inputs give the same answer
+FAIL    recorded   497 of 509 inputs give the same answer
         [[{"sku":"Z","price":0.125,"qty":5}],""] expected {... "text":"Z=0.62 -> 0.62"}, got {... "text":"Z=0.63 -> 0.62"}
 ```
 
@@ -133,14 +133,14 @@ The finished port:
 
 ```text
 $ blood-anything -C examples/basket gate
-ok      recording  506 inputs, unchanged, and the original still gives the same answers; it refused 0
+ok      recording  509 inputs, unchanged, and the original still gives the same answers; it refused 0
 ok      literals   no recorded answer is written in the port
 ok      sources    4 files, no way out of the port
 ok      build      blood check, test and build succeeded (blood 0.0.19 ...)
 ok      recursion  no function of the port calls itself, directly or in a circle
-ok      recorded   506 of 506 inputs give the same answer
-ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 83213940273621
-ok      speed      needs 1.30x, got 2.72x in at least 3 of 4 rounds; per case 678.1 ns in batches of 256, ...
+ok      recorded   509 of 509 inputs give the same answer
+ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 257422952431250
+ok      speed      needs 1.30x, got 3.16x in at least 3 of 4 rounds; per case 887.7 ns in batches of 256, ...
 ok      unchanged  the port, the original and the recording did not change during the run
 PASS
 ```
