@@ -1,6 +1,6 @@
 //! The recording and every check the gate runs. Each check says how many inputs it really tried.
 
-use crate::blood::{Compiler, PORT_MANIFEST, build, built, link, read_bundle};
+use crate::blood::{TEST_FILE, Compiler, PORT_MANIFEST, build, built, link, read_bundle};
 use crate::host::{Fault, LOCKED_DOWN, Op, Port, decode};
 use crate::inputs::{Literals, Maker, Rng};
 use crate::original::{Answer, Original, args_json};
@@ -194,7 +194,8 @@ fn check_sources(p: &Project) -> Res<Check> {
 fn check_literals(p: &Project, cases: &[Case]) -> Res<Check> {
     const ALLOWED: usize = 3;
     let mut port = Literals::default();
-    for bytes in p.port_files()?.values() {
+    // Test files state expected answers, as they should. They are gone before the library is built.
+    for (_, bytes) in p.port_files()?.iter().filter(|(path, _)| !path.ends_with(TEST_FILE)) {
         port.read(&String::from_utf8_lossy(bytes));
     }
     let original = p.original_literals()?;
