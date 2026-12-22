@@ -1,6 +1,6 @@
 # On Windows: turns the objects from scripts/windows-compiler.sh into a native Blood compiler with its standard library.
 #   scripts\windows-compiler.ps1 -Llvm C:\LLVM -Work D:\blood-native
-# Needs the Visual Studio C++ Build Tools, a Windows SDK, Clang 16+ with lld-link, Git, and about 12 GB of free memory.
+# Needs the Visual Studio C++ Build Tools, a Windows SDK, Clang 16+ with lld-link, and Git.
 # Changes nothing outside -Work and -Install. PATH stays as it is.
 param(
   [string]$Objects = 'target\win\compiler',
@@ -8,7 +8,8 @@ param(
   [Parameter(Mandatory)][string]$Work,
   [string]$Install = "$env:LOCALAPPDATA\Programs\Blood",
   [string]$Version = '0.0.19',
-  [int]$Jobs = 4
+  [int]$Jobs = 4,
+  [switch]$Rebuild
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
@@ -35,24 +36,33 @@ if (-not (Test-Path "$src\.git")) {
 $seed = "$Work\blood0.exe"
 $rsp = "$Work\objects.rsp"
 [IO.File]::WriteAllLines($rsp, @(Get-ChildItem "$Objects\*.obj" | ForEach-Object { '"' + $_.FullName.Replace('\', '/') + '"' }))
+# Without this manifest the compiler fails in folders whose files pass 260 characters: "[lower] rejected emit: I/O errno 2".
+$manifest = (Join-Path $PSScriptRoot 'blood.manifest').Replace('\', '/')
 Step 'link the first compiler' {
   & $env:CC -fms-runtime-lib=dll -fuse-ld=lld '-Wl,/Brepro' '-Wl,/NODEFAULTLIB:libcmt' '-Wl,/STACK:8388608' '-Wl,/OPT:REF' '-Wl,/OPT:SAFEICF' '-Wl,/DEBUG:NONE' `
+    '-Wl,/MANIFEST:EMBED' "-Wl,/MANIFESTINPUT:$manifest" `
     --target=x86_64-pc-windows-msvc -o $seed "@$rsp" -lkernel32 -lsynchronization -lbcrypt -lws2_32 -llegacy_stdio_definitions -lmsvcrt -lucrt -lvcruntime
 }
 & $seed --version
 
+# The first compiler is complete. -Rebuild makes it build itself once more from the source, which takes about 9 GB of memory.
+$blood = $seed
 Push-Location $src
 try {
   Step 'load the source' { & $seed load --stage-only . }
-  Step 'build the compiler with itself' { & $seed build blood.drive.main -o "$Work\blood.exe" }
-  & "$Work\blood.exe" --version
-  Remove-Item -Recurse -Force "$Work\std-store" -ErrorAction SilentlyContinue
-  Step 'build the standard library' { & "$Work\blood.exe" build --std-store "$Work\std-store" }
+  if ($Rebuild) {
+    Step 'build the compiler with itself' { & $seed build blood.drive.main -o "$Work\blood.exe" }
+    $blood = "$Work\blood.exe"
+    & $blood --version
+  }
+  if (Test-Path "$Work\std-store") { Remove-Item -Recurse -Force "$Work\std-store" }
+  # A library only works with the very compiler that built it.
+  Step 'build the standard library' { & $blood build --std-store "$Work\std-store" }
 } finally { Pop-Location }
 
 # The layout the compiler expects: bin\blood.exe finds ..\share\blood\std-store by itself.
 New-Item -ItemType Directory -Force "$Install\bin", "$Install\share\blood" | Out-Null
-Copy-Item "$Work\blood.exe" "$Install\bin\blood.exe" -Force
+Copy-Item $blood "$Install\bin\blood.exe" -Force
 Copy-Item "$src\LICENSE" "$Install\LICENSE" -Force
 if (Test-Path "$Install\share\blood\std-store") { Remove-Item -Recurse -Force "$Install\share\blood\std-store" }
 Copy-Item -Recurse "$Work\std-store" "$Install\share\blood\std-store"

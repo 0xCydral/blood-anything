@@ -8,10 +8,10 @@ prints the same pages: `agents blood porting errors std output embedding windows
 |---|---|---|
 | `docs/llm/blood.md` | 8.0k | always, first: the language, right and wrong side by side |
 | `docs/llm/porting.md` | 9.5k | always: steps, how languages differ, tables per language, a full example |
-| `docs/llm/errors.md` | 4.3k | when the compiler or `diff` complains: search the code |
+| `docs/llm/errors.md` | 4.4k | when the compiler or `diff` complains: search the code |
 | `docs/llm/std.md` | 7.0k | when you need a std function |
 | `docs/llm/output.md` | 0.6k | when you read results by program: `--json`, causes, `next` |
-| `docs/llm/windows.md` | 0.5k | when the project runs on Windows |
+| `docs/llm/windows.md` | 0.8k | when the project runs on Windows |
 | `docs/llm/embedding.md` | 1.9k | when you call a finished port from a program |
 
 ## The loop
@@ -40,7 +40,7 @@ Lost? `blood-anything -C DIR next` reads the project and names the one next step
 5. **Embed** as in `docs/llm/embedding.md`: load once, read the trap flag after every call, keep the original as the fallback behind a setting.
 
 - **Project on Linux:** everything runs there. The library is `blood/NAME/.work/libbridge.so`.
-- **Project on Windows:** Blood itself needs Linux (another machine; WSL2 should do but is untested). Build there, check on the PC: five commands in `docs/llm/windows.md`. The library is `.work\bridge.dll`.
+- **Project on Windows:** a native compiler, linked once, or building on Linux and checking on the PC: `docs/llm/windows.md`. The library is `.work\bridge.dll`.
 
 ## Ten rules that prevent most errors
 

@@ -11,7 +11,7 @@
 - [docs/llm/errors.md](docs/llm/errors.md): Answers: what a Blood message means and what to change. Blood 0.0.19. Each `Wrong` cell was compiled and gave that code; each fix compiles.
 - [docs/llm/output.md](docs/llm/output.md): Answers: how a program or an agent reads the result. Lost the thread? `blood-anything -C DIR next` looks at the files and names the one next step.
 - [docs/llm/embedding.md](docs/llm/embedding.md): Answers: how to load Blood code from C, Rust, Python or any language with a C interface, on Linux and on Windows. Blood 0.0.19.
-- [docs/llm/windows.md](docs/llm/windows.md): Blood 0.0.19 has no Windows release. Build on any Linux x86-64 machine (a server, a cloud machine or WSL2), then check on Windows.
+- [docs/llm/windows.md](docs/llm/windows.md): Blood 0.0.19 has no Windows release. Two ways, both measured on Windows 11:
 
 ## Everything in one file
 

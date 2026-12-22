@@ -71,16 +71,8 @@ The full output is in `docs/linux-proof.txt`, `docs/linux-probe.txt` and `docs/w
 
 ## Windows
 
-Blood 0.0.19 has no Windows release, but it can write Windows code from Linux:
-
-```text
-linux$    blood-anything -C examples/isqrt build --windows bundle
-windows>  blood-anything -C examples\isqrt gate --bundle bundle
-```
-
-The PC needs the Visual Studio 2022 C++ Build Tools and a Windows SDK. It needs neither Blood nor LLVM. The bundle must
-match the port, the project file and its own hashes. That `blood check` and `blood test` passed on the other machine is
-the bundle's word, and the report says so.
+Blood 0.0.19 has no Windows release, but both ways in [docs/llm/windows.md](docs/llm/windows.md) work: a native compiler that you link once
+from objects made on Linux, or building each port on Linux and checking it here with `gate --bundle`.
 
 ## Calling a port from your program
 
