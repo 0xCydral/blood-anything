@@ -112,7 +112,7 @@ require("readline").createInterface({ input: process.stdin }).on("line", line =>
 
 **Regular expressions** do not exist in std: write a loop over `s.byte(i)`.
 
-**Floats as text:** copy `recipes/float_text.blood` into `port/src/` (`blood-anything guide float_text` prints it). It has `py_repr(x)`, `js_string(x)`, `c_g(x, 14)` for `%.14g`, `go_g(x)`, `rust_display(x)`. For a fixed number of decimals: `std.text.fmt_f64_fixed_ties_even(x, 2)` is Python, C, Lua, Rust and Go; `std.text.fmt_f64_fixed(x, 2)` rounds ties away as `toFixed` does. Both clamp at 18 decimals and write `NaN` and `inf`.
+**Floats as text:** copy `recipes/float_text.blood` into `port/src/` (`blood-anything guide float_text` prints it). It has `py_repr(x)`, `js_string(x)`, `c_g(x, 14)` for `%.14g`, `go_g(x)`, `rust_display(x)`. For a fixed number of decimals: `std.text.fmt_f64_fixed_ties_even(x, 2)` is Python, C, Lua, Rust and Go; `std.text.fmt_f64_fixed(x, 2)` rounds ties away as `toFixed` does. Both clamp at 18 decimals, write `NaN`, `inf` and `-inf`, and keep the sign of a negative zero: `-0.00`.
 
 ## When it does not pass
 

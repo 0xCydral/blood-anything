@@ -10,7 +10,7 @@ prints the same pages: `agents blood porting python javascript lua rust c go err
 |---|---|---|
 | `docs/llm/blood.md` | 7.7k | always, first: the language, right and wrong side by side |
 | `docs/llm/porting.md` | 2.9k | always: steps, settings, how languages differ |
-| `docs/llm/from-python.md` | 1.6k | your source is Python; else `from-javascript.md` (also TypeScript), `from-lua.md`, `from-rust.md`, `from-c.md`, `from-go.md` |
+| `docs/llm/from-python.md` | 1.7k | your source is Python; else `from-javascript.md` (also TypeScript), `from-lua.md`, `from-rust.md`, `from-c.md`, `from-go.md` |
 | `docs/llm/errors.md` | 4.4k | only when the compiler or `diff` complains: search the code |
 | `docs/llm/std.md` | 6.1k | when you need a std function: search the name |
 | `docs/llm/output.md` | 0.6k | when a program reads the tool's `--json` |
@@ -182,7 +182,7 @@ assert std.f64.NAN.to_i64() == 0
 
 - `@overflow(wrap)` above a function makes its own `+ - *` and `+= -= *=` wrap, in every width, and masks shift counts. **It does not reach functions it calls.**
 - A shift or rotate count has the type of the value, or a smaller unsigned one for `<<` and `>>`: `w << 3`, `w.rotate_left(13)`, `n >> w`.
-- `/` cuts toward zero, `%` has the sign of the left side. Floor versions for signed integers: `i.div_floor(j)`, `i.rem_floor(j)`.
+- `/` cuts toward zero, `%` has the sign of the left side, on floats too. Floor versions for signed integers: `i.div_floor(j)`, `i.rem_floor(j)`.
 - Floats never trap: `1.0 / 0.0` is `inf`. `==` and `<` follow IEEE (NaN equals nothing, `-0.0 == 0.0`). `a * b + c` is not fused.
 - `x.round()` sends ties away from zero, `x.round_ties_even()` to even. `floor ceil trunc abs sqrt exp ln pow(y) sin` are methods of `f64`, and so are `x.min(y)`, `x.max(y)`.
 - Precedence differs from C: `n & 1 == 0` means `(n & 1) == 0`.
@@ -1018,7 +1018,7 @@ require("readline").createInterface({ input: process.stdin }).on("line", line =>
 
 **Regular expressions** do not exist in std: write a loop over `s.byte(i)`.
 
-**Floats as text:** copy `recipes/float_text.blood` into `port/src/` (`blood-anything guide float_text` prints it). It has `py_repr(x)`, `js_string(x)`, `c_g(x, 14)` for `%.14g`, `go_g(x)`, `rust_display(x)`. For a fixed number of decimals: `std.text.fmt_f64_fixed_ties_even(x, 2)` is Python, C, Lua, Rust and Go; `std.text.fmt_f64_fixed(x, 2)` rounds ties away as `toFixed` does. Both clamp at 18 decimals and write `NaN` and `inf`.
+**Floats as text:** copy `recipes/float_text.blood` into `port/src/` (`blood-anything guide float_text` prints it). It has `py_repr(x)`, `js_string(x)`, `c_g(x, 14)` for `%.14g`, `go_g(x)`, `rust_display(x)`. For a fixed number of decimals: `std.text.fmt_f64_fixed_ties_even(x, 2)` is Python, C, Lua, Rust and Go; `std.text.fmt_f64_fixed(x, 2)` rounds ties away as `toFixed` does. Both clamp at 18 decimals, write `NaN`, `inf` and `-inf`, and keep the sign of a negative zero: `-0.00`.
 
 ## When it does not pass
 
@@ -1068,6 +1068,8 @@ Names in cells: `x y: f64`, `n k: u64`, `i j: i64`, `w: u32`, `c: u8`, `b: bool`
 | `f"{x:.2f}"` (NaN is `nan`, Blood writes `NaN`), `f"{n:04d}"`, `f"{s:>5}"` | `std.text.fmt_f64_fixed_ties_even(x, 2)`, `t.push_u64_pad_start(n, 4, std.text.Char('0'))`, `t.push_pad_start(s, 5, std.text.Char(' '))` |
 | `float(s)`, `int(s)` | `std.num.parse_f64(s) ?? 0.0`, `std.num.parse_i64(s) ?? 0`; Python also takes spaces around and `_` between digits |
 | `raise ValueError` | return a value the signature can hold; see `max_refused` |
+
+**NaN and infinities:** `int(x)` raises in Python, while `to_i64()` gives 0 or clamps, so test first. `f"{x:.2f}"` writes `nan`, Blood's function `NaN`: handle it before the call.
 
 `and`/`or` return one of their operands, and `0`, `""`, `[]`, `None` count as false: write the comparison out. `True + 1` is `2`: `if b { 1 } else { 0 }`. `f"{b}"` writes `True`, Blood writes `true`.
 

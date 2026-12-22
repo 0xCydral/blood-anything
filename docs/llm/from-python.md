@@ -32,6 +32,8 @@ Names in cells: `x y: f64`, `n k: u64`, `i j: i64`, `w: u32`, `c: u8`, `b: bool`
 | `float(s)`, `int(s)` | `std.num.parse_f64(s) ?? 0.0`, `std.num.parse_i64(s) ?? 0`; Python also takes spaces around and `_` between digits |
 | `raise ValueError` | return a value the signature can hold; see `max_refused` |
 
+**NaN and infinities:** `int(x)` raises in Python, while `to_i64()` gives 0 or clamps, so test first. `f"{x:.2f}"` writes `nan`, Blood's function `NaN`: handle it before the call.
+
 `and`/`or` return one of their operands, and `0`, `""`, `[]`, `None` count as false: write the comparison out. `True + 1` is `2`: `if b { 1 } else { 0 }`. `f"{b}"` writes `True`, Blood writes `true`.
 
 ## Helpers to copy

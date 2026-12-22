@@ -111,7 +111,7 @@ assert std.f64.NAN.to_i64() == 0
 
 - `@overflow(wrap)` above a function makes its own `+ - *` and `+= -= *=` wrap, in every width, and masks shift counts. **It does not reach functions it calls.**
 - A shift or rotate count has the type of the value, or a smaller unsigned one for `<<` and `>>`: `w << 3`, `w.rotate_left(13)`, `n >> w`.
-- `/` cuts toward zero, `%` has the sign of the left side. Floor versions for signed integers: `i.div_floor(j)`, `i.rem_floor(j)`.
+- `/` cuts toward zero, `%` has the sign of the left side, on floats too. Floor versions for signed integers: `i.div_floor(j)`, `i.rem_floor(j)`.
 - Floats never trap: `1.0 / 0.0` is `inf`. `==` and `<` follow IEEE (NaN equals nothing, `-0.0 == 0.0`). `a * b + c` is not fused.
 - `x.round()` sends ties away from zero, `x.round_ties_even()` to even. `floor ceil trunc abs sqrt exp ln pow(y) sin` are methods of `f64`, and so are `x.min(y)`, `x.max(y)`.
 - Precedence differs from C: `n & 1 == 0` means `(n & 1) == 0`.
