@@ -7,7 +7,7 @@ prints the same pages: `agents blood porting errors std output embedding windows
 | File | Tokens | Open it |
 |---|---|---|
 | `docs/llm/blood.md` | 7.8k | always, first: the language, right and wrong side by side |
-| `docs/llm/porting.md` | 8.9k | always: steps, how languages differ, tables per language, a full example |
+| `docs/llm/porting.md` | 9.1k | always: steps, how languages differ, tables per language, a full example |
 | `docs/llm/errors.md` | 4.2k | when the compiler or `diff` complains: search the code |
 | `docs/llm/std.md` | 7.0k | when you need a std function |
 | `docs/llm/output.md` | 0.6k | when you read results by program: `--json`, causes, `next` |
@@ -34,7 +34,7 @@ Lost? `blood-anything -C DIR next` reads the project and names the one next step
 ## Use it in your project
 
 1. **Choose** a pure function that a profiler shows to be hot. If the whole run would get less than 1.3x faster with that function free, stop and say so.
-2. **Install:** `cargo install --path .` in this repository. `blood-anything doctor` then says what is missing and gives the exact command, also for Blood itself with its checksum.
+2. **Install:** `git clone https://github.com/0xCydral/blood-anything` or take a local clone, then `cargo install --path .` in it. `blood-anything doctor` then says what is missing and gives the exact command, also for Blood itself with its checksum.
 3. **Make a folder** such as `blood/NAME/` in the project: `blood-anything -C blood/NAME init NAME '(..) -> ..'`. Put the original behind the line protocol by importing the project's real function, not a copy.
 4. **Port** with the loop above until PASS. Commit everything in the folder but `.work/` and `.blood/`.
 5. **Embed** as in `docs/llm/embedding.md`: load once, read the trap flag after every call, keep the original as the fallback behind a setting.

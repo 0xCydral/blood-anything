@@ -1,0 +1,8 @@
+["The cat and the dog. THE END, don't 'quote' it's", 3, ["and"]]
+["a b c d e f g h a b a", 10, []]
+["Ärger ärger Straße STRASSE 12 12ab o'", 10, []]
+["rock 'n' roll '' ''' x''y", 10, []]
+["one two two three three three", 0, []]
+["the the the", 5, ["the"]]
+["", 5, []]
+["α β α 日本 日本 \ud83d\ude00 end", 9, ["β"]]

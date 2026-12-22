@@ -1,0 +1,20 @@
+{
+  "name": "sheet",
+  "signature": "(rows: [Row], limit: u8) -> Sheet",
+  "records": {
+    "Row": "name: str, formula: str, weight: f64, places: u8?",
+    "Sheet": "lines: [str], total: f64?, largest: str?"
+  },
+  "original": {"command": ["python3", "original.py"], "files": ["original.py"]},
+  "domain": {
+    "rows": {"max_len": 6},
+    "rows.name": {"max_len": 3},
+    "rows.formula": {"max_len": 24},
+    "rows.weight": {"min": -100, "max": 100, "finite": true},
+    "rows.places": {"max": 9},
+    "limit": {"max": 5}
+  },
+  "cases": 500,
+  "held_out": 5000,
+  "min_speedup": 1.3
+}

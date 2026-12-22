@@ -9,7 +9,7 @@ prints the same pages: `agents blood porting errors std output embedding windows
 | File | Tokens | Open it |
 |---|---|---|
 | `docs/llm/blood.md` | 7.8k | always, first: the language, right and wrong side by side |
-| `docs/llm/porting.md` | 8.9k | always: steps, how languages differ, tables per language, a full example |
+| `docs/llm/porting.md` | 9.1k | always: steps, how languages differ, tables per language, a full example |
 | `docs/llm/errors.md` | 4.2k | when the compiler or `diff` complains: search the code |
 | `docs/llm/std.md` | 7.0k | when you need a std function |
 | `docs/llm/output.md` | 0.6k | when you read results by program: `--json`, causes, `next` |
@@ -36,7 +36,7 @@ Lost? `blood-anything -C DIR next` reads the project and names the one next step
 ## Use it in your project
 
 1. **Choose** a pure function that a profiler shows to be hot. If the whole run would get less than 1.3x faster with that function free, stop and say so.
-2. **Install:** `cargo install --path .` in this repository. `blood-anything doctor` then says what is missing and gives the exact command, also for Blood itself with its checksum.
+2. **Install:** `git clone https://github.com/0xCydral/blood-anything` or take a local clone, then `cargo install --path .` in it. `blood-anything doctor` then says what is missing and gives the exact command, also for Blood itself with its checksum.
 3. **Make a folder** such as `blood/NAME/` in the project: `blood-anything -C blood/NAME init NAME '(..) -> ..'`. Put the original behind the line protocol by importing the project's real function, not a copy.
 4. **Port** with the loop above until PASS. Commit everything in the folder but `.work/` and `.blood/`.
 5. **Embed** as in `docs/llm/embedding.md`: load once, read the trap flag after every call, keep the original as the fallback behind a setting.
@@ -174,7 +174,8 @@ assert std.f64.NAN.to_i64() == 0
 | `v[n]` | `bounds_check` | `v.get(n) ?? 0` |
 | `v[0..n]` | `bounds_check` | `v[0..std.num.min(n, v.len())]` |
 
-- `@overflow(wrap)` above a function makes its own `+ - *` wrap and masks shift counts. **It does not reach functions it calls.**
+- `@overflow(wrap)` above a function makes its own `+ - *` and `+= -= *=` wrap, in every width, and masks shift counts. **It does not reach functions it calls.**
+- A shift or rotate count has the type of the value, or a smaller unsigned one for `<<` and `>>`: `w << 3`, `w.rotate_left(13)`, `n >> w`.
 - `/` cuts toward zero, `%` has the sign of the left side. Floor versions for signed integers: `i.div_floor(j)`, `i.rem_floor(j)`.
 - Floats never trap: `1.0 / 0.0` is `inf`. `==` and `<` follow IEEE (NaN equals nothing, `-0.0 == 0.0`). `a * b + c` is not fused.
 - `x.round()` sends ties away from zero, `x.round_ties_even()` to even. `floor ceil trunc abs sqrt exp ln pow(y) sin` are methods of `f64`, and so are `x.min(y)`, `x.max(y)`.
@@ -541,7 +542,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
 | `blood test [-k TEXT] [--show-output] [--release]` | runs tests; exit 2 when there is none |
 | `blood run FILE.blood`, `blood run [ENTRY]` | runs `main`; a single file needs no package |
 | `blood build ENTRY -o OUT` | an optimized program |
-| `blood map --sig 'std.text.*'`, `blood map --sig 'std.*round*'` | **find a function by name**, inside a package |
+| `blood map --sig 'std.text.*'`, `blood map --sig 'std.*round*'` | **find a function by name**, inside a package, but not in `DIR/port` (`build` then finds a cache there): `blood new /tmp/look && cd /tmp/look` |
 | `blood show --docs std.Vec.sort_by` | what one function does |
 
 `blood check` reports the first faults only. Fix them and run it again.
@@ -555,7 +556,7 @@ Answers: which std function exists, and its exact signature. Blood 0.0.19. Made 
 - `f(s: str)` in `std.text` is called `s.f()`; the same for `Vec`, `Map`, numbers. Std names need the full path, except `Vec Map Set Option Result Box Ordering`.
 - `mut v` as the first parameter: `v.f(..)` changes `v`. `fails { NotFound }`: write `?` or `?? default`. A parameter without `mut` or `move` only reads.
 - `|T| -> U` is a closure: `v.map { a => a + 1 }`. `[T: std.Eq]` means the item type must derive it.
-- **Not listed? Search by name:** `blood map --sig 'std.*round*'`, then `blood show --docs std.f64.round`. Run it inside a package folder such as `DIR/port`.
+- **Not listed? Search by name:** `blood map --sig 'std.*round*'`, then `blood show --docs std.f64.round`. Needs a package folder. **Not `DIR/port`**, where it leaves a cache that `build` refuses: `blood new /tmp/look && cd /tmp/look`, and run it there.
 
 ## Whole numbers (`std.u64`, the same in every integer type)
 
@@ -1184,6 +1185,9 @@ Object keys that look like whole numbers come first, in rising order; a `Map` ha
 | `unsigned` arithmetic | `w.wrapping_mul(31).wrapping_add(7)`, or `@overflow(wrap)` on the function |
 | `(int)x` | `x.to_i32()`; C is undefined out of range |
 | `a << n`, `a >> n` | `w << 3`, `w >> 3`; Blood traps where C is undefined |
+| `(h << 13) \| (h >> 19)` | `w.rotate_left(13)`, or as written: `(w << 13) \| (w >> 19)` |
+| `(int8_t)c < 0`, `(int)c` for a byte | `c >= 128`, `c.to_i32()`; signed bytes: `c.to_i8().to_i32()` |
+| `h -= i` with `size_t i`, `uint32_t h` | `w = w.wrapping_sub(n.to_u32())`: only the low bits matter |
 | `round`, `rint`, `fmod`, `fmax` | `x.round()`, `x.round_ties_even()`, `x % y`, `x.max(y)` |
 | `~a`, `!a`, `a ? b : c` | `~w`, `w == 0`, `if b { x } else { y }` |
 | `(n & 1) == 0` | `n & 1 == 0`; without the parentheses C means something else |
@@ -1210,6 +1214,7 @@ Object keys that look like whole numbers come first, in rising order; a `Map` ha
 | `v, ok := m[k]`, `m[k]++` | `m.get_cloned(s) is .Some(_)`, `m.insert(s.clone(), (m.get(s) ?? 0) + 1)` |
 | `T, error` | `fails { E }` inside the port; a value of the signature at its edge |
 | `fmt.Sprint(x)`, `%.2f` | `go_g(x)` from the recipe, `std.text.fmt_f64_fixed_ties_even(x, 2)` |
+| `unicode.IsLetter(r)` | `std.text.is_alphabetic` also accepts some marks and number letters such as `Ⅳ`; the same for ASCII and common letters |
 | `strings.TrimSpace`, `strings.Fields` | `s.trim()`, `s.split_whitespace()` for ASCII |
 | `sort.Slice` | not stable, Blood's sort is; add a tie-breaker |
 
@@ -1225,7 +1230,7 @@ Object keys that look like whole numbers come first, in rising order; a `Map` ha
 | `-0.0` against `0.0` | `copysign`, `max`, a sum that starts at `0.0` |
 | `the original is not a pure function` | it uses time, chance, a cache or an unordered map |
 | `the port has no current build` | run `build` after every edit |
-| `speed` fails | fewer `.clone()`, `with_capacity`, slices instead of new text, one pass instead of two. If the original is already compiled code, 1.3x may be out of reach: say so |
+| `speed` fails | fewer `.clone()`, `with_capacity`, slices instead of new text, one pass instead of two. If the original is compiled (C, Rust, Go, a JIT), the packing of lists and text costs more than the function: 1.3x is then rarely reached here. Say so, and measure an own `@export` with plain slices (embedding.md) |
 
 ## A full port: `examples/basket`
 
@@ -1542,7 +1547,7 @@ Answers: how to load Blood code from C, Rust, Python or any language with a C in
 **Seven rules:**
 
 1. **After every call read `blood_cdylib_last_trap()`, on the same thread.** After an overflow or a bad index the call returns 0, which looks like an answer. Non-zero means: throw the result away and use the original.
-2. The flag belongs to the thread, and the next good call clears it.
+2. The flag belongs to the thread, and **the next good call clears it.** Reading it once after ten calls misses a trap in the first nine. To check a group once, give each function `mut done: [u32]`, end it with `done[0] += 1`, and compare the count with the number of calls.
 3. **After a trap stop using the port.** The memory that call owned is lost each time (about 8 kB for an 8 kB list).
 4. **On Windows never unload the DLL** (`FreeLibrary`, dropping a Rust `Library`). Once a live thread has used Blood's heap, unloading ends the process with 0xC0000005. Load once, keep it for the life of the process.
 5. **Running out of stack ends the process** on both systems, without a flag. No recursion in the port, and call it on a thread whose stack size you chose.
@@ -1628,6 +1633,7 @@ It prints `150 120` and `trapped: trap: bounds_check in embed:embed.totals at sr
 - `mut` ranges must not overlap other arguments. `(NULL, 0)` is an empty list, `(NULL, n)` traps.
 - Threads your program started may call without preparation. 16 threads at once gave no wrong answer.
 - A gate PASS covers the port function, not a new export around it. Compare the export with the original on the recorded inputs as well.
+- From LuaJIT use `ffi.load` and `ffi.new` arrays; return `f64`, `i32` or `u32`, because 64-bit integers become boxed values there.
 
 In Rust with `libloading`:
 

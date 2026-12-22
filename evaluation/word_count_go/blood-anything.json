@@ -1,0 +1,10 @@
+{
+  "name": "top_words",
+  "signature": "(text: str, limit: u8, skip: [str]) -> [Word]",
+  "records": {"Word": "text: str, count: u32, share: f64"},
+  "original": {"command": ["sh", "run.sh"], "files": ["main.go", "run.sh"]},
+  "domain": {"text": {"max_len": 200}, "skip": {"max_len": 4}},
+  "cases": 500,
+  "held_out": 5000,
+  "min_speedup": 0.5
+}

@@ -5,7 +5,7 @@ Answers: how to load Blood code from C, Rust, Python or any language with a C in
 **Seven rules:**
 
 1. **After every call read `blood_cdylib_last_trap()`, on the same thread.** After an overflow or a bad index the call returns 0, which looks like an answer. Non-zero means: throw the result away and use the original.
-2. The flag belongs to the thread, and the next good call clears it.
+2. The flag belongs to the thread, and **the next good call clears it.** Reading it once after ten calls misses a trap in the first nine. To check a group once, give each function `mut done: [u32]`, end it with `done[0] += 1`, and compare the count with the number of calls.
 3. **After a trap stop using the port.** The memory that call owned is lost each time (about 8 kB for an 8 kB list).
 4. **On Windows never unload the DLL** (`FreeLibrary`, dropping a Rust `Library`). Once a live thread has used Blood's heap, unloading ends the process with 0xC0000005. Load once, keep it for the life of the process.
 5. **Running out of stack ends the process** on both systems, without a flag. No recursion in the port, and call it on a thread whose stack size you chose.
@@ -91,6 +91,7 @@ It prints `150 120` and `trapped: trap: bounds_check in embed:embed.totals at sr
 - `mut` ranges must not overlap other arguments. `(NULL, 0)` is an empty list, `(NULL, n)` traps.
 - Threads your program started may call without preparation. 16 threads at once gave no wrong answer.
 - A gate PASS covers the port function, not a new export around it. Compare the export with the original on the recorded inputs as well.
+- From LuaJIT use `ffi.load` and `ffi.new` arrays; return `f64`, `i32` or `u32`, because 64-bit integers become boxed values there.
 
 In Rust with `libloading`:
 
