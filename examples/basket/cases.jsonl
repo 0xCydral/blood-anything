@@ -6,6 +6,7 @@
 {"args":[[{"sku":"a","price":1.0,"qty":1},{"sku":"b","price":1.0,"qty":1},{"sku":"c","price":1.0,"qty":1},{"sku":"d","price":1.0,"qty":1},{"sku":"e","price":1.0,"qty":1},{"sku":"f","price":1.0,"qty":1}],""],"ok":{"total":0.0,"skipped":0,"best":null,"text":"too many articles"}}
 {"args":[[{"sku":"a","price":0.125,"qty":1},{"sku":"b","price":0.375,"qty":1}],""],"ok":{"total":0.5,"skipped":0,"best":"b","text":"a=0.12; b=0.38 -> 0.5"}}
 {"args":[[{"sku":"a","price":1000000.0,"qty":1000}],"\u001csave07 "],"ok":{"total":930000000.0,"skipped":0,"best":"a","text":"a=1000000000.00 -> 930000000.0"}}
+{"args":[[{"sku":"Z","price":0.125,"qty":5}],""],"ok":{"total":0.62,"skipped":0,"best":"Z","text":"Z=0.62 -> 0.62"}}
 {"args":[[]," "],"ok":{"total":0.0,"skipped":0,"best":null,"text":" -> 0.0"}}
 {"args":[[{"sku":"ñ/","price":-9.027464990427004e-6,"qty":6},{"sku":"","price":44.43592170557721,"qty":129}],""],"ok":{"total":5732.23,"skipped":1,"best":"","text":"=5732.23 -> 5732.23"}}
 {"args":[[{"sku":"","price":44.43592170557721,"qty":129}],"YX,ñc🩸"],"ok":{"total":5732.23,"skipped":0,"best":"","text":"=5732.23 -> 5732.23"}}

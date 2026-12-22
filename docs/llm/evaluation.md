@@ -36,7 +36,7 @@ Afterwards every port was put into a clean project with the untouched original: 
 - The speed bar of `mix_c` was lowered from 0.3 to 0.1 during the test. The tool passed byte lists one byte at a time, and C is fast: no port could reach it.
 - Five of the six originals are compiled or run in a JIT. Against those the ports ran at 0.2x to 1.3x, packing included. Against Python 6x and 8.6x.
 - The pages were improved between runs, so not every agent read the same text.
-- **PASS is not proof.** Both of Haiku's `word_count_go` ports treat `Ⅳ` and U+0345 as letters, and Go does not. No generated input held them. The page had named the risk. Opus printed Go's letter table and ported that.
+- **PASS is not proof.** Both of Haiku's `word_count_go` ports treat `Ⅳ` and U+0345 as letters, and Go does not. No generated input held them then, so both passed. The page had named the risk. Opus printed Go's letter table and ported that. The tool now puts both characters into generated text. Checked again with it: both Haiku ports fail, with 50 wrong answers within the first 98 recorded inputs, and Opus's port passes all 508 recorded and 5,000 fresh ones. Characters like these that nobody has thought of yet can still slip through.
 - One run each: a repeat may differ.
 
 ## Less text, same result

@@ -6,3 +6,4 @@
 [[{"sku": "a", "price": 1.0, "qty": 1}, {"sku": "b", "price": 1.0, "qty": 1}, {"sku": "c", "price": 1.0, "qty": 1}, {"sku": "d", "price": 1.0, "qty": 1}, {"sku": "e", "price": 1.0, "qty": 1}, {"sku": "f", "price": 1.0, "qty": 1}], ""]
 [[{"sku": "a", "price": 0.125, "qty": 1}, {"sku": "b", "price": 0.375, "qty": 1}], ""]
 [[{"sku": "a", "price": 1000000.0, "qty": 1000}], "\u001csave07\u00a0"]
+[[{"sku":"Z","price":0.125,"qty":5}],""]

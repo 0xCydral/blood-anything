@@ -42,7 +42,7 @@ impl Pattern {
             Pattern::Nan => ("NaN: one side gives NaN and the other a number", "Compare as the original does; `min`, `max` and `<` treat NaN differently in each language"),
             Pattern::Order => ("order: the same items in another order", "Keep the original's order; look at sorting ties and at walking over a map"),
             Pattern::Length => ("length: the lists differ in length", "Check the loop's first and last step, and which items are left out"),
-            Pattern::Text => ("text: only inputs with non-English letters fail, or only such text differs", "Count characters where the original does: Blood's `len` and indexes count bytes"),
+            Pattern::Text => ("text: only inputs with non-English letters fail, or only such text differs", "Blood's `len` and indexes count bytes, not characters; also check which characters the original takes for letters"),
             Pattern::Missing => ("no value: one side gives a value and the other none", "Check when the original returns nothing"),
         };
         (cause.to_string(), fix)

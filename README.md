@@ -313,7 +313,7 @@ int32_t  blood_cdylib_last_trap(void);
 - That the port is equal for every input. It is testing, not a proof. Each report lists what it did not test.
 - That the original is right. The port copies its mistakes.
 - That there is no cheat of a kind `selftest` does not plant. It plants 19, for example a copied answer table, an edited recording and a crash on one rare value.
-- That a rare value is found when it is not written in the source. Numbers in the code are always tried, others only by chance. In our own test, two ports that passed treat the character `Ⅳ` differently from the original.
+- That a rare value is found when it is not written in the source. Numbers in the code are always tried, others only by chance. It happened in our own test: two ports passed although they took the character `Ⅳ` for a letter and the original did not. The tool now tries that character and refuses both, but it can't try every one.
 - That your whole program gets faster. The time is for the function, called from Rust.
 - Anything about the original's own time. It is measured by the original's clock and only checked against the wall clock.
 
