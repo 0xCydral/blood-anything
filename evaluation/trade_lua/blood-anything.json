@@ -1,0 +1,19 @@
+{
+  "name": "trade",
+  "signature": "(offers: [Offer], budget: f64, haggle: f64) -> Trade",
+  "records": {
+    "Offer": "name: str, price: f64, count: u16, rarity: str?",
+    "Trade": "spent: f64, left: f64, bought: f64, cheapest: u32?, code: f64, text: str"
+  },
+  "original": {"command": ["luajit", "original.lua"], "files": ["original.lua", "trade.lua"]},
+  "domain": {
+    "offers": {"max_len": 6},
+    "offers.name": {"max_len": 8},
+    "offers.price": {"min": -5, "max": 1e7, "finite": true},
+    "budget": {"min": 0, "max": 1e12, "finite": true},
+    "haggle": {"min": 0, "max": 100, "finite": true}
+  },
+  "cases": 500,
+  "held_out": 5000,
+  "min_speedup": 0.3
+}

@@ -1,0 +1,9 @@
+{
+  "name": "histogram",
+  "signature": "(values: [f64], low: f64, high: f64, buckets: u32, width: u32) -> [u32]",
+  "original": {"command": ["node", "original.js"], "files": ["original.js"]},
+  "domain": {"values": {"max_len": 60}, "buckets": {"max": 40}, "width": {"max": 200}},
+  "cases": 500,
+  "held_out": 5000,
+  "min_speedup": 0.5
+}

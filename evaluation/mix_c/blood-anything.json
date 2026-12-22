@@ -1,0 +1,9 @@
+{
+  "name": "mix",
+  "signature": "(data: [u8], key: u32) -> u32",
+  "original": {"command": ["sh", "run.sh"], "files": ["original.c", "run.sh"]},
+  "domain": {"data": {"max_len": 600}},
+  "cases": 400,
+  "held_out": 5000,
+  "min_speedup": 0.3
+}

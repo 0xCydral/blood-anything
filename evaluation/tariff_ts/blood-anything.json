@@ -1,0 +1,26 @@
+{
+  "name": "bill",
+  "signature": "(readings: [Reading], tiers: [Tier], night: f64, minimum: f64) -> Bill",
+  "records": {
+    "Reading": "meter: str, hour: u8, kwh: f64, note: str?",
+    "Tier": "upto: f64, price: f64",
+    "Line": "meter: str, kwh: f64, cost: f64, share: str",
+    "Bill": "lines: [Line], total: f64, rejected: [u32], status: str, summary: str"
+  },
+  "original": {"command": ["node", "original.ts"], "files": ["original.ts"]},
+  "domain": {
+    "readings": {"max_len": 10},
+    "readings.meter": {"max_len": 3},
+    "readings.hour": {"max": 25},
+    "readings.kwh": {"min": -1, "max": 5000, "finite": true},
+    "readings.note": {"max_len": 6},
+    "tiers": {"max_len": 4},
+    "tiers.upto": {"min": 0, "max": 10000, "finite": true},
+    "tiers.price": {"min": 0, "max": 50, "finite": true},
+    "night": {"min": 0, "max": 2, "finite": true},
+    "minimum": {"min": 0, "max": 100000, "finite": true}
+  },
+  "cases": 500,
+  "held_out": 5000,
+  "min_speedup": 0.3
+}
