@@ -57,7 +57,7 @@ pub fn best(items: [Item], limit: f64) -> Best {
 | `cases` 300, `held_out` 2000 | recorded inputs, and fresh inputs in `gate` |
 | `max_refused` 0, `timeout_seconds` 10, `recursion_stack_kb` none | inputs the original may refuse; limit per answer; see above |
 
-Expected values in your tests are fine. `gate` counts recorded answers written in the port, tests included, and tolerates 3, some of them chance hits such as `5e-324`: test small round cases of your own. Each `fuzz` and `gate` picks a new seed and prints it; `--seed N` repeats one.
+Expected values belong in `port_tests.blood`. `gate` counts recorded answers written in the other files of the port, inline `test` blocks included, and tolerates 3; some are chance hits such as `5e-324`. The library is built without `*_tests.blood`, so a helper that the port calls must not live there. Each `fuzz` and `gate` picks a new seed and prints it; `--seed N` repeats one.
 
 ## The line protocol of the original
 
@@ -102,18 +102,21 @@ require("readline").createInterface({ input: process.stdin }).on("line", line =>
 | `/` on integers | float | float | float | toward 0 | toward 0 | toward 0 |
 | `%` below zero | sign of the right | sign of the left | sign of the right | left | left | left |
 | Round half | `round`: even | `Math.round`: up | none | away from 0 | `round`: away, `rint`: even | away |
-| `max(NaN, 1)` | first unless second is greater | NaN | first unless second is greater | 1 | `fmax`: 1 | NaN |
+| `max(NaN, 1)` | first unless second is greater | NaN | LuaJIT 1, Lua 5.1 NaN | 1 | `fmax`: 1 | NaN |
 | Two decimals | ties to even | ties away | ties to even | ties to even | ties to even | ties to even |
 | Float as text | `1.0 1e+16 1e-05 nan inf` | `1 10000000000000000 0.00001 NaN Infinity` | `%.14g` | `{}`: never `e`, `{:?}`: as Blood | by format | `1 1e+16 1e-05 NaN +Inf` |
 
 ## Number helpers to copy
 
 ```blood
-/// Python and Lua: a % b for floats. For integers use `i.rem_floor(j)` and `i.div_floor(j)`.
+/// Python: a % b for floats. For integers use `i.rem_floor(j)` and `i.div_floor(j)`.
 fn floor_mod(a: f64, b: f64) -> f64 {
     let m = a % b
     if m == 0.0 { m.copysign(b) } else if (m < 0.0) != (b < 0.0) { m + b } else { m }
 }
+
+/// Lua 5.1 and LuaJIT: a % b
+fn lua_mod(a: f64, b: f64) -> f64 { a - (a / b).floor() * b }
 
 /// Python: round(x, d), d from 0 to 18.
 fn round_to(x: f64, d: u64) -> f64 { std.num.parse_f64(std.text.fmt_f64_fixed_ties_even(x, d)) ?? x }
@@ -144,6 +147,7 @@ fn py_sum(xs: [f64]) -> f64 {
 
 test "helpers" {
     assert floor_mod(-5.0, 3.0) == 1.0 && floor_mod(5.0, -3.0) == -1.0
+    assert lua_mod(5.3, 0.1) == 0.099999999999999645 && lua_mod(5.0, std.f64.INFINITY).is_nan()
     assert round_to(2.675, 2) == 2.67 && round_to(0.125, 2) == 0.12
     assert js_round(-2.5) == -2.0 && js_round(2.5) == 3.0
     assert to_int32(4294967295.0) == -1 && to_int32(1e20) == 1661992960
@@ -185,7 +189,7 @@ test "helpers" {
 | `",".join(xs)`, `s * 3`, `s.replace(a, b)` | `std.text.join(names, ",")`, `s.repeat(3)`, `s.replace("a", "b")` |
 | `s.upper()`, `s.lower()` | `s.upper()`, `s.lower()`; one letter to one letter, so `ß` stays `ß` |
 | `s.isdigit()` for ASCII | `for a in 0..s.len() { show("${std.text.is_ascii_digit(s.byte(a))}") }` |
-| `f"{x:.2f}"`, `f"{n:04d}"`, `f"{s:>5}"` | `std.text.fmt_f64_fixed_ties_even(x, 2)`, `t.push_u64_pad_start(n, 4, std.text.Char('0'))`, `t.push_pad_start(s, 5, std.text.Char(' '))` |
+| `f"{x:.2f}"` (NaN is `nan`, Blood writes `NaN`), `f"{n:04d}"`, `f"{s:>5}"` | `std.text.fmt_f64_fixed_ties_even(x, 2)`, `t.push_u64_pad_start(n, 4, std.text.Char('0'))`, `t.push_pad_start(s, 5, std.text.Char(' '))` |
 | `float(s)`, `int(s)` | `std.num.parse_f64(s) ?? 0.0`, `std.num.parse_i64(s) ?? 0`; Python also takes spaces around and `_` between digits |
 | `raise ValueError` | return a value the signature can hold; see `max_refused` |
 
@@ -225,9 +229,9 @@ Object keys that look like whole numbers come first, in rising order; a `Map` ha
 | Lua | Blood |
 |---|---|
 | a number | `f64`; an index or count is `u64`. Lua lists start at 1, Blood's at 0 |
-| `a % b`, `math.floor(x)` | `floor_mod` above, `x.floor()` |
+| `a % b`, `math.floor(x)` | `lua_mod(x, y)` above, `x.floor()` |
 | `math.floor(x + 0.5)` | `(x + 0.5).floor()`; keep it, `round()` differs |
-| `math.max(a, b)`, `math.min(a, b)` | `if y > x { y } else { x }`, `if y < x { y } else { x }` |
+| `math.max(a, b)`, `math.min(a, b)` | LuaJIT: `if x > y { x } else { y }`, `if x < y { x } else { y }`. Lua 5.1: `if y > x { y } else { x }`, `if y < x { y } else { x }`. They differ for NaN and `-0.0` |
 | `x ^ 2` | `x.pow(2.0)` |
 | `#t`, `t[#t + 1] = a`, `table.remove(t)` | `v.len()`, `v.push(n)`, `v.try_pop()` |
 | `for i, a in ipairs(t)` | `for a in v { show("$a") }`; `ipairs` stops at the first `nil` |
@@ -236,7 +240,7 @@ Object keys that look like whole numbers come first, in rising order; a `Map` ha
 | `if x then` | `if o is .Some(q) { show("$q") }`; 0 and `""` count as true |
 | `s .. t`, `#s`, `s:sub(2, 3)` | `"$s$t"`, `s.len()`, `s[1..std.num.min(s.len(), 3)]` |
 | `s:byte(1)`, `s:rep(2)` | `s.byte(0)`, `s.repeat(2)` |
-| `tostring(x)`, `s .. x` | `c_g(x, 14)` from the recipe |
+| `tostring(x)`, `s .. x` | `c_g(x, 14)` from the recipe, about 0.1 µs each; a count or index is faster as an integer, `"$n"` |
 | `string.format("%.2f", x)` | `std.text.fmt_f64_fixed_ties_even(x, 2)` |
 | `bit.band(a, b)` | `let q: i32 = 6; q & 3`; the result is a signed 32-bit number |
 | a table as a record | a struct; a field that may be nil is `Option<T>` |
@@ -319,7 +323,7 @@ Object keys that look like whole numbers come first, in rising order; a `Map` ha
 | `-0.0` against `0.0` | `copysign`, `max`, a sum that starts at `0.0` |
 | `the original is not a pure function` | it uses time, chance, a cache or an unordered map |
 | `the port has no current build` | run `build` after every edit |
-| `speed` fails | fewer `.clone()`, `with_capacity`, slices instead of new text, one pass instead of two. If the original is compiled (C, Rust, Go, a JIT), the packing of lists and text costs more than the function: 1.3x is then rarely reached here. Say so, and measure an own `@export` with plain slices (embedding.md) |
+| `speed` fails | no float-to-text in hot loops where an integer will do, fewer `.clone()`, `with_capacity`, slices instead of new text, one pass instead of two. If the original is compiled (C, Rust, Go, a JIT), the packing of lists and text costs more than the function: 1.3x is then rarely reached here. Say so, and measure an own `@export` with plain slices (embedding.md) |
 
 ## A full port: `examples/basket`
 

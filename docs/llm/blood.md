@@ -299,7 +299,7 @@ test "failures" {
 ```
 
 - `f()?` passes a failure up, and the caller must list it in `fails`. On an `Option` it returns `.None`, so the function must return an `Option`.
-- `f() ?? d` gives a default for a failure and for `.None`. `f() catch { .. }` and `try { .. } catch { .. }` handle by type. **For an enum error name the type:** `Fault.Empty`, not `.Empty`. Cover every error or end with `_ => value`.
+- `f() ?? d` gives a default for a failure and for `.None`. `f() catch { .. }` and `try { .. } catch { .. }` handle by type. **For an enum error name the type:** `Fault.Empty`, not `.Empty`. Cover every error or end with `_ => value`. An arm may `return`, `continue` or `break`.
 - `v.pop()`, `v.get(i)`, `s.find(t)`, `m.get(k)`, `std.num.parse_f64(s)` **fail**; they do not return an `Option`. As options: `v.try_pop()`, `v.get_cloned(i)`, `m.get_cloned(k)`, `(try s.find(t)).ok()`.
 - `Result<T, E>` exists for stored results: `return .Err("text")`, `.Ok(n)`.
 - The signature of a function that `blood-anything` calls cannot have `fails`. Return a value for every input.
@@ -386,7 +386,7 @@ test "lists" {
 
 - An empty list needs a type: `let q: Vec<u64> = []`. Last item: `v[v.len() - 1]` after a length check.
 - `sort`, `sort_by`, `sort_by_key` are stable and change the list in place. Floats: `a.cmp(b)` works, NaN sorts last, `0.0` and `-0.0` count as equal.
-- `Map` and `Set` keep insertion order until a `remove`, which moves the last entry into the gap. Use `shift_remove`, or `std.OrderedMap`, when order matters after removal. There is no sorted map: sort `m.keys()`.
+- `Map` and `Set` keep insertion order (a key inserted again stays in its place) until a `remove`, which moves the last entry into the gap. Use `shift_remove`, or `std.OrderedMap`, when order matters after removal. There is no sorted map: sort `m.keys()`.
 - `for q in m` does not work: `for (k, v) in m.entries()` (copies), or `m.keys_view()[i]` with `m.values_view()[i]`. `m[k]` does not exist.
 
 ## Closures and generics

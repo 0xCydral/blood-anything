@@ -98,6 +98,8 @@ std.f64.from_bits(x: u64) -> f64
 std.f64.to_f32(x: f64) -> f32
 std.f64.to_i64(x: f64) -> i64
 std.f64.to_u64(x: f64) -> u64
+std.f64.to_i32(x: f64) -> i32
+std.f64.to_u32(x: f64) -> u32
 ```
 
 ## Text to number
@@ -320,7 +322,7 @@ std.Set.items_view<T>(s: Set<T>) -> [T]
 
 ## Options, results, order
 
-- `o ?? d`, `o is .Some(q)`, `let .Some(q) = o else { return }`, `(try f()).ok()`.
+- `o ?? d`, `o is .Some(q)`, `let .Some(q) = o else { return }`, `(try f()).ok()`. `a.cmp(b)` gives `.Less`, `.Equal` or `.Greater`.
 
 ```text
 std.Option.is_some<T>(o: Option<T>) -> bool
@@ -366,3 +368,5 @@ std.simd.f64x4.splat(x: f64) -> simd<f64, 4>
 std.simd.f64x4.load_slice(xs: [f64], at: u64) -> simd<f64, 4>
 std.simd.f64x4.store_slice(v: simd<f64, 4>, mut dst: [f64], at: u64)
 ```
+
+

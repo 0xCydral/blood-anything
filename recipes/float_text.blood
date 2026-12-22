@@ -98,6 +98,9 @@ pub fn c_g(x: f64, precision: u64) -> str {
     if x.is_nan() { return "nan" }
     if x.is_infinite() { return if x > 0.0 { "inf" } else { "-inf" } }
     if x == 0.0 { return if x.to_bits() == 0 { "0" } else { "-0" } }
+    // The common, fast case: a number with few digits is its shortest text. Exact up to 15 digits, but not below the normal numbers.
+    let (few, few_point) = shortest(x.abs())
+    if precision <= 15 && few.len() <= precision && x.abs() >= std.f64.MIN_POSITIVE { return layout(x, few, few_point, -4, precision.to_i64(), 2, true, false) }
     let text = std.text.fmt_f64_sci(x.abs(), precision)          // one digit more than needed
     let at = text.find("e") ?? text.len()
     let exponent = std.num.parse_i64(text[at + 1..]) ?? 0
