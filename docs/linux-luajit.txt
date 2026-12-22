@@ -1,0 +1,45 @@
+      1     Finished `release` profile [optimized] target(s) in 0.97s
+ok: check
+ok: built race -> /home/user/w/tools/blood-anything/target/race/librace.so
+emit-ir: 31 shards -> /home/user/w/tools/blood-anything/target/race/ws.ir
+16 databases in turn, 20 stats x 3 skill setups = 60 totals per call, median of 11 rounds
+
+200 modifiers, 0% with a condition or multiplier; all ways gave the same bits for 960 totals
+  LuaJIT with its compiler off, tables              249.21 us    0.10x
+  LuaJIT, tables and three passes                    23.85 us    1.00x   (20.82 to 26.32)
+  LuaJIT, flat memory and one pass                    5.39 us    4.42x   (4.62 to 6.12)
+  Blood, data ready, results left in memory           1.38 us   17.24x   (1.21 to 2.15)
+  Blood, data ready, results read into Lua            1.43 us   16.69x   (1.09 to 1.61)
+  Blood, copying Lua tables in and results out        5.88 us    4.05x   (5.07 to 7.68)
+  Rust, data ready, results left in memory            1.64 us   14.58x   (1.25 to 1.77)
+  only the copying in                                 3.93 us    6.07x   (3.19 to 4.74)
+
+200 modifiers, 30% with a condition or multiplier; all ways gave the same bits for 960 totals
+  LuaJIT with its compiler off, tables              290.87 us    0.11x
+  LuaJIT, tables and three passes                    30.87 us    1.00x   (26.53 to 39.28)
+  LuaJIT, flat memory and one pass                    9.06 us    3.41x   (8.81 to 9.82)
+  Blood, data ready, results left in memory           1.73 us   17.86x   (1.67 to 1.99)
+  Blood, data ready, results read into Lua            1.71 us   18.02x   (1.65 to 2.09)
+  Blood, copying Lua tables in and results out        8.01 us    3.85x   (7.54 to 10.95)
+  Rust, data ready, results left in memory            1.96 us   15.77x   (1.89 to 3.12)
+  only the copying in                                 6.67 us    4.62x   (6.16 to 10.29)
+
+1000 modifiers, 0% with a condition or multiplier; all ways gave the same bits for 960 totals
+  LuaJIT with its compiler off, tables             1477.54 us    0.10x
+  LuaJIT, tables and three passes                   145.42 us    1.00x   (127.64 to 157.29)
+  LuaJIT, flat memory and one pass                   51.08 us    2.85x   (48.53 to 61.97)
+  Blood, data ready, results left in memory          22.03 us    6.60x   (20.74 to 23.51)
+  Blood, data ready, results read into Lua           21.30 us    6.83x   (20.81 to 27.40)
+  Blood, copying Lua tables in and results out       55.44 us    2.62x   (48.34 to 59.62)
+  Rust, data ready, results left in memory           23.44 us    6.20x   (22.15 to 24.61)
+  only the copying in                                20.56 us    7.07x   (16.43 to 27.96)
+
+1000 modifiers, 30% with a condition or multiplier; all ways gave the same bits for 960 totals
+  LuaJIT with its compiler off, tables             1665.08 us    0.13x
+  LuaJIT, tables and three passes                   210.63 us    1.00x   (176.66 to 278.72)
+  LuaJIT, flat memory and one pass                   73.48 us    2.87x   (68.66 to 86.36)
+  Blood, data ready, results left in memory          28.54 us    7.38x   (27.58 to 33.94)
+  Blood, data ready, results read into Lua           28.90 us    7.29x   (26.37 to 31.68)
+  Blood, copying Lua tables in and results out       94.06 us    2.24x   (73.20 to 179.97)
+  Rust, data ready, results left in memory           29.42 us    7.16x   (27.97 to 32.50)
+  only the copying in                                32.58 us    6.47x   (27.12 to 47.94)

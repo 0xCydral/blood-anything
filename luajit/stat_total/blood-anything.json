@@ -1,0 +1,26 @@
+{
+  "name": "stat_total",
+  "signature": "(mods: [Mod], flags: u64, keywords: u64, conditions: [bool], multipliers: [f64]) -> f64",
+  "records": {"Mod": "value: f64, div: f64, flags: u64, keywords: u64, var: u32, kind: u8, tag: u8"},
+  "original": {
+    "command": ["../target/release/lua-original", "original.lua"],
+    "files": ["original.lua", "../modstore.lua"]
+  },
+  "domain": {
+    "mods": {"max_len": 200},
+    "mods.value": {"min": -1000, "max": 1000},
+    "mods.div": {"min": 1, "max": 100},
+    "mods.flags": {"max": 7},
+    "mods.keywords": {"max": 7},
+    "mods.var": {"max": 9},
+    "mods.kind": {"max": 3},
+    "mods.tag": {"max": 3},
+    "flags": {"max": 9007199254740991},
+    "keywords": {"max": 9007199254740991},
+    "conditions": {"max_len": 8},
+    "multipliers": {"min": 0, "max": 500, "max_len": 8}
+  },
+  "cases": 400,
+  "held_out": 5000,
+  "min_speedup": 1.3
+}

@@ -1,0 +1,9 @@
+namespace port
+
+test "base, increased and more" {
+    let plain = Mod { value: 10.0, div: 1.0, flags: 0, keywords: 0, var: 0, kind: 1, tag: 0 }
+    let mods: Vec<Mod> = [plain, Mod { value: 50.0, kind: 2, ..plain }, Mod { value: 20.0, kind: 3, ..plain }, Mod { value: 99.0, tag: 1, ..plain }]
+    let off: Vec<bool> = [false]
+    let none: Vec<f64> = []
+    assert stat_total(mods, 0, 0, off, none) == 18.0
+}

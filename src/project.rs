@@ -32,6 +32,8 @@ pub struct Project {
     pub batch: usize,
     pub timeout: Duration,
     pub compiler: String,
+    /// Recursion is refused unless this is set. Every checked call then runs on a thread with this much stack.
+    pub recursion_stack_kb: Option<usize>,
     /// Everything that decides what a recorded case means.
     pub settings: Json,
 }
@@ -51,9 +53,9 @@ pub fn write(path: &Path, text: &str) -> Res<()> {
     std::fs::write(path, text).map_err(|e| failed(format!("cannot write {}: {e}", path.display())))
 }
 
-const KEYS: [&str; 14] = [
+const KEYS: [&str; 15] = [
     "name", "signature", "records", "original", "domain", "floats", "cases", "seed", "held_out", "max_refused",
-    "min_speedup", "batch", "timeout_seconds", "compiler",
+    "min_speedup", "batch", "timeout_seconds", "compiler", "recursion_stack_kb",
 ];
 
 impl Project {
@@ -104,6 +106,11 @@ impl Project {
         }
         // Python, for one, has another name on Windows. The program and its files stay the same.
         let on_windows = cfg!(windows) && !j["original"]["windows_command"].is_null();
+        let recursion_stack_kb = match j.get("recursion_stack_kb") {
+            None => None,
+            // Rust itself needs a few pages, and less than this fails before the port runs.
+            Some(v) => Some(v.as_u64().filter(|n| *n >= 64).ok_or_else(|| bad("recursion_stack_kb", "a whole number, 64 or more"))? as usize),
+        };
         let command = texts(if on_windows { "windows_command" } else { "command" })?;
         let domain = Domain::parse(j.get("domain"), &sig)?;
         let settings = json!({
@@ -113,6 +120,7 @@ impl Project {
         Ok(Project {
             dir: dir.to_path_buf(),
             files: texts("files")?,
+            recursion_stack_kb,
             max_refused: number("max_refused", 0)? as usize,
             timeout: Duration::from_secs(seconds),
             compiler: j.get("compiler").map_or(Ok(COMPILER), |v| v.as_str().ok_or_else(|| bad("compiler", "text")))?.to_string(),

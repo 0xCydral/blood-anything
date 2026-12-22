@@ -1,0 +1,7 @@
+Package {
+    name: "race"
+    src: "src"
+    caps: []
+    deps: [Dep { name: "port" }]
+    ffi: Ffi { symbols: ["race_*"] }
+}

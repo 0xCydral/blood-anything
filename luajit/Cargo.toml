@@ -1,0 +1,21 @@
+# Separate from the tool, which needs neither Lua nor a C compiler.
+[package]
+name = "blood-anything-luajit"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "lua-original"
+path = "src/lua_original.rs"
+
+[[bin]]
+name = "race"
+path = "src/race.rs"
+
+[dependencies]
+mlua = { version = "0.12", features = ["luajit", "vendored"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }

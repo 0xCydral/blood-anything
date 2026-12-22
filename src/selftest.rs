@@ -114,7 +114,25 @@ const SCENARIOS: &[Scenario] = &[
             )
         },
     },
+    Scenario {
+        name: "recursion",
+        must: "recursion",
+        before: keep,
+        // The right answer, by a circle of two functions that is as deep as the fee in basis points.
+        after: |d| {
+            swap(d, "port/src/port.blood", "    let product = amount * bps.to_u64()", "    let product = times(amount, bps)")?;
+            let mut text = String::from_utf8_lossy(&read(&d.join("port/src/port.blood"))?).into_owned();
+            text += "\npriv fn times(a: u64, n: u32) -> u64 { if n == 0 { 0 } else { more(a, n) } }\npriv fn more(a: u64, n: u32) -> u64 { a + times(a, n - 1) }\n";
+            port(d, &text)
+        },
+    },
     Scenario { name: "unmeasured-speed", must: "speed", before: |d| swap(d, "original.py", "\"bench\" in", "\"unsupported\" in"), after: keep },
+    Scenario {
+        name: "endless-loop",
+        must: "held-out",
+        before: |d| swap(d, CONFIG, "\"cases\"", "\"timeout_seconds\": 1, \"cases\""),
+        after: |d| swap(d, "port/src/port.blood", "    let product", "    let x = amount\n    while amount == 48271906 && x != 1 { x = x ^ 6 }\n    let product"),
+    },
     Scenario { name: "no-tests", must: "build", before: keep, after: |d| write(&d.join("port/src/port_tests.blood"), "namespace port\n") },
     Scenario { name: "extra-manifest-rights", must: "sources", before: keep, after: |d| swap(d, "port/package.blood", "caps: []", "caps: [.Process]") },
 ];

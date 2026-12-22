@@ -1,0 +1,52 @@
+namespace port
+
+/// One modifier. `kind`: 1 BASE, 2 INC, 3 MORE. `tag`: 1 needs condition `var`, 2 needs it to be off,
+/// 3 multiplies the value by multiplier `var` / `div`, rounded down.
+@repr(C)
+@derive(Copy)
+pub struct Mod {
+    pub value: f64
+    pub div: f64
+    pub flags: u64
+    pub keywords: u64
+    pub var: u32
+    pub kind: u8
+    pub tag: u8
+}
+
+const MATCH_ALL: u64 = 0x40000000
+
+@inline
+priv fn keywords_match(wanted: u64, own: u64) -> bool {
+    let masked = own & (0x1FFFFFFFFFFFFF ^ MATCH_ALL)
+    if own & MATCH_ALL != 0 { wanted & masked == masked } else { masked == 0 || wanted & masked != 0 }
+}
+
+/// base * (1 + increased / 100) * more, in one pass, adding in the order of the list.
+pub fn stat_total(mods: [Mod], flags: u64, keywords: u64, conditions: [bool], multipliers: [f64]) -> f64 {
+    let base: f64 = 0.0
+    let inc: f64 = 0.0
+    let more: f64 = 1.0
+    for m in mods {
+        if m.kind == 0 || flags & m.flags != m.flags || !keywords_match(keywords, m.keywords) { continue }
+        let value = m.value
+        if m.tag != 0 {
+            let at = m.var.to_u64()
+            if m.tag == 3 {
+                let by: f64 = if at < multipliers.len() { multipliers[at] } else { 0.0 }
+                value = value * (by / m.div + 0.0001).floor()
+            } else {
+                let on = at < conditions.len() && conditions[at]
+                if on == (m.tag == 2) { value = 0.0 }
+            }
+        }
+        if m.kind == 1 {
+            base += value
+        } else if m.kind == 2 {
+            inc += value
+        } else {
+            more = more * (1.0 + value / 100.0)
+        }
+    }
+    base * (1.0 + inc / 100.0) * ((more * 100.0 + 0.5).floor() / 100.0)
+}

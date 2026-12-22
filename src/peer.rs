@@ -58,7 +58,7 @@ impl<T: Send + 'static> Peer<T> {
             Ok(Ok(a)) => Ok(a),
             Err(RecvTimeoutError::Timeout) => {
                 self.stop();
-                Err(format!("no answer within {} s", limit.as_secs_f32()))
+                Err(format!("gave no answer within {} s", limit.as_secs_f32()))
             }
             Ok(Err(e)) if e.kind() == io::ErrorKind::InvalidData => {
                 self.stop();
