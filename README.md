@@ -50,12 +50,12 @@ Then show me the report, including what it lists as not tested.
 
 <p align="center"><a href="docs/assets/demo.gif"><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo-poster.png">
-  <img src="docs/assets/demo.gif" alt="Terminal recording: the gate command prints nine checks and then PASS for the basket example. Then its rounding rule is changed, the port still builds and passes its own test, and the diff command says FAIL, 491 of 506 inputs give the same answer, with two of the wrong answers." width="1040">
+  <img src="docs/assets/demo.gif" alt="Terminal recording: the gate command prints nine checks and then PASS for the basket example. Then its rounding rule is changed, the port still builds and passes its own test, and the diff command says FAIL, 497 of 509 inputs give the same answer, with two of the wrong answers." width="1040">
 </picture></a></p>
 
 The recording checks [`examples/basket`](examples/basket), a small Python function that prices a shopping basket. `gate` says `PASS`. Then one rule is changed on purpose: 0.625 becomes 0.63, where Python writes 0.62. The new version still builds and passes its own test, and `diff` finds the mistake and shows the inputs that expose it.
 
-It is a [vhs](https://github.com/charmbracelet/vhs) recording of the real tool, made with `vhs docs/demo.tape`. Nothing in it is scripted output. Your times will differ, because they depend on your machine. The counts differ a little too: the example has gained inputs since the recording, and the same mistake now gives 497 of 509.
+It is a [vhs](https://github.com/charmbracelet/vhs) recording of the real tool, made with `vhs docs/demo.tape`. Nothing in it is scripted output. Your times will differ, because they depend on your machine.
 
 ## Status
 
@@ -325,7 +325,7 @@ int32_t  blood_cdylib_last_trap(void);
 | `llms.txt`, `llms-full.txt` | An index and all pages in one file, made by `scripts/docs.py make`. |
 | `evaluation/` | Six originals in five languages, used to test the pages with fresh agents. |
 | `luajit/` | The same work in LuaJIT, Blood and Rust, and [what came out](luajit/README.md). |
-| `scripts/` | The Linux proof, the Windows compiler build, the page checks and the release packer. |
+| `scripts/` | The Linux proof, the Windows compiler build, the page checks, the release packer and the pictures of this page. |
 | `docs/*.txt` | Full transcripts from Linux and Windows. |
 | `docs/assets/`, `docs/how-it-works*.svg`, `docs/demo.tape` | The pictures of this page, and the script of the recording. |
 
@@ -340,7 +340,7 @@ python3 scripts/docs.py make --check   # llms.txt, llms-full.txt and the token c
 
 On a Linux x86-64 machine, `scripts/cloud.sh setup` fetches the pinned compiler and checks its checksum, and `scripts/cloud.sh proof` runs every command on the examples. `scripts/windows.ps1` does the same on Windows.
 
-### Rebuilding the demo
+### Rebuilding the demo and the pictures
 
 The demo needs [vhs](https://github.com/charmbracelet/vhs), Python 3, Clang and Blood 0.0.19 with `BLOOD` set. From the repository root on Linux:
 
@@ -350,6 +350,8 @@ vhs docs/demo.tape
 ```
 
 `vhs` writes `docs/assets/demo.gif` and the still picture `docs/assets/demo-poster.png`. The settings are in [`docs/demo.tape`](docs/demo.tape).
+
+The banners and diagrams are drawn by [`scripts/pictures.py`](scripts/pictures.py). It names the two fonts it needs and where to get them.
 
 ### Known limits
 
