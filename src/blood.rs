@@ -11,7 +11,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// SHA-256 of the `blood` binary inside `blood-0.0.19-linux-x86_64.tar.gz`, the build this tool was tested with.
-const TESTED_BINARY: &str = "";
+const TESTED_BINARY: &str = "64eca06fd298496edcc7b99600f6f7dbee20939b64cfa46b2c255155e76c573d";
 
 pub const PORT_MANIFEST: &str = "Package {\n    name: \"port\"\n    src: \"src\"\n    caps: []\n}\n";
 const BRIDGE_MANIFEST: &str = "Package {\n    name: \"bridge\"\n    src: \"src\"\n    caps: []\n    deps: [Dep { name: \"port\" }]\n    ffi: Ffi { symbols: [\"ba_call\"] }\n}\n";
@@ -288,13 +288,13 @@ fn objects(ir: &Path, dir: &Path, mut bundle: Json, logs: &Path, steps: &mut Vec
         let out = dir.join(&obj).to_string_lossy().into_owned();
         let target = format!("--target={WINDOWS}");
         let step = run(Path::new(&clang), ir, "windows-obj", &["-c", "-O2", "-Wno-override-module", "-fms-runtime-lib=dll", &target, ll, "-o", &out], &logs.join("windows-obj.txt"))?;
-        let ok = step.ok;
-        steps.push(step);
-        if !ok {
+        if !step.ok {
+            steps.push(step);
             return Ok(false);
         }
         made.insert(obj, json!(sha(&read(Path::new(&out))?)));
     }
+    steps.push(Step { name: "windows-obj", ok: true, detail: format!("{clang} made {} objects in {}", made.len(), dir.display()) });
     bundle["objects"] = Json::Object(made);
     write(&dir.join(BUNDLE), &format!("{bundle:#}\n"))?;
     Ok(true)

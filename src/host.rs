@@ -133,7 +133,8 @@ pub fn serve(args: &[String]) -> Res<()> {
     let [lib, sig, records] = args else { return Err(usage("__host is started by the tool itself".into())) };
     let records: Map<String, Json> = serde_json::from_str(records).map_err(|e| usage(e.to_string()))?;
     let sig = Signature::parse(sig, &records)?;
-    let port = Loaded::open(Path::new(lib)).map_err(|e| failed(format!("cannot load {lib}: {e}")))?;
+    // Never unloaded: on Windows that ends the process with an access violation once Blood has used its heap.
+    let port = std::mem::ManuallyDrop::new(Loaded::open(Path::new(lib)).map_err(|e| failed(format!("cannot load {lib}: {e}")))?);
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     lock_down().map_err(|e| failed(format!("cannot restrict the port's system calls: {e}")))?;
     let (mut stdin, mut stdout) = (io::stdin().lock(), io::stdout().lock());

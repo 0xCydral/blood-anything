@@ -1,0 +1,51 @@
+namespace port
+
+pub struct Hit { pub power: f64, pub count: u32, pub name: str }
+
+pub struct Report {
+    pub total: f64
+    pub best: Option<Hit>
+    pub label: str
+    pub sizes: Vec<u64>
+    pub quiet: bool
+    pub mid: i16
+    pub small: i8
+    pub ratio: f32
+    pub big: i64
+}
+
+/// Halves and rounds down, also below zero, as Python's `//` does.
+priv fn half(x: i16) -> i16 { if x < 0 && x % 2 != 0 { x / 2 - 1 } else { x / 2 } }
+
+pub fn summary(first: Hit, hits: [Hit], tag: str, small: i8, mid: Option<i16>, ratio: f32, on: bool, big: i64) -> Report {
+    let total: f64 = 0.0 + first.power * first.count.to_f64()
+    let sizes: Vec<u64> = [first.name.len()]
+    let top: f64 = 0.0
+    // 0 is nobody, 1 is `first`, n + 2 is hits[n].
+    let who: u64 = 0
+    if first.power > top {
+        top = first.power
+        who = 1
+    }
+    for i in 0..hits.len() {
+        total += hits[i].power * hits[i].count.to_f64()
+        sizes.push(hits[i].name.len())
+        if hits[i].power > top {
+            top = hits[i].power
+            who = i + 2
+        }
+    }
+    let best: Option<Hit> = if who == 0 { .None } else if who == 1 { .Some(first.clone()) } else { .Some(hits[who - 2].clone()) }
+    let mark = if on { "!" } else { "" }
+    Report {
+        total,
+        best,
+        label: "${tag}${mark}${first.name}",
+        sizes,
+        quiet: hits.len() == 0,
+        mid: if mid is .Some(m) { half(m) } else { -1 },
+        small: -1 - small,
+        ratio,
+        big: big ^ 255,
+    }
+}

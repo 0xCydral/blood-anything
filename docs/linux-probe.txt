@@ -1,0 +1,49 @@
+ok: check
+ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+ok: built probe -> /home/user/w/tools/blood-anything/target/probe/libprobe.so
+add(2, 3) = 5; trapped=0 code=0 message=""
+sum = 6.5; trapped=0 code=0 message=""
+overflow: add(MAX, 1) = 0; trapped=1 code=1 message="trap: integer_overflow in probe:probe.add at src/probe.blood:5"
+bounds: index(3 items, 9) = 0; trapped=1 code=4 message="trap: bounds_check in probe:probe.index at src/probe.blood:15: index 9 out of bounds for len 3"
+division: divide(1, 0) = 0; trapped=1 code=2 message="trap: division_by_zero in probe:probe.divide at src/probe.blood:18"
+after the traps: add(2, 3) = 5; trapped=0 code=0 message=""
+on another thread: result 0, trapped=1; this thread: trapped=0
+one add call: 8.98 ns
+the same with the trap check after it: 9.69 ns
+sum of 1 floats: 11.2 ns, 11.22 ns per float
+sum of 16 floats: 10.8 ns, 0.68 ns per float
+sum of 256 floats: 125.4 ns, 0.49 ns per float
+sum of 4096 floats: 2078.2 ns, 0.51 ns per float
+a call that traps: 103 ns
+a call that traps while it owns 8 kB: 2699 ns
+before the next line the process is alive and uses 178996 kB
+20,000 more such traps later the process is alive and uses 339312 kB
+16 threads at once, 100,000 calls each: 0 wrong answers or flags
+before 5,000 short threads (enter and leave: false) the process is alive and uses 2976 kB
+after them the process is alive and uses 2976 kB
+before 5,000 short threads (enter and leave: true) the process is alive and uses 2976 kB
+after them the process is alive and uses 2976 kB
+end after call, library unload: exit 0
+end after call, library keep: exit 0
+end after trap, library unload: exit 0
+end after trap, library keep: exit 0
+end after heap, library unload: exit 0
+end after heap, library keep: exit 0
+end after heap-trap, library unload: exit 0
+end after heap-trap, library keep: exit 0
+end after heap-leave, library unload: exit 0
+end after heap-leave, library keep: exit 0
+deep(1000) returned 500500; trapped=0 code=0 message=""
+process still alive; add(2, 3) = 5
+deep 1000: exit 0
+
+thread 'main' (79257) has overflowed its stack
+fatal runtime error: stack overflow, aborting
+scripts/cloud.sh: line 48: 79257 Aborted                 (core dumped) target/release/examples/trap_probe "$out/libprobe.so" deep $n
+deep 100000000: exit 134
+emit-ir: 31 shards -> /home/user/w/tools/blood-anything/target/probe/ir
+/home/user/w/tools/blood-anything/target/probe/ir:
+total 2864
+
+target/win/probe:
+total 408

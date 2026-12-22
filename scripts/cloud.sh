@@ -40,6 +40,11 @@ probe() {
   (cd target/probe/ws && "$BLOOD" check && "$BLOOD" test && "$BLOOD" build probe --emit cdylib --emit-header "$out/probe.h" -o "$out/libprobe.so")
   # Running out of stack is expected to end a process, so each depth gets its own.
   target/release/examples/trap_probe "$out/libprobe.so"
+  target/release/examples/trap_probe "$out/libprobe.so" threads
+  for what in call trap heap heap-trap heap-leave; do for how in unload keep; do
+    local c=0; target/release/examples/trap_probe "$out/libprobe.so" end $what $how || c=$?
+    echo "end after $what, library $how: exit $c"
+  done; done
   for n in 1000 100000000; do
     target/release/examples/trap_probe "$out/libprobe.so" deep $n && echo "deep $n: exit 0" || echo "deep $n: exit $?"
   done
@@ -60,7 +65,7 @@ proof() {
   # The untimed commands of both examples run side by side; everything that measures time runs alone.
   mkdir -p target/log
   local jobs=()
-  for e in isqrt weighted_mean; do
+  for e in isqrt weighted_mean all_types; do
     (
       say -C examples/$e record
       say -C examples/$e build --windows "$PWD/target/win/$e"
@@ -71,8 +76,8 @@ proof() {
     jobs+=($!)
   done
   for j in "${jobs[@]}"; do wait "$j" || bad=1; done
-  cat target/log/isqrt.txt target/log/weighted_mean.txt
-  for e in isqrt weighted_mean; do
+  cat target/log/isqrt.txt target/log/weighted_mean.txt target/log/all_types.txt
+  for e in isqrt weighted_mean all_types; do
     say -C examples/$e bench
     say -C examples/$e gate
   done

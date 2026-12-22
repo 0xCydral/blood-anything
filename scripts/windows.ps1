@@ -7,7 +7,7 @@ Set-Location (Split-Path $PSScriptRoot)
 $tool = Join-Path $Bin 'blood-anything.exe'
 $bad = 0
 
-foreach ($e in 'isqrt', 'weighted_mean') {
+foreach ($e in 'isqrt', 'weighted_mean', 'all_types') {
   "== $e"
   & $tool -C "examples\$e" gate --bundle (Resolve-Path "$Bundles\$e").Path
   if ($LASTEXITCODE) { $bad++ }
@@ -25,6 +25,12 @@ if ($LASTEXITCODE) { "link.exe failed: $LASTEXITCODE"; exit 1 }
 & "$Bin\examples\trap_probe.exe" $dll
 "trap probe ended with code $LASTEXITCODE"
 if ($LASTEXITCODE) { $bad++ }
+& "$Bin\examples\trap_probe.exe" $dll threads
+"threads ended with code $LASTEXITCODE"
+foreach ($what in 'call', 'trap', 'heap', 'heap-trap', 'heap-leave') { foreach ($how in 'unload', 'keep') {
+  & "$Bin\examples\trap_probe.exe" $dll end $what $how
+  'end after {0}, library {1}: exit {2:X}' -f $what, $how, $LASTEXITCODE
+} }
 # Each in a process of its own, because running out of stack is expected to end it.
 foreach ($n in 1000, 100000000) {
   & "$Bin\examples\trap_probe.exe" $dll deep $n

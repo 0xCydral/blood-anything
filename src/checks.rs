@@ -466,7 +466,10 @@ fn report(b: crate::blood::Build) -> Res<()> {
         Check::new(s.name, s.ok, s.detail.clone()).print();
     }
     match b.lib {
-        Some(lib) => Ok(println!("library: {}", lib.display())),
+        Some(lib) => {
+            println!("library: {}", lib.display());
+            Ok(())
+        }
         None => Err(failed("the port does not build".into())),
     }
 }
@@ -486,7 +489,10 @@ pub fn fuzz(p: &Project, count: usize, seed: u64) -> Res<()> {
 
 pub fn bench(p: &Project) -> Res<()> {
     match measure(p, &built(p)?)? {
-        Ok(s) => Ok(println!("{}", s.report())),
+        Ok(s) => {
+            println!("{}", s.report());
+            Ok(())
+        }
         Err(why) => Err(failed(format!("speed NOT measured: {why}"))),
     }
 }

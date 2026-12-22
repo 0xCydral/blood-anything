@@ -1,5 +1,5 @@
 namespace port
 
-test "fee" {
+test "fee rounds half to even" {
     assert fee(3, 5000) == 2
 }

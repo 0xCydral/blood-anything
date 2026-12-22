@@ -70,7 +70,7 @@ fn init(dir: &Path, name: &str, signature: &str) -> Res<()> {
     let args: Vec<String> = sig.args.iter().map(|(n, t)| format!("{n}: {}", t.blood_param())).collect();
     let port = format!("namespace port\n\npub fn {name}({}) -> {} {{\n    TODO write the port\n}}\n", args.join(", "), sig.ret.blood_owned());
     project::write(&dir.join("port/src/port.blood"), &port)?;
-    project::write(&dir.join("port/src/port_tests.blood"), &format!("namespace port\n\ntest \"{name}\" {{\n    TODO write one test; `blood test` refuses a port without any\n}}\n"))?;
+    project::write(&dir.join("port/src/port_tests.blood"), &format!("namespace port\n\ntest \"{name} works\" {{\n    TODO write one test; `blood test` refuses a port without any\n}}\n"))?;
     println!("wrote {CONFIG} and port/ in {}", dir.display());
     println!("next: point \"original\" at your program, then `blood-anything record`");
     Ok(())

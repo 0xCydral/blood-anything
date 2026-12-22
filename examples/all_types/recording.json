@@ -1,0 +1,38 @@
+{
+  "cases": "c7351b961aebb0e1a865c18b84f6dcb38aec0e8c1bb53260ea82c658dafac46d",
+  "original": {
+    "original.py": "c2b6fc8970f68c8d1f31f2047d6d510218f474bdf1bbd7ff8776a9fc798fe381"
+  },
+  "settings": {
+    "name": "summary",
+    "signature": "(first: Hit, hits: [Hit], tag: str, small: i8, mid: i16?, ratio: f32, on: bool, big: i64) -> Report",
+    "records": {
+      "Hit": "power: f64, count: u32, name: str",
+      "Report": "total: f64, best: Hit?, label: str, sizes: [u64], quiet: bool, mid: i16, small: i8, ratio: f32, big: i64"
+    },
+    "original": {
+      "command": [
+        "python3",
+        "original.py"
+      ],
+      "windows_command": [
+        "python",
+        "original.py"
+      ],
+      "files": [
+        "original.py"
+      ]
+    },
+    "domain": {
+      "hits": {
+        "max_len": 6
+      },
+      "hits.name": {
+        "max_len": 30
+      }
+    },
+    "floats": null,
+    "cases": 500,
+    "seed": 1
+  }
+}

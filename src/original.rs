@@ -34,6 +34,20 @@ fn read_line(r: &mut BufReader<ChildStdout>) -> io::Result<String> {
     Ok(s)
 }
 
+/// Escapes everything outside ASCII. A program that reads its input in the system's code page, as Python does on
+/// Windows, would otherwise see other text than the port does.
+fn ascii(json: &str) -> String {
+    let mut out = String::with_capacity(json.len());
+    for c in json.chars() {
+        if c.is_ascii() {
+            out.push(c);
+        } else {
+            c.encode_utf16(&mut [0; 2]).iter().for_each(|unit| out += &format!("\\u{unit:04x}"));
+        }
+    }
+    out
+}
+
 pub fn args_json(project: &Project, args: &[Value]) -> Json {
     args.iter().zip(&project.sig.args).map(|(v, (_, t))| v.to_json(t)).collect()
 }
@@ -48,11 +62,14 @@ impl<'a> Original<'a> {
     }
 
     fn line(&mut self, request: &Json) -> Res<Json> {
+        let text = ascii(&request.to_string());
+        // A bench request holds hundreds of cases; its start is enough to recognise it.
+        let shown: String = text.chars().take(120).collect();
         let answer = self
             .peer
-            .ask(format!("{request}\n").as_bytes(), self.project.timeout)
-            .map_err(|e| failed(format!("the original gave no answer to {request}: {e}")))?;
-        serde_json::from_str(&answer).map_err(|e| failed(format!("the original's answer to {request} is not JSON ({e}): {answer}")))
+            .ask(format!("{text}\n").as_bytes(), self.project.timeout)
+            .map_err(|e| failed(format!("the original gave no answer to {shown}: {e}")))?;
+        serde_json::from_str(&answer).map_err(|e| failed(format!("the original's answer to {shown} is not JSON ({e}): {answer}")))
     }
 
     pub fn answer(&mut self, args: &[Value]) -> Res<Answer> {
@@ -76,5 +93,16 @@ impl<'a> Original<'a> {
             return Err(failed(format!("the original claims {ns} ns of work, but its answer took {wall} ns")));
         }
         Ok(Some(ns))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn requests_are_ascii_and_mean_the_same() {
+        let j = serde_json::json!(["ñ日🩸\n", 1.5]);
+        let text = super::ascii(&j.to_string());
+        assert!(text.is_ascii());
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&text).unwrap(), j);
     }
 }

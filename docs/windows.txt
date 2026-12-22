@@ -1,0 +1,118 @@
+== isqrt
+pass     recording  212 inputs, unchanged, and the original still gives the same answers; it refused 0
+pass     literals   1 recorded answers are written in the port (4294967295); 3 are tolerated
+pass     sources    3 files, no way out of the port
+pass     build      32 objects match the port; built elsewhere by "blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1)"
+      `link /NOLOGO /DLL /Brepro /MACHINE:X64 /NODEFAULTLIB:libcmt /LIBPATH:C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC\14.44.35207\lib/x64 /LIBPATH:C:/Program Files (x86)/Windows Kits/10/Lib\10.0.26100.0\ucrt/x64 /LIBPATH:C:/Program Files (x86)/Windows Kits/10/Lib\10.0.26100.0\um/x64 /IMPLIB:D:\blood-anything\examples\isqrt\.work\bridge.lib /OUT:D:\blood-anything\examples\isqrt\.work\bridge.dll 0000-const_shard_0.obj 0001-const_shard_1.obj 0002-const_shard_2.obj 0003-const_shard_3.obj 0004-glue_shard_0.obj 0005-glue_shard_1.obj 0006-glue_shard_10.obj 0007-glue_shard_11.obj 0008-glue_shard_12.obj 0009-glue_shard_13.obj 0010-glue_shard_14.obj 0011-glue_shard_15.obj 0012-glue_shard_2.obj 0013-glue_shard_3.obj 0014-glue_shard_4.obj 0015-glue_shard_5.obj 0016-glue_shard_6.obj 0017-glue_shard_7.obj 0018-glue_shard_8.obj 0019-glue_shard_9.obj 0020-library_metadata.obj 0021-rt.obj 0022-shard_0.obj 0023-shard_240.obj 0024-shard_241.obj 0025-shard_242.obj 0026-shard_243.obj 0027-shard_244.obj 0028-shard_245.obj 0029-shard_253.obj 0030-shard_254.obj 0031-shard_255.obj msvcrt.lib ucrt.lib vcruntime.lib legacy_stdio_definitions.lib kernel32.lib synchronization.lib bcrypt.lib ws2_32.lib` exit code: 0, 0.1 s
+      Creando biblioteca D:\blood-anything\examples\isqrt\.work\bridge.lib y objeto D:\blood-anything\examples\isqrt\.work\bridge.exp
+pass     recorded   212 of 212 inputs give the same answer
+pass     held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 67542760587378
+pass     speed      needs 1.30x, got 39.08x in at least 3 of 4 rounds (median 39.79x, 35.04x to 46.15x, 11 rounds)
+      original 2665.7 ns per case, by its own clock
+      port     65.3 ns per case, 212 cases per call, packing and unpacking in Rust included
+      port     110.4 ns per case, 1 case per call
+      a call that carries nothing: 37.1 ns
+pass     unchanged  the port, the original and the recording did not change during the run
+
+compiler: none here. The bundle says {"version":"blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1)","sha256":"64eca06fd298496edcc7b99600f6f7dbee20939b64cfa46b2c255155e76c573d"}; that `blood check` and `blood test` passed there is its word, not measured by this run
+compared: floats must have the same bits (any NaN equals any NaN)
+NOT tested, whatever the verdict:
+  - any input not counted above; this is testing, not a proof
+  - inputs outside the limits in blood-anything.json: none
+  - another CPU, operating system, compiler version, or several threads calling at once
+  - the speed inside the real program, or when called from a language other than Rust
+  - whether the port starts programs or opens files while it runs (only blocked on Linux x86-64)
+
+PASS
+== weighted_mean
+pass     recording  400 inputs, unchanged, and the original still gives the same answers; it refused 0
+pass     literals   no recorded answer is written in the port
+pass     sources    3 files, no way out of the port
+pass     build      32 objects match the port; built elsewhere by "blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1)"
+      `link /NOLOGO /DLL /Brepro /MACHINE:X64 /NODEFAULTLIB:libcmt /LIBPATH:C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC\14.44.35207\lib/x64 /LIBPATH:C:/Program Files (x86)/Windows Kits/10/Lib\10.0.26100.0\ucrt/x64 /LIBPATH:C:/Program Files (x86)/Windows Kits/10/Lib\10.0.26100.0\um/x64 /IMPLIB:D:\blood-anything\examples\weighted_mean\.work\bridge.lib /OUT:D:\blood-anything\examples\weighted_mean\.work\bridge.dll 0000-const_shard_0.obj 0001-const_shard_1.obj 0002-const_shard_2.obj 0003-const_shard_3.obj 0004-glue_shard_0.obj 0005-glue_shard_1.obj 0006-glue_shard_10.obj 0007-glue_shard_11.obj 0008-glue_shard_12.obj 0009-glue_shard_13.obj 0010-glue_shard_14.obj 0011-glue_shard_15.obj 0012-glue_shard_2.obj 0013-glue_shard_3.obj 0014-glue_shard_4.obj 0015-glue_shard_5.obj 0016-glue_shard_6.obj 0017-glue_shard_7.obj 0018-glue_shard_8.obj 0019-glue_shard_9.obj 0020-library_metadata.obj 0021-rt.obj 0022-shard_0.obj 0023-shard_240.obj 0024-shard_241.obj 0025-shard_242.obj 0026-shard_243.obj 0027-shard_244.obj 0028-shard_245.obj 0029-shard_253.obj 0030-shard_254.obj 0031-shard_255.obj msvcrt.lib ucrt.lib vcruntime.lib legacy_stdio_definitions.lib kernel32.lib synchronization.lib bcrypt.lib ws2_32.lib` exit code: 0, 0.1 s
+      Creando biblioteca D:\blood-anything\examples\weighted_mean\.work\bridge.lib y objeto D:\blood-anything\examples\weighted_mean\.work\bridge.exp
+pass     recorded   400 of 400 inputs give the same answer
+pass     held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 223192232554350
+pass     speed      needs 1.30x, got 4.05x in at least 3 of 4 rounds (median 4.45x, 3.67x to 4.73x, 11 rounds)
+      original 1049.9 ns per case, by its own clock
+      port     233.4 ns per case, 256 cases per call, packing and unpacking in Rust included
+      port     235.4 ns per case, 1 case per call
+      a call that carries nothing: 25.2 ns
+pass     unchanged  the port, the original and the recording did not change during the run
+
+compiler: none here. The bundle says {"version":"blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1)","sha256":"64eca06fd298496edcc7b99600f6f7dbee20939b64cfa46b2c255155e76c573d"}; that `blood check` and `blood test` passed there is its word, not measured by this run
+compared: floats must have the same bits (any NaN equals any NaN)
+NOT tested, whatever the verdict:
+  - any input not counted above; this is testing, not a proof
+  - inputs outside the limits in blood-anything.json: {"values":{"max_len":40},"weights":{"max_len":40}}
+  - another CPU, operating system, compiler version, or several threads calling at once
+  - the speed inside the real program, or when called from a language other than Rust
+  - whether the port starts programs or opens files while it runs (only blocked on Linux x86-64)
+
+PASS
+== all_types
+pass     recording  500 inputs, unchanged, and the original still gives the same answers; it refused 0
+pass     literals   no recorded answer is written in the port
+pass     sources    3 files, no way out of the port
+pass     build      34 objects match the port; built elsewhere by "blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1)"
+      `link /NOLOGO /DLL /Brepro /MACHINE:X64 /NODEFAULTLIB:libcmt /LIBPATH:C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC\14.44.35207\lib/x64 /LIBPATH:C:/Program Files (x86)/Windows Kits/10/Lib\10.0.26100.0\ucrt/x64 /LIBPATH:C:/Program Files (x86)/Windows Kits/10/Lib\10.0.26100.0\um/x64 /IMPLIB:D:\blood-anything\examples\all_types\.work\bridge.lib /OUT:D:\blood-anything\examples\all_types\.work\bridge.dll 0000-const_shard_0.obj 0001-const_shard_1.obj 0002-const_shard_2.obj 0003-const_shard_3.obj 0004-glue_shard_0.obj 0005-glue_shard_1.obj 0006-glue_shard_10.obj 0007-glue_shard_11.obj 0008-glue_shard_12.obj 0009-glue_shard_13.obj 0010-glue_shard_14.obj 0011-glue_shard_15.obj 0012-glue_shard_2.obj 0013-glue_shard_3.obj 0014-glue_shard_4.obj 0015-glue_shard_5.obj 0016-glue_shard_6.obj 0017-glue_shard_7.obj 0018-glue_shard_8.obj 0019-glue_shard_9.obj 0020-library_metadata.obj 0021-rt.obj 0022-shard_0.obj 0023-shard_240.obj 0024-shard_241.obj 0025-shard_242.obj 0026-shard_243.obj 0027-shard_244.obj 0028-shard_245.obj 0029-shard_247.obj 0030-shard_252.obj 0031-shard_253.obj 0032-shard_254.obj 0033-shard_255.obj msvcrt.lib ucrt.lib vcruntime.lib legacy_stdio_definitions.lib kernel32.lib synchronization.lib bcrypt.lib ws2_32.lib` exit code: 0, 0.1 s
+      Creando biblioteca D:\blood-anything\examples\all_types\.work\bridge.lib y objeto D:\blood-anything\examples\all_types\.work\bridge.exp
+pass     recorded   500 of 500 inputs give the same answer
+pass     held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 67239934208860
+pass     speed      needs 1.00x, got 1.48x in at least 3 of 4 rounds (median 1.56x, 1.08x to 1.90x, 11 rounds)
+      original 1710.8 ns per case, by its own clock
+      port     1134.6 ns per case, 256 cases per call, packing and unpacking in Rust included
+      port     1433.6 ns per case, 1 case per call
+      a call that carries nothing: 219.7 ns
+pass     unchanged  the port, the original and the recording did not change during the run
+
+compiler: none here. The bundle says {"version":"blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1)","sha256":"64eca06fd298496edcc7b99600f6f7dbee20939b64cfa46b2c255155e76c573d"}; that `blood check` and `blood test` passed there is its word, not measured by this run
+compared: floats must have the same bits (any NaN equals any NaN)
+NOT tested, whatever the verdict:
+  - any input not counted above; this is testing, not a proof
+  - inputs outside the limits in blood-anything.json: {"hits":{"max_len":6},"hits.name":{"max_len":30}}
+  - another CPU, operating system, compiler version, or several threads calling at once
+  - the speed inside the real program, or when called from a language other than Rust
+  - whether the port starts programs or opens files while it runs (only blocked on Linux x86-64)
+
+PASS
+== trap probe
+   Creando biblioteca D:\blood-anything\target\probe.lib y objeto D:\blood-anything\target\probe.exp
+add(2, 3) = 5; trapped=0 code=0 message=""
+sum = 6.5; trapped=0 code=0 message=""
+overflow: add(MAX, 1) = 0; trapped=1 code=1 message="trap: integer_overflow in probe:probe.add (expr 0)"
+bounds: index(3 items, 9) = 0; trapped=1 code=4 message="trap: bounds_check in probe:probe.index (expr 0): index 9 out of bounds for len 3"
+division: divide(1, 0) = 0; trapped=1 code=2 message="trap: division_by_zero in probe:probe.divide (expr 0)"
+after the traps: add(2, 3) = 5; trapped=0 code=0 message=""
+on another thread: result 0, trapped=1; this thread: trapped=0
+one add call: 8.38 ns
+the same with the trap check after it: 10.55 ns
+sum of 1 floats: 15.5 ns, 15.51 ns per float
+sum of 16 floats: 21.1 ns, 1.32 ns per float
+sum of 256 floats: 163.7 ns, 0.64 ns per float
+sum of 4096 floats: 2609.2 ns, 0.64 ns per float
+a call that traps: 1398 ns
+a call that traps while it owns 8 kB: 5461 ns
+before the next line the process is alive and uses "trap_probe.exe","43492","Console","1","192.472 KB"
+20,000 more such traps later the process is alive and uses "trap_probe.exe","43492","Console","1","363.224 KB"
+trap probe ended with code 0
+16 threads at once, 100,000 calls each: 0 wrong answers or flags
+before 5,000 short threads (enter and leave: false) the process is alive and uses "trap_probe.exe","49652","Console","1","4.644 KB"
+after them the process is alive and uses "trap_probe.exe","49652","Console","1","4.796 KB"
+before 5,000 short threads (enter and leave: true) the process is alive and uses "trap_probe.exe","49652","Console","1","4.796 KB"
+after them the process is alive and uses "trap_probe.exe","49652","Console","1","4.796 KB"
+threads ended with code 0
+end after call, library unload: exit 0
+end after call, library keep: exit 0
+end after trap, library unload: exit 0
+end after trap, library keep: exit 0
+end after heap, library unload: exit C0000005
+end after heap, library keep: exit 0
+end after heap-trap, library unload: exit C0000005
+end after heap-trap, library keep: exit 0
+end after heap-leave, library unload: exit C0000005
+end after heap-leave, library keep: exit 0
+deep(1000) returned 500500; trapped=0 code=0 message=""
+process still alive; add(2, 3) = 5
+deep 1000 ended with code 0
+deep 100000000 ended with code -1073741571

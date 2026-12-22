@@ -1,6 +1,6 @@
 namespace port
 
-test "isqrt" {
+test "isqrt at the edges" {
     assert isqrt(0) == 0
     assert isqrt(15) == 3
     assert isqrt(16) == 4

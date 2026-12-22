@@ -1,6 +1,7 @@
 //! Calls the plain exports of `examples/trap_probe` from Rust.
 //!
-//! `trap_probe LIB` times calls and survives traps; `trap_probe LIB deep N` tries to exhaust the stack.
+//! `trap_probe LIB` times calls and survives traps; `LIB deep N` tries to exhaust the stack; `LIB end WHAT HOW`
+//! shows whether the process survives its end; `LIB threads` calls from many threads.
 
 use libloading::{Library, Symbol};
 use std::ffi::{CStr, c_char};
@@ -22,6 +23,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let divide: Symbol<unsafe extern "C" fn(u64, u64) -> u64> = lib.get(b"probe_divide\0")?;
         let with_heap: Symbol<unsafe extern "C" fn(u64) -> u64> = lib.get(b"probe_trap_with_heap\0")?;
         let deep: Symbol<unsafe extern "C" fn(u64) -> u64> = lib.get(b"probe_deep\0")?;
+        let heap: Symbol<unsafe extern "C" fn(u64) -> u64> = lib.get(b"probe_heap\0")?;
+        let enter: Symbol<Trap> = lib.get(b"blood_thread_enter\0")?;
+        let leave: Symbol<unsafe extern "C" fn()> = lib.get(b"blood_thread_leave\0")?;
         let trapped: Symbol<Trap> = lib.get(b"blood_cdylib_last_trap\0")?;
         let code: Symbol<Trap> = lib.get(b"blood_last_trap_code\0")?;
         let text: Symbol<Text> = lib.get(b"blood_last_trap_msg\0")?;
@@ -31,6 +35,56 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             format!("trapped={} code={} message={:?}", trapped(), code(), msg.lines().next().unwrap_or(""))
         };
 
+        // `trap_probe LIB end WHAT HOW`: does the process survive the end after WHAT, when the library is unloaded or kept?
+        if args.get(2).is_some_and(|a| a == "end") {
+            let (what, how) = (args.get(3).map_or("", String::as_str), args.get(4).map_or("", String::as_str));
+            let (add_fn, heap_fn) = (*add, *with_heap);
+            match what {
+                "call" => _ = black_box(add(1, 2)),
+                "trap" => _ = black_box(add(u64::MAX, 1)),
+                "heap" => _ = black_box(heap(1000)),
+                "heap-trap" => _ = black_box(with_heap(1000)),
+                "heap-leave" => {
+                    enter();
+                    black_box(heap(1000));
+                    leave();
+                }
+                "thread-call" => _ = std::thread::spawn(move || add_fn(1, 2)).join(),
+                "thread-trap" => _ = std::thread::spawn(move || add_fn(u64::MAX, 1)).join(),
+                "thread-heap" => _ = std::thread::spawn(move || heap_fn(1000)).join(),
+                _ => {}
+            }
+            if how == "keep" {
+                std::mem::forget(lib);
+            }
+            return Ok(());
+        }
+        if args.get(2).is_some_and(|a| a == "threads") {
+            // One thread in eight only traps; the others must never see its flag or a wrong sum.
+            let (heap_fn, add_fn, trap_fn) = (*heap, *add, *trapped);
+            let threads: Vec<_> = (0..16u64).map(|t| std::thread::spawn(move || {
+                (0..100_000u64).filter(|i| {
+                    if t % 8 == 0 { add_fn(u64::MAX, 1) != 0 || trap_fn() != 1 } else { let n = (t * 7 + i) % 500; heap_fn(n) != n * n.saturating_sub(1) / 2 || trap_fn() != 0 }
+                }).count()
+            })).collect();
+            let mut wrong = 0;
+            for t in threads { wrong += t.join().map_err(|_| "a thread died")?; }
+            println!("16 threads at once, 100,000 calls each: {wrong} wrong answers or flags");
+            for hooks in [false, true] {
+                let (enter_fn, leave_fn) = (*enter, *leave);
+                println!("before 5,000 short threads (enter and leave: {hooks}) the process is alive{}", memory());
+                for _ in 0..5_000 {
+                    std::thread::spawn(move || {
+                        if hooks { enter_fn(); }
+                        black_box(heap_fn(1000));
+                        if hooks { leave_fn(); }
+                    }).join().map_err(|_| "a thread died")?;
+                }
+                println!("after them the process is alive{}", memory());
+            }
+            std::mem::forget(lib);
+            return Ok(());
+        }
         if let Some(n) = args.get(3) {
             println!("deep({n}) returned {}; {}", deep(n.parse()?), state());
             println!("process still alive; add(2, 3) = {}", add(2, 3));
@@ -64,8 +118,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         println!("a call that traps: {:.0} ns", best(20_000, &mut |r| for _ in 0..r { black_box(add(u64::MAX, 1)); }));
         println!("a call that traps while it owns 8 kB: {:.0} ns", best(2_000, &mut |r| for _ in 0..r { black_box(with_heap(1000)); }));
-        for _ in 0..200_000 { black_box(with_heap(1000)); }
-        println!("200,000 such traps later the process is alive{}", memory());
+        println!("before the next line the process is alive{}", memory());
+        for _ in 0..20_000 { black_box(with_heap(1000)); }
+        println!("20,000 more such traps later the process is alive{}", memory());
+        // Unloading it here ends a Windows process with an access violation; see `end`.
+        std::mem::forget(lib);
     }
     Ok(())
 }

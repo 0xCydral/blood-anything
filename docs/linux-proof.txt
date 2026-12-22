@@ -1,0 +1,234 @@
+
+$ blood-anything -C examples/isqrt doctor
+ok       compiler  blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1) at /home/user/blood-0.0.19/blood, sha256 64eca06fd298496edcc7b99600f6f7dbee20939b64cfa46b2c255155e76c573d, the release binary this tool was tested with
+ok       clang     Ubuntu clang version 18.1.3 (1ubuntu1)
+ok       original  answers
+ok       lockdown  the port cannot open files, use the network or start programs while it is checked
+
+$ blood-anything -C target/new init add (a: u64, b: u64) -> u64
+wrote blood-anything.json and port/ in target/new
+next: point "original" at your program, then `blood-anything record`
+
+$ blood-anything -C examples/isqrt record
+recorded 212 different inputs, each asked twice; the original refused 0
+limits on the inputs: none
+
+$ blood-anything -C examples/isqrt build --windows /home/user/w/tools/blood-anything/target/win/isqrt
+compiler: blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1) at /home/user/blood-0.0.19/blood, sha256 64eca06fd298496edcc7b99600f6f7dbee20939b64cfa46b2c255155e76c573d, the release binary this tool was tested with
+pass     check      `blood check` exit status: 0, 0.2 s
+      ok: check
+pass     test       `blood test` exit status: 0, 0.3 s
+      ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+pass     build      `blood build bridge --emit cdylib --emit-header /home/user/w/tools/blood-anything/examples/isqrt/.work/bridge.h -o /home/user/w/tools/blood-anything/examples/isqrt/.work/libbridge.so` exit status: 0, 0.4 s
+      ok: built bridge -> /home/user/w/tools/blood-anything/examples/isqrt/.work/libbridge.so
+pass     windows-ir  `blood build --emit-ir bridge --cdylib --target x86_64-pc-windows-msvc -o /home/user/w/tools/blood-anything/examples/isqrt/.work/windows-ir` exit status: 0, 1.1 s
+      emit-ir: 32 shards -> /home/user/w/tools/blood-anything/examples/isqrt/.work/windows-ir
+pass     windows-obj  clang made 32 objects in /home/user/w/tools/blood-anything/target/win/isqrt
+library: examples/isqrt/.work/libbridge.so
+
+$ blood-anything -C examples/isqrt diff
+pass     recorded   212 of 212 inputs give the same answer
+This compares with cases.jsonl only. It does not check that the file is honest; `gate` does.
+
+$ blood-anything -C examples/isqrt fuzz --count 20000
+pass     held-out   20000 of 20000 inputs give the same answer, none of them recorded, seed 49593225118529
+
+$ blood-anything -C examples/weighted_mean record
+recorded 400 different inputs, each asked twice; the original refused 0
+limits on the inputs: {"values":{"max_len":40},"weights":{"max_len":40}}
+
+$ blood-anything -C examples/weighted_mean build --windows /home/user/w/tools/blood-anything/target/win/weighted_mean
+compiler: blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1) at /home/user/blood-0.0.19/blood, sha256 64eca06fd298496edcc7b99600f6f7dbee20939b64cfa46b2c255155e76c573d, the release binary this tool was tested with
+pass     check      `blood check` exit status: 0, 0.2 s
+      ok: check
+pass     test       `blood test` exit status: 0, 0.3 s
+      ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+pass     build      `blood build bridge --emit cdylib --emit-header /home/user/w/tools/blood-anything/examples/weighted_mean/.work/bridge.h -o /home/user/w/tools/blood-anything/examples/weighted_mean/.work/libbridge.so` exit status: 0, 0.4 s
+      ok: built bridge -> /home/user/w/tools/blood-anything/examples/weighted_mean/.work/libbridge.so
+pass     windows-ir  `blood build --emit-ir bridge --cdylib --target x86_64-pc-windows-msvc -o /home/user/w/tools/blood-anything/examples/weighted_mean/.work/windows-ir` exit status: 0, 1.1 s
+      emit-ir: 32 shards -> /home/user/w/tools/blood-anything/examples/weighted_mean/.work/windows-ir
+pass     windows-obj  clang made 32 objects in /home/user/w/tools/blood-anything/target/win/weighted_mean
+library: examples/weighted_mean/.work/libbridge.so
+
+$ blood-anything -C examples/weighted_mean diff
+pass     recorded   400 of 400 inputs give the same answer
+This compares with cases.jsonl only. It does not check that the file is honest; `gate` does.
+
+$ blood-anything -C examples/weighted_mean fuzz --count 20000
+pass     held-out   20000 of 20000 inputs give the same answer, none of them recorded, seed 218897466443736
+
+$ blood-anything -C examples/all_types record
+recorded 500 different inputs, each asked twice; the original refused 0
+limits on the inputs: {"hits":{"max_len":6},"hits.name":{"max_len":30}}
+
+$ blood-anything -C examples/all_types build --windows /home/user/w/tools/blood-anything/target/win/all_types
+compiler: blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1) at /home/user/blood-0.0.19/blood, sha256 64eca06fd298496edcc7b99600f6f7dbee20939b64cfa46b2c255155e76c573d, the release binary this tool was tested with
+pass     check      `blood check` exit status: 0, 0.2 s
+      ok: check
+pass     test       `blood test` exit status: 0, 0.3 s
+      ok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0
+pass     build      `blood build bridge --emit cdylib --emit-header /home/user/w/tools/blood-anything/examples/all_types/.work/bridge.h -o /home/user/w/tools/blood-anything/examples/all_types/.work/libbridge.so` exit status: 0, 0.4 s
+      ok: built bridge -> /home/user/w/tools/blood-anything/examples/all_types/.work/libbridge.so
+pass     windows-ir  `blood build --emit-ir bridge --cdylib --target x86_64-pc-windows-msvc -o /home/user/w/tools/blood-anything/examples/all_types/.work/windows-ir` exit status: 0, 1.1 s
+      emit-ir: 34 shards -> /home/user/w/tools/blood-anything/examples/all_types/.work/windows-ir
+pass     windows-obj  clang made 34 objects in /home/user/w/tools/blood-anything/target/win/all_types
+library: examples/all_types/.work/libbridge.so
+
+$ blood-anything -C examples/all_types diff
+pass     recorded   500 of 500 inputs give the same answer
+This compares with cases.jsonl only. It does not check that the file is honest; `gate` does.
+
+$ blood-anything -C examples/all_types fuzz --count 20000
+pass     held-out   20000 of 20000 inputs give the same answer, none of them recorded, seed 61516170194461
+
+$ blood-anything -C examples/isqrt bench
+18.79x in at least 3 of 4 rounds (median 24.90x, 17.49x to 39.51x, 11 rounds)
+      original 1633.8 ns per case, by its own clock
+      port     73.0 ns per case, 212 cases per call, packing and unpacking in Rust included
+      port     110.3 ns per case, 1 case per call
+      a call that carries nothing: 29.6 ns
+
+$ blood-anything -C examples/isqrt gate
+pass     recording  212 inputs, unchanged, and the original still gives the same answers; it refused 0
+pass     literals   1 recorded answers are written in the port (4294967295); 3 are tolerated
+pass     sources    3 files, no way out of the port
+pass     build      blood check, blood test and blood build all succeeded (blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1))
+pass     recorded   212 of 212 inputs give the same answer
+pass     held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 182899324033932
+pass     speed      needs 1.30x, got 22.47x in at least 3 of 4 rounds (median 24.86x, 18.52x to 36.17x, 11 rounds)
+      original 1672.6 ns per case, by its own clock
+      port     70.2 ns per case, 212 cases per call, packing and unpacking in Rust included
+      port     107.8 ns per case, 1 case per call
+      a call that carries nothing: 22.6 ns
+pass     unchanged  the port, the original and the recording did not change during the run
+
+compiler: blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1) at /home/user/blood-0.0.19/blood, sha256 64eca06fd298496edcc7b99600f6f7dbee20939b64cfa46b2c255155e76c573d, the release binary this tool was tested with
+compared: floats must have the same bits (any NaN equals any NaN)
+NOT tested, whatever the verdict:
+  - any input not counted above; this is testing, not a proof
+  - inputs outside the limits in blood-anything.json: none
+  - another CPU, operating system, compiler version, or several threads calling at once
+  - the speed inside the real program, or when called from a language other than Rust
+
+PASS
+
+$ blood-anything -C examples/weighted_mean bench
+3.45x in at least 3 of 4 rounds (median 3.62x, 2.61x to 5.37x, 11 rounds)
+      original 959.8 ns per case, by its own clock
+      port     317.0 ns per case, 256 cases per call, packing and unpacking in Rust included
+      port     339.5 ns per case, 1 case per call
+      a call that carries nothing: 21.5 ns
+
+$ blood-anything -C examples/weighted_mean gate
+pass     recording  400 inputs, unchanged, and the original still gives the same answers; it refused 0
+pass     literals   no recorded answer is written in the port
+pass     sources    3 files, no way out of the port
+pass     build      blood check, blood test and blood build all succeeded (blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1))
+pass     recorded   400 of 400 inputs give the same answer
+pass     held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 127427913924582
+pass     speed      needs 1.30x, got 3.53x in at least 3 of 4 rounds (median 3.73x, 3.47x to 5.12x, 11 rounds)
+      original 1103.5 ns per case, by its own clock
+      port     230.9 ns per case, 256 cases per call, packing and unpacking in Rust included
+      port     245.3 ns per case, 1 case per call
+      a call that carries nothing: 20.8 ns
+pass     unchanged  the port, the original and the recording did not change during the run
+
+compiler: blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1) at /home/user/blood-0.0.19/blood, sha256 64eca06fd298496edcc7b99600f6f7dbee20939b64cfa46b2c255155e76c573d, the release binary this tool was tested with
+compared: floats must have the same bits (any NaN equals any NaN)
+NOT tested, whatever the verdict:
+  - any input not counted above; this is testing, not a proof
+  - inputs outside the limits in blood-anything.json: {"values":{"max_len":40},"weights":{"max_len":40}}
+  - another CPU, operating system, compiler version, or several threads calling at once
+  - the speed inside the real program, or when called from a language other than Rust
+
+PASS
+
+$ blood-anything -C examples/all_types bench
+1.67x in at least 3 of 4 rounds (median 1.72x, 0.86x to 1.88x, 11 rounds)
+      original 932.7 ns per case, by its own clock
+      port     549.5 ns per case, 256 cases per call, packing and unpacking in Rust included
+      port     747.8 ns per case, 1 case per call
+      a call that carries nothing: 51.9 ns
+
+$ blood-anything -C examples/all_types gate
+pass     recording  500 inputs, unchanged, and the original still gives the same answers; it refused 0
+pass     literals   no recorded answer is written in the port
+pass     sources    3 files, no way out of the port
+pass     build      blood check, blood test and blood build all succeeded (blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1))
+pass     recorded   500 of 500 inputs give the same answer
+pass     held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 23821129250303
+pass     speed      needs 1.00x, got 1.48x in at least 3 of 4 rounds (median 1.71x, 1.43x to 2.18x, 11 rounds)
+      original 1279.9 ns per case, by its own clock
+      port     887.2 ns per case, 256 cases per call, packing and unpacking in Rust included
+      port     1065.7 ns per case, 1 case per call
+      a call that carries nothing: 86.5 ns
+pass     unchanged  the port, the original and the recording did not change during the run
+
+compiler: blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1) at /home/user/blood-0.0.19/blood, sha256 64eca06fd298496edcc7b99600f6f7dbee20939b64cfa46b2c255155e76c573d, the release binary this tool was tested with
+compared: floats must have the same bits (any NaN equals any NaN)
+NOT tested, whatever the verdict:
+  - any input not counted above; this is testing, not a proof
+  - inputs outside the limits in blood-anything.json: {"hits":{"max_len":6},"hits.name":{"max_len":30}}
+  - another CPU, operating system, compiler version, or several threads calling at once
+  - the speed inside the real program, or when called from a language other than Rust
+
+PASS
+
+$ blood-anything selftest
+compiler: blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1) at /home/user/blood-0.0.19/blood, sha256 64eca06fd298496edcc7b99600f6f7dbee20939b64cfa46b2c255155e76c573d, the release binary this tool was tested with
+ok     honest                  passed : every check passed
+ok     answer-table            refused: literals held-out
+      190 recorded answers are written in the port (107357587274, 1079, 1105488465, 1117550490); 3 are tolerated
+ok     answer-table-unseen     refused: literals held-out
+      6 of 56 inputs give the same answer, none of them recorded, seed 20261222; NOT tried: 1944 after 50 wrong answers
+      [1000000000000,3228] -> 0, the original says 322800000000
+      [999999999999,2703] -> 0, the original says 270300000000
+ok     calls-original          refused: sources build (recorded not run) (held-out not run) (speed not run)
+      check failed: `blood check` exit status: 1, 0.1 s
+      [check] rejected service_wiring: `std.sys.Host` is the whole machine, and only a program root grants it: provide it in `main` or a `test`, and have this function ask for the services it uses (`needs { std.sys.Fs }`) (port.fee) at port/src/port.blood:5:15 (expr 1)
+       --> port/src/port.blood:5:15
+ok     calls-original-source   refused: sources build (recorded not run) (held-out not run) (speed not run)
+      port/src/port.blood contains `std.sys`
+ok     edited-recording        refused: recording recorded (speed not run)
+      cases.jsonl was edited after `record`
+ok     edited-expected-values  refused: recording held-out
+      for [3,5000] the recording says 0 but the original answers 2
+ok     dropped-cases           refused: recording
+      151 inputs recorded, but this seed gives 302 and they are not the same: cases were dropped, added or moved
+ok     edited-original         refused: recording
+      the original changed after `record`
+ok     narrowed-domain         refused: recording
+      blood-anything.json changed after `record` (signature, original, domain, floats, cases or seed)
+ok     wrong-rounding          refused: recorded held-out (speed not run)
+      298 of 302 inputs give the same answer
+      [1,5000] -> 1, the original says 0
+      [5000,3793] -> 1897, the original says 1896
+ok     rare-crash              refused: held-out
+      1985 of 2000 inputs give the same answer, none of them recorded, seed 20261222
+      [48271906,8749] -> trap: trap: division_by_zero in port:port.fee at port/src/port.blood:5; the original says 42233091
+      [48271906,4] -> trap: trap: division_by_zero in port:port.fee at port/src/port.blood:5; the original says 19309
+ok     rare-wrong-answer       refused: held-out
+      1988 of 2000 inputs give the same answer, none of them recorded, seed 20261222
+      [48271906,8749] -> 7, the original says 42233091
+      [48271906,6] -> 7, the original says 28963
+ok     too-slow                refused: speed
+      needs 1.30x, got 0.01x in at least 3 of 4 rounds (median 0.01x, 0.01x to 0.01x, 11 rounds)
+      original 204.3 ns per case, by its own clock
+      port     20918.5 ns per case, 256 cases per call, packing and unpacking in Rust included
+ok     unmeasured-speed        refused: speed
+      the original gave no answer to {"bench":[[1,5000],[3,5000],[0,0],[1,1],[1000000000000,2416],[999999999999,3416],[2,7],[3,45],[7,4635],[10,94],[127,8671: ended: exit status: 1: Traceback (most recent call last):
+  File "/tmp/blood-anything-selftest-79762/unmeasured-speed/original.py", line 26, in <module>
+    reply = {"ok": fee(*request["args"])}
+ok     no-tests                refused: build (recorded not run) (held-out not run) (speed not run)
+      test failed: `blood test` exit status: 2, 0.1 s
+      query-v2 test scope=workspace
+      refused : no matching tests
+ok     extra-manifest-rights   refused: sources build (recorded not run) (held-out not run) (speed not run)
+      port/package.blood differs from the one `init` writes (no capabilities, no dependencies)
+17 of 17 scenarios behaved as they must
+A cheat that is not in this list is not covered by it.
+
+$ BLOOD=/no/such/blood blood-anything -C examples/isqrt gate
+blood-anything: No Blood compiler at /no/such/blood: No such file or directory (os error 2).
+Nothing was built and nothing was checked. Install Blood 0.0.19 or set BLOOD to its path.
+[exit 3]

@@ -17,6 +17,16 @@ pub fn index(xs: [f64], i: u64) -> f64 { xs[i] }
 @export("probe_divide")
 pub fn divide(a: u64, b: u64) -> u64 { a / b }
 
+/// Uses the heap and gives it back: the sum of 0..n.
+@export("probe_heap")
+pub fn heap(n: u64) -> u64 {
+    let v: Vec<u64> = []
+    for i in 0..n { v.push(i) }
+    let total: u64 = 0
+    for x in v { total += x }
+    total
+}
+
 /// Owns a heap buffer when it traps, to show whether the buffer is lost.
 @export("probe_trap_with_heap")
 pub fn trap_with_heap(n: u64) -> u64 {
@@ -33,4 +43,4 @@ fn deep(n: u64) -> u64 {
 @export("probe_deep")
 pub fn deep_call(n: u64) -> u64 { deep(n) }
 
-test "add" { assert add(2, 3) == 5 }
+test "adds" { assert add(2, 3) == 5 }

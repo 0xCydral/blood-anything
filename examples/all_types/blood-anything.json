@@ -1,0 +1,17 @@
+{
+  "name": "summary",
+  "signature": "(first: Hit, hits: [Hit], tag: str, small: i8, mid: i16?, ratio: f32, on: bool, big: i64) -> Report",
+  "records": {
+    "Hit": "power: f64, count: u32, name: str",
+    "Report": "total: f64, best: Hit?, label: str, sizes: [u64], quiet: bool, mid: i16, small: i8, ratio: f32, big: i64"
+  },
+  "original": {
+    "command": ["python3", "original.py"],
+    "windows_command": ["python", "original.py"],
+    "files": ["original.py"]
+  },
+  "domain": {"hits": {"max_len": 6}, "hits.name": {"max_len": 30}},
+  "cases": 500,
+  "held_out": 5000,
+  "min_speedup": 1.0
+}
