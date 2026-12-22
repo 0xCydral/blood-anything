@@ -1,0 +1,8 @@
+namespace port
+
+test "a code takes its percent off" {
+    let r = basket([Line { sku: "b", price: 2.0, qty: 1 }, Line { sku: "a", price: 0.1, qty: 3 }, Line { sku: "c", price: 1.0, qty: 0 }], "save10")
+    assert r.total == 2.07 && r.skipped == 1
+    assert r.best == .Some("b")
+    assert r.text == "a=0.30; b=2.00 -> 2.07"
+}

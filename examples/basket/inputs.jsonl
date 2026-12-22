@@ -1,0 +1,8 @@
+[[], "SAVE10"]
+[[{"sku": "b", "price": 2.675, "qty": 1}, {"sku": "a", "price": 0.1, "qty": 3}], " save10 "]
+[[{"sku": "a", "price": 1e16, "qty": 1}], ""]
+[[{"sku": "a", "price": 5.0, "qty": 0}, {"sku": "a", "price": -1.0, "qty": 1}], "SAVE100"]
+[[{"sku": "x", "price": 1.0, "qty": 2}, {"sku": "x", "price": 0.5, "qty": 2}, {"sku": "y", "price": 3.0, "qty": 1}], "SAVE5"]
+[[{"sku": "a", "price": 1.0, "qty": 1}, {"sku": "b", "price": 1.0, "qty": 1}, {"sku": "c", "price": 1.0, "qty": 1}, {"sku": "d", "price": 1.0, "qty": 1}, {"sku": "e", "price": 1.0, "qty": 1}, {"sku": "f", "price": 1.0, "qty": 1}], ""]
+[[{"sku": "a", "price": 0.125, "qty": 1}, {"sku": "b", "price": 0.375, "qty": 1}], ""]
+[[{"sku": "a", "price": 1000000.0, "qty": 1000}], "\u001csave07\u00a0"]

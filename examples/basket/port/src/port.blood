@@ -1,0 +1,62 @@
+namespace port
+
+pub struct Line { pub sku: str, pub price: f64, pub qty: i32 }
+
+pub struct Receipt { pub total: f64, pub skipped: u32, pub best: Option<str>, pub text: str }
+
+/// Python's str.strip(): `trim` only knows space, tab and line ends.
+priv fn strip(s: str) -> str {
+    let from = s.len()
+    let to: u64 = 0
+    for q in s.char_indices() {
+        let c: u32 = q.1
+        if std.text.is_whitespace(q.1) || (c >= 28 && c <= 31) { continue }
+        if from == s.len() { from = q.0 }
+        to = q.0 + std.text.from_scalar(c).len()
+    }
+    if from < to { s[from..to].clone() } else { "" }
+}
+
+/// SAVE and one or two digits; everything else is no discount.
+priv fn percent_of(code: str) -> f64 {
+    let code = strip(code).upper()
+    if !code.starts_with("SAVE") { return 0.0 }
+    let digits: [u8] = code[4..]
+    if digits.len() == 0 || digits.len() > 2 { return 0.0 }
+    let n: u32 = 0
+    for d in digits {
+        if d < '0' || d > '9' { return 0.0 }
+        n = n * 10 + (d - '0').to_u32()
+    }
+    n.to_f64()
+}
+
+/// Python's round(x, 2): through the exact decimal text, ties to even.
+priv fn round2(x: f64) -> f64 { std.num.parse_f64(std.text.fmt_f64_fixed_ties_even(x, 2)) ?? x }
+
+pub fn basket(lines: [Line], code: str) -> Receipt {
+    let percent = percent_of(code)
+    let sums: Map<str, f64> = Map.new()          // keeps the order of insertion, as a Python dict does
+    let skipped: u32 = 0
+    for line in lines {
+        if line.qty <= 0 || !(line.price >= 0.0) {
+            skipped += 1
+            continue
+        }
+        let old = sums.get(line.sku) ?? 0.0
+        sums.insert(line.sku.clone(), old + line.price * line.qty.to_f64())
+        if sums.len() > 5 { return Receipt { total: 0.0, skipped, best: .None, text: "too many articles" } }
+    }
+    let entries = sums.entries()
+    let total: f64 = 0.0
+    let top: u64 = 0
+    for i in 0..entries.len() {
+        total += entries[i].1
+        if entries[i].1 > entries[top].1 { top = i }
+    }
+    let best: Option<str> = if entries.len() == 0 { .None } else { .Some(entries[top].0.clone()) }
+    total = round2(total * (1.0 - percent / 100.0))
+    entries.sort_by { a, b => a.0.cmp(b.0) }
+    let parts = ["${e.0}=${std.text.fmt_f64_fixed_ties_even(e.1, 2)}" for e in entries]
+    Receipt { total, skipped, best, text: "${std.text.join(parts, "; ")} -> ${py_repr(total)}" }
+}

@@ -1,0 +1,49 @@
+# blood-anything, for coding agents
+
+Port one pure function to Blood and prove it answers like the original. Blood 0.0.19, a young language you have not seen in training:
+**it looks like Rust and is not.** Read `docs/llm/blood.md` before writing any `.blood` file. Everything needed is in this repository.
+
+| File | Tokens | Open it |
+|---|---|---|
+| `docs/llm/blood.md` | 0k | always, first: the language, right and wrong side by side |
+| `docs/llm/porting.md` | 0k | always: steps, how languages differ, tables per language, a full example |
+| `docs/llm/errors.md` | 0k | when the compiler or `diff` complains: search the code |
+| `docs/llm/std.md` | 0k | when you need a std function |
+| `docs/llm/embedding.md` | 0k | when you call a finished port from a program |
+
+## The loop
+
+```sh
+export BLOOD=/path/to/blood                       # or `blood` on PATH; also needs clang 16+
+cargo build --release                             # makes target/release/blood-anything
+blood-anything -C DIR doctor                      # compiler, clang and original found?
+blood-anything -C DIR init NAME '(a: f64) -> f64' # only when DIR has no blood-anything.json
+blood-anything -C DIR record                      # asks the original; only when there is no recording
+#   write DIR/port/src/port.blood and tests in DIR/port/src/port_tests.blood
+blood-anything -C DIR build                       # check, test, build; repeat until it passes
+blood-anything -C DIR diff                        # against the recording; shows input, your answer, the right answer
+blood-anything -C DIR fuzz --count 20000          # against fresh inputs
+blood-anything -C DIR gate                        # the only command that says PASS. Done means PASS
+```
+
+Not on Linux x86-64 with a compiler? Only `gate --bundle` works on Windows, with objects built on Linux: see `docs/llm/embedding.md`.
+
+## Ten rules that prevent most errors
+
+1. `let q: u64 = 5`: every number needs a type from somewhere; `1.0` is a float, `1` is not. No `let mut`, `let` can change.
+2. Convert by method: `n.to_f64()`, `w.to_u64()`. No `as`, no mixing. Indexes and lengths are `u64`.
+3. Integers trap on overflow and below zero, in release too: `saturating_sub`, `wrapping_mul`, or a wider type.
+4. No `&`, no imports, no `impl Type`, no `iter()`, no macros. Paths use dots: `std.text.join`, `Op.Add`.
+5. `.Some(x)`, `.None`, `if o is .Some(q) { }`, `o ?? 0`. Never bare `Some`, `if let`, `unwrap`.
+6. Parameters are borrowed. `.clone()` text, lists and structs that you return, push or store. `f(mut a)` to change `a`.
+7. `v.pop()`, `m.get(k)`, `s.find(t)`, `parse_f64(s)` fail rather than return an option: `m.get(k) ?? 0.0`, `v.try_pop()`.
+8. Text: `"$a ${n + 1}"` and `out.push(..)`, no `+`. `s.byte(i)`, `s[a..b]`. Lengths are bytes.
+9. Keep the order of float operations. Look up rounding, `max`, `%` and float-to-text for your source language in porting.md.
+10. A test must not have the name of a function. Never edit the original, the recording or `port/package.blood`.
+
+Add ties, limits, empty lists and every branch to `inputs.jsonl` before `record`: random inputs miss them.
+
+## Working on this repository
+
+`python3 scripts/docs.py check` compiles every example in these pages. After editing a page run `python3 scripts/docs.py make`.
+`cargo test`, and `blood-anything selftest` with a compiler. Commits carry no names of tools or people.

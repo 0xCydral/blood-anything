@@ -1,0 +1,23 @@
+{
+  "name": "basket",
+  "signature": "(lines: [Line], code: str) -> Receipt",
+  "records": {
+    "Line": "sku: str, price: f64, qty: i32",
+    "Receipt": "total: f64, skipped: u32, best: str?, text: str"
+  },
+  "original": {
+    "command": ["python3", "original.py"],
+    "windows_command": ["python", "original.py"],
+    "files": ["original.py"]
+  },
+  "domain": {
+    "lines": {"max_len": 8},
+    "lines.sku": {"max_len": 3},
+    "lines.price": {"min": -10, "max": 1000000, "finite": true},
+    "lines.qty": {"min": -2, "max": 1000},
+    "code": {"max_len": 8}
+  },
+  "cases": 500,
+  "held_out": 5000,
+  "min_speedup": 1.3
+}
