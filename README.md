@@ -1,19 +1,19 @@
 <div align="center">
 
 <h1><picture>
-  <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/assets/banner-mobile-dark.svg">
   <source media="(max-width: 600px)" srcset="docs/assets/banner-mobile.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
-  <img src="docs/assets/banner.svg" alt="blood-anything banner: a row of answers from the original above the same answers from the port, each pair ticked" width="1600" style="width:100%;max-width:1600px;height:auto">
+  <img src="docs/assets/banner.svg" alt="blood-anything banner: blood runs from a row of answers of the original into the same answers of the port, with an equals sign on each pair" width="1600" style="width:100%;max-width:1600px;height:auto">
 </picture></h1>
 
 **Let a coding agent move one slow function to the Blood language, and check on thousands of inputs that it still answers the same.**
 
-<a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="License MIT"></a>
-<img src="https://img.shields.io/badge/Rust-1.88%2B-DEA584?style=for-the-badge&logo=rust&logoColor=white" alt="Rust 1.88 or newer">
-<img src="https://img.shields.io/badge/Blood-0.0.19%20only-5D6356?style=for-the-badge" alt="Works with Blood 0.0.19 only">
-<img src="https://img.shields.io/badge/Platform-Linux%20%7C%20Windows%20x86--64-FCC624?style=for-the-badge" alt="Platform: Linux and Windows on x86-64, both tested by hand">
-<img src="https://img.shields.io/badge/version-0.2.0-blue?style=for-the-badge" alt="Version 0.2.0">
+<a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="License MIT"></a>
+<img src="https://img.shields.io/badge/Rust-1.88%2B-dc1f3a?style=for-the-badge&labelColor=0a0a0a&logo=rust&logoColor=white" alt="Rust 1.88 or newer">
+<img src="https://img.shields.io/badge/Blood-0.0.19%20only-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="Works with Blood 0.0.19 only">
+<img src="https://img.shields.io/badge/Platform-Linux%20%7C%20Windows%20x86--64-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="Platform: Linux and Windows on x86-64, both tested by hand">
+<img src="https://img.shields.io/badge/version-0.2.0-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="Version 0.2.0">
+
+Not affiliated with the makers of Blood.
 
 </div>
 
@@ -73,9 +73,7 @@ Version 0.2.0. The tool runs end to end on Linux and on Windows. There is no rel
 ## How it works
 
 <p align="center"><picture>
-  <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/how-it-works-mobile-dark.svg">
   <source media="(max-width: 600px)" srcset="docs/how-it-works-mobile.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.svg">
   <img src="docs/how-it-works.svg" alt="Flow diagram: the original's answers go into a locked recording; the port is written in Blood and built with the real compiler; the comparison gives both the same recorded and fresh inputs; when everything agrees the result is PASS with a list of what is not tested; a wrong answer goes back to the port with the input that caused it." width="880">
 </picture></p>
 
@@ -365,4 +363,4 @@ vhs docs/demo.tape
 
 blood-anything is MIT licensed. See [LICENSE](LICENSE). The method follows [rust-anything](https://github.com/erkamyaman/rust-anything) and [rattle-anything](https://github.com/fatihuzuntas/rattle-anything), both MIT. No code was copied from them.
 
-It builds on [libloading](https://github.com/nagisa/rust_libloading), [serde_json](https://github.com/serde-rs/json), [sha2](https://github.com/RustCrypto/hashes) and, on Linux, [libc](https://github.com/rust-lang/libc). `Cargo.lock` pins their versions. The list of standard library functions in `docs/llm/std.md` was printed by the Blood compiler, whose MIT notice is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The title in the banner is drawn from the [Mona Sans](https://github.com/github/mona-sans) font.
+It builds on [libloading](https://github.com/nagisa/rust_libloading), [serde_json](https://github.com/serde-rs/json), [sha2](https://github.com/RustCrypto/hashes) and, on Linux, [libc](https://github.com/rust-lang/libc). `Cargo.lock` pins their versions. The list of standard library functions in `docs/llm/std.md` was printed by the Blood compiler, whose MIT notice is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The letters in the pictures are drawn from [League Gothic](https://github.com/theleagueof/league-gothic) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), both under the SIL Open Font License.
