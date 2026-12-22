@@ -1,0 +1,9 @@
+namespace port
+
+/// A fee in basis points, rounded half to even.
+pub fn fee(amount: u64, bps: u32) -> u64 {
+    let product = amount * bps.to_u64()
+    let whole = product / 10000
+    let rest = product % 10000
+    if rest > 5000 || (rest == 5000 && whole % 2 == 1) { whole + 1 } else { whole }
+}

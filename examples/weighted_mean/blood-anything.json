@@ -1,0 +1,14 @@
+{
+  "name": "weighted_mean",
+  "signature": "(values: [f64], weights: [f64]) -> f64",
+  "original": {
+    "command": ["python3", "original.py"],
+    "windows_command": ["python", "original.py"],
+    "files": ["original.py"]
+  },
+  "domain": {"values": {"max_len": 40}, "weights": {"max_len": 40}},
+  "floats": "exact",
+  "cases": 400,
+  "held_out": 5000,
+  "min_speedup": 1.3
+}

@@ -1,0 +1,21 @@
+namespace port
+
+/// A weighted mean with Kahan summation. Extra items of the longer list are ignored; no weight gives NaN.
+pub fn weighted_mean(values: [f64], weights: [f64]) -> f64 {
+    let n = if values.len() < weights.len() { values.len() } else { weights.len() }
+    let total: f64 = 0.0
+    let weight: f64 = 0.0
+    let lost_total: f64 = 0.0
+    let lost_weight: f64 = 0.0
+    for i in 0..n {
+        let y = values[i] * weights[i] - lost_total
+        let t = total + y
+        lost_total = (t - total) - y
+        total = t
+        let z = weights[i] - lost_weight
+        let u = weight + z
+        lost_weight = (u - weight) - z
+        weight = u
+    }
+    if weight != 0.0 { total / weight } else { std.f64.from_bits(0x7ff8000000000000) }
+}

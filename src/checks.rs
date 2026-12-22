@@ -1,0 +1,590 @@
+//! The recording and every check the gate runs. Each check says how many inputs it really tried.
+
+use crate::blood::{Compiler, PORT_MANIFEST, build, built, link, read_bundle};
+use crate::host::{Fault, LOCKED_DOWN, Op, Port, decode};
+use crate::inputs::{Literals, Maker, Rng};
+use crate::original::{Answer, Original, args_json};
+use crate::project::{CONFIG, Project, read, sha, write};
+use crate::types::{FloatRule, Value};
+use crate::{Res, Stop, failed};
+use serde_json::{Value as Json, json};
+use std::collections::HashSet;
+use std::path::Path;
+
+pub const CASES: &str = "cases.jsonl";
+pub const LOCK: &str = "recording.json";
+/// Optional: your own inputs, one JSON list of arguments per line.
+pub const INPUTS: &str = "inputs.jsonl";
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum State {
+    Pass,
+    Fail,
+    /// The check could not be made. This is never a pass.
+    NotRun,
+}
+
+pub struct Check {
+    pub name: &'static str,
+    pub state: State,
+    pub detail: String,
+}
+
+impl Check {
+    fn new(name: &'static str, ok: bool, detail: String) -> Check {
+        Check { name, state: if ok { State::Pass } else { State::Fail }, detail }
+    }
+
+    fn not_run(name: &'static str, why: &str) -> Check {
+        Check { name, state: State::NotRun, detail: why.to_string() }
+    }
+
+    pub fn print(&self) {
+        let s = match self.state {
+            State::Pass => "pass   ",
+            State::Fail => "FAIL   ",
+            State::NotRun => "NOT RUN",
+        };
+        println!("{s}  {:<9}  {}", self.name, self.detail);
+    }
+}
+
+pub struct Case {
+    pub args: Vec<Value>,
+    pub answer: Answer,
+}
+
+// ---- the recording ----
+
+fn key(p: &Project, args: &[Value]) -> String {
+    args_json(p, args).to_string()
+}
+
+fn parse_args(p: &Project, j: &Json) -> Result<Vec<Value>, String> {
+    let a = j.as_array().filter(|a| a.len() == p.sig.args.len()).ok_or_else(|| format!("{j} is not a list of {} arguments", p.sig.args.len()))?;
+    a.iter().zip(&p.sig.args).map(|(x, (_, t))| Value::from_json(x, t)).collect()
+}
+
+/// The inputs a recording must hold: the user's own, then the generated ones for this seed.
+fn wanted_inputs(p: &Project) -> Res<Vec<Vec<Value>>> {
+    let mut inputs = Vec::new();
+    if let Ok(text) = std::fs::read_to_string(p.dir.join(INPUTS)) {
+        for (i, line) in text.lines().enumerate().filter(|(_, l)| !l.trim().is_empty()) {
+            let j: Json = serde_json::from_str(line).map_err(|e| failed(format!("{INPUTS} line {}: {e}", i + 1)))?;
+            inputs.push(parse_args(p, &j).map_err(|e| failed(format!("{INPUTS} line {}: {e}", i + 1)))?);
+        }
+    }
+    let literals = p.original_literals()?;
+    inputs.extend(Maker { sig: &p.sig, domain: &p.domain, literals: &literals, rng: Rng(p.seed) }.cases(p.cases));
+    // The same input twice proves nothing more, so the recording can hold fewer than "cases".
+    let mut seen = HashSet::new();
+    inputs.retain(|c| seen.insert(key(p, c)));
+    Ok(inputs)
+}
+
+fn same_answer(a: &Answer, b: &Answer, rule: FloatRule) -> bool {
+    match (a, b) {
+        (Answer::Value(a), Answer::Value(b)) => a.same(b, rule),
+        (Answer::Refused(_), Answer::Refused(_)) => true,
+        _ => false,
+    }
+}
+
+fn show(p: &Project, a: &Answer) -> String {
+    match a {
+        Answer::Value(v) => v.to_json(&p.sig.ret).to_string(),
+        Answer::Refused(why) => format!("refused ({why})"),
+    }
+}
+
+pub fn record(p: &Project) -> Res<()> {
+    let (inputs, refused) = record_quietly(p)?;
+    println!("recorded {inputs} different inputs, each asked twice; the original refused {refused}");
+    println!("limits on the inputs: {}", p.domain.describe());
+    Ok(())
+}
+
+/// Returns how many inputs were recorded and how many of them the original refused.
+pub fn record_quietly(p: &Project) -> Res<(usize, usize)> {
+    let inputs = wanted_inputs(p)?;
+    let mut original = Original::start(p)?;
+    let answers = inputs.iter().map(|c| original.answer(c)).collect::<Res<Vec<_>>>()?;
+    // A new process, in reverse order: an answer that depends on time, chance or earlier calls cannot be recorded.
+    let mut again = Original::start(p)?;
+    for (c, a) in inputs.iter().zip(&answers).rev() {
+        let b = again.answer(c)?;
+        if !same_answer(a, &b, FloatRule::Exact) {
+            return Err(failed(format!("the original is not a pure function: {} gave {} and then {}", key(p, c), show(p, a), show(p, &b))));
+        }
+    }
+    let mut text = String::new();
+    for (c, a) in inputs.iter().zip(&answers) {
+        let args = args_json(p, c);
+        let line = match a {
+            Answer::Value(v) => json!({"args": args, "ok": v.to_json(&p.sig.ret)}),
+            Answer::Refused(why) => json!({"args": args, "err": why}),
+        };
+        text += &format!("{line}\n");
+    }
+    write(&p.dir.join(CASES), &text)?;
+    let lock = json!({"cases": sha(text.as_bytes()), "original": p.original_hashes()?, "settings": p.settings});
+    write(&p.dir.join(LOCK), &format!("{lock:#}\n"))?;
+    let refused = answers.iter().filter(|a| matches!(a, Answer::Refused(_))).count();
+    Ok((inputs.len(), refused))
+}
+
+pub fn load_cases(p: &Project) -> Res<Vec<Case>> {
+    let text = read(&p.dir.join(CASES)).map_err(|_| failed(format!("no {CASES}: run `blood-anything record` first")))?;
+    let text = String::from_utf8(text).map_err(|e| failed(format!("{CASES}: {e}")))?;
+    let mut out = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let bad = |e: String| failed(format!("{CASES} line {}: {e}", i + 1));
+        let j: Json = serde_json::from_str(line).map_err(|e| bad(e.to_string()))?;
+        let args = parse_args(p, &j["args"]).map_err(bad)?;
+        let answer = match (j.get("ok"), j.get("err").and_then(Json::as_str)) {
+            (Some(v), None) => Answer::Value(Value::from_json(v, &p.sig.ret).map_err(bad)?),
+            (None, Some(e)) => Answer::Refused(e.to_string()),
+            _ => return Err(bad("needs either \"ok\" or \"err\"".into())),
+        };
+        out.push(Case { args, answer });
+    }
+    if out.is_empty() { Err(failed(format!("{CASES} is empty"))) } else { Ok(out) }
+}
+
+/// Is the recording still what the original says? The lock catches an edit; asking the original again
+/// catches an edit whose lock was rewritten too.
+fn check_recording(p: &Project, cases: &[Case]) -> Res<Check> {
+    let fail = |why: String| Ok(Check::new("recording", false, why));
+    let lock: Json = match std::fs::read(p.dir.join(LOCK)).ok().and_then(|b| serde_json::from_slice(&b).ok()) {
+        Some(j) => j,
+        None => return fail(format!("{LOCK} is missing or damaged")),
+    };
+    if lock["cases"] != sha(&read(&p.dir.join(CASES))?) {
+        return fail(format!("{CASES} was edited after `record`"));
+    }
+    if lock["original"] != json!(p.original_hashes()?) {
+        return fail("the original changed after `record`".into());
+    }
+    if lock["settings"] != p.settings {
+        return fail(format!("{CONFIG} changed after `record` (signature, original, domain, floats, cases or seed)"));
+    }
+    let wanted: Vec<String> = wanted_inputs(p)?.iter().map(|c| key(p, c)).collect();
+    let have: Vec<String> = cases.iter().map(|c| key(p, &c.args)).collect();
+    if wanted != have {
+        return fail(format!("{} inputs recorded, but this seed gives {} and they are not the same: cases were dropped, added or moved", have.len(), wanted.len()));
+    }
+    let mut original = Original::start(p)?;
+    for c in cases {
+        let now = original.answer(&c.args)?;
+        if !same_answer(&now, &c.answer, FloatRule::Exact) {
+            return fail(format!("for {} the recording says {} but the original answers {}", key(p, &c.args), show(p, &c.answer), show(p, &now)));
+        }
+    }
+    let refused = cases.iter().filter(|c| matches!(c.answer, Answer::Refused(_))).count();
+    let detail = format!("{} inputs, unchanged, and the original still gives the same answers; it refused {refused}", cases.len());
+    if refused > p.max_refused {
+        return fail(format!("{detail}, more than \"max_refused\" ({}): those inputs cannot be compared", p.max_refused));
+    }
+    Ok(Check::new("recording", true, detail))
+}
+
+// ---- the port's source ----
+
+/// Words that let code reach outside itself, or skip Blood's checks. The empty `caps` list makes the
+/// compiler refuse most of them too; this check names them.
+const BANNED: [&str; 14] = [
+    "std.sys", "std.os", "std.unsafe", "std.ffi", "std.perf", "std.tasks", "std.time", "std.rand", "externservice", "@export", "@c_", "@intrinsic", "ffi:", "service",
+];
+
+fn check_sources(p: &Project) -> Res<Check> {
+    let files = p.port_files()?;
+    let mut problems = Vec::new();
+    if files.get("package.blood").map(Vec::as_slice) != Some(PORT_MANIFEST.as_bytes()) {
+        problems.push("port/package.blood differs from the one `init` writes (no capabilities, no dependencies)".to_string());
+    }
+    for (path, bytes) in &files {
+        if path == "package.blood" {
+            continue;
+        }
+        if !(path.starts_with("src/") && path.ends_with(".blood")) {
+            problems.push(format!("port/{path} is not a Blood source file"));
+            continue;
+        }
+        // Without spaces, because `std . sys` is the same name to the compiler.
+        let text: String = String::from_utf8_lossy(bytes).to_lowercase().split_whitespace().collect();
+        problems.extend(BANNED.iter().filter(|w| text.contains(*w)).map(|w| format!("port/{path} contains `{w}`")));
+    }
+    let ok = problems.is_empty();
+    Ok(Check::new("sources", ok, if ok { format!("{} files, no way out of the port", files.len()) } else { problems.join("; ") }))
+}
+
+/// Recorded answers that stand in the port's source but not in the original's.
+fn check_literals(p: &Project, cases: &[Case]) -> Res<Check> {
+    const ALLOWED: usize = 3;
+    let mut port = Literals::default();
+    for bytes in p.port_files()?.values() {
+        port.read(&String::from_utf8_lossy(bytes));
+    }
+    let original = p.original_literals()?;
+    let ints = |l: &Literals| l.ints.iter().copied().collect::<HashSet<i128>>();
+    let bits = |l: &Literals| l.floats.iter().map(|x| x.to_bits()).collect::<HashSet<u64>>();
+    let (pi, oi, pf, of) = (ints(&port), ints(&original), bits(&port), bits(&original));
+    let mut copied: HashSet<String> = HashSet::new();
+    for c in cases {
+        let Answer::Value(v) = &c.answer else { continue };
+        v.visit(&mut |v| match v {
+            // Small and round numbers turn up in honest code.
+            Value::Int(n) if n.unsigned_abs() >= 1000 && n & (n - 1) != 0 && (pi.contains(n) || pi.contains(&-n)) && !oi.contains(n) => {
+                copied.insert(n.to_string());
+            }
+            Value::F64(x) if x.is_finite() && (x * 100.0).fract() != 0.0 => {
+                let written = pf.contains(&x.abs().to_bits()) || pi.contains(&i128::from(x.to_bits()));
+                if written && !of.contains(&x.abs().to_bits()) {
+                    copied.insert(x.to_string());
+                }
+            }
+            Value::Str(s) if s.chars().count() >= 4 && port.strings.contains(s) && !original.strings.contains(s) => {
+                copied.insert(format!("{s:?}"));
+            }
+            _ => {}
+        });
+    }
+    let n = copied.len();
+    let mut some: Vec<_> = copied.into_iter().collect();
+    some.sort();
+    some.truncate(4);
+    let detail = if n == 0 { "no recorded answer is written in the port".into() } else { format!("{n} recorded answers are written in the port ({}); {ALLOWED} are tolerated", some.join(", ")) };
+    Ok(Check::new("literals", n <= ALLOWED, detail))
+}
+
+// ---- comparing ----
+
+struct Tally {
+    same: usize,
+    refused: usize,
+    wrong: Vec<String>,
+    unanswered: usize,
+}
+
+/// After this many wrong answers the rest is left out, and the report says so.
+const ENOUGH: usize = 50;
+
+/// Never stops the whole run for one bad input: a trap or a crash is that input's wrong answer.
+fn compare(p: &Project, lib: &Path, cases: impl Iterator<Item = Res<Case>>) -> Res<(Tally, Vec<Vec<Value>>)> {
+    let mut port = Port::start(p, lib);
+    let mut t = Tally { same: 0, refused: 0, wrong: Vec::new(), unanswered: 0 };
+    let mut tried = Vec::new();
+    for c in cases {
+        let c = c?;
+        if t.wrong.len() >= ENOUGH {
+            t.unanswered += 1;
+            continue;
+        }
+        let Answer::Value(want) = &c.answer else {
+            t.refused += 1;
+            continue;
+        };
+        match port.answer(&c.args) {
+            Ok(got) if got.same(want, p.floats) => t.same += 1,
+            Ok(got) => t.wrong.push(format!("{} -> {}, the original says {}", key(p, &c.args), got.to_json(&p.sig.ret), show(p, &c.answer))),
+            Err(e) => t.wrong.push(format!("{} -> {e}; the original says {}", key(p, &c.args), show(p, &c.answer))),
+        }
+        tried.push(c.args);
+    }
+    Ok((t, tried))
+}
+
+fn tally_check(name: &'static str, t: &Tally, extra: &str) -> Check {
+    let tried = t.same + t.wrong.len();
+    let mut d = format!("{} of {tried} inputs give the same answer{extra}", t.same);
+    if t.refused > 0 {
+        d += &format!("; NOT compared: {} the original refuses", t.refused);
+    }
+    if t.unanswered > 0 {
+        d += &format!("; NOT tried: {} after {ENOUGH} wrong answers", t.unanswered);
+    }
+    let shown: String = t.wrong.iter().take(4).map(|w| format!("\n      {w}")).collect();
+    Check::new(name, t.wrong.is_empty() && tried > 0, d + &shown)
+}
+
+fn check_recorded(p: &Project, lib: &Path) -> Res<Check> {
+    let (t, _) = compare(p, lib, load_cases(p)?.into_iter().map(Ok))?;
+    Ok(tally_check("recorded", &t, ""))
+}
+
+/// Inputs that are not in the recording: a third are recorded ones with one argument changed, the rest new.
+/// Literals of the port are tried as well, because a rare branch usually names its value.
+fn check_held_out(p: &Project, lib: &Path, count: usize, seed: u64) -> Res<Check> {
+    let cases = load_cases(p)?;
+    let mut literals = p.original_literals()?;
+    for bytes in p.port_files()?.values() {
+        literals.read(&String::from_utf8_lossy(bytes));
+    }
+    let mut seen: HashSet<String> = cases.iter().map(|c| key(p, &c.args)).collect();
+    if p.domain.size(&p.sig).is_some_and(|n| seen.len() as u128 >= n) {
+        return Ok(Check::new("held-out", true, format!("nothing left to try: the recording holds all {} possible inputs", seen.len())));
+    }
+    let mut maker = Maker { sig: &p.sig, domain: &p.domain, literals: &literals, rng: Rng(seed) };
+    // The edge values, now with the port's literals among them, may take at most half.
+    let mut queue = maker.cases(count / 2).into_iter();
+    let mut inputs = Vec::new();
+    let mut tries = 0;
+    while inputs.len() < count && tries < count * 20 {
+        tries += 1;
+        let case = queue.next().unwrap_or_else(|| {
+            if tries % 3 == 0 {
+                let i = maker.rng.below(cases.len() as u64) as usize;
+                maker.near(&cases[i].args)
+            } else {
+                maker.case()
+            }
+        });
+        if seen.insert(key(p, &case)) {
+            inputs.push(case);
+        }
+    }
+    let mut original = Original::start(p)?;
+    let found = inputs.len();
+    let answered = inputs.into_iter().map(|args| Ok(Case { answer: original.answer(&args)?, args }));
+    let (t, _) = compare(p, lib, answered)?;
+    let short = if found < count { format!("; only {found} of the {count} asked for could be made") } else { String::new() };
+    Ok(tally_check("held-out", &t, &format!(", none of them recorded, seed {seed}{short}")))
+}
+
+// ---- speed ----
+
+const ROUNDS: usize = 11;
+const ROUND_NS: f64 = 20e6;
+
+pub struct Speed {
+    /// Original over port, one per round, sorted.
+    ratios: Vec<f64>,
+    original_ns: f64,
+    batch_ns: f64,
+    single_ns: f64,
+    empty_ns: f64,
+    batch: usize,
+}
+
+fn median(v: &mut [f64]) -> f64 {
+    v.sort_by(f64::total_cmp);
+    v[v.len() / 2]
+}
+
+impl Speed {
+    /// Three rounds out of four reached at least this.
+    fn floor(&self) -> f64 {
+        self.ratios[self.ratios.len() / 4]
+    }
+
+    fn report(&self) -> String {
+        let r = &self.ratios;
+        format!(
+            "{:.2}x in at least 3 of 4 rounds (median {:.2}x, {:.2}x to {:.2}x, {ROUNDS} rounds)\n      original {:.1} ns per case, by its own clock\n      port     {:.1} ns per case, {} cases per call, packing and unpacking in Rust included\n      port     {:.1} ns per case, 1 case per call\n      a call that carries nothing: {:.1} ns",
+            self.floor(), r[r.len() / 2], r[0], r[r.len() - 1], self.original_ns, self.batch_ns, self.batch, self.single_ns, self.empty_ns
+        )
+    }
+}
+
+/// `Err(text)` when the speed could not be measured. The port's timed answers are checked as well.
+fn measure(p: &Project, lib: &Path) -> Res<Result<Speed, String>> {
+    let cases: Vec<Case> = load_cases(p)?.into_iter().filter(|c| matches!(c.answer, Answer::Value(_))).take(p.batch).collect();
+    if cases.is_empty() {
+        return Ok(Err("no recorded input has an answer to time".into()));
+    }
+    let n = cases.len() as f64;
+    let args: Vec<&[Value]> = cases.iter().map(|c| c.args.as_slice()).collect();
+    let list: Json = args.iter().map(|a| args_json(p, a)).collect();
+    let mut original = Original::start(p)?;
+    let Some(first) = original.bench(&list, 1)? else {
+        return Ok(Err("the original does not answer {\"bench\": ..} with its own time, so there is nothing to compare with".into()));
+    };
+    let original_reps = (ROUND_NS / first).clamp(1.0, 1e6) as u64;
+    let mut port = Port::start(p, lib);
+    let mut time = |op: Op, reps: u32| -> Result<(f64, Vec<u8>), Fault> {
+        let sent: &[&[Value]] = if op == Op::Empty { &[] } else { &args };
+        port.ask(op, sent, reps).map(|(ns, out)| (ns.max(1) as f64 / f64::from(reps), out))
+    };
+    let mut fit = |op: Op| time(op, 3).map(|(ns, _)| (ROUND_NS / ns).clamp(1.0, 1e7) as u32);
+    let (batch_reps, single_reps, empty_reps) = match (fit(Op::Batch), fit(Op::Single), fit(Op::Empty)) {
+        (Ok(a), Ok(b), Ok(c)) => (a, b, c),
+        (Err(e), ..) | (_, Err(e), _) | (.., Err(e)) => return Ok(Err(e.to_string())),
+    };
+    let (mut ratios, mut o, mut b, mut s, mut e) = (vec![], vec![], vec![], vec![], vec![]);
+    for _ in 0..ROUNDS {
+        let Some(ns) = original.bench(&list, original_reps)? else { return Ok(Err("the original stopped answering bench requests".into())) };
+        let o_ns = ns / original_reps as f64;
+        let round = time(Op::Batch, batch_reps).and_then(|b| Ok((b, time(Op::Single, single_reps)?, time(Op::Empty, empty_reps)?)));
+        let ((b_ns, out), (s_ns, _), (e_ns, _)) = match round {
+            Ok(r) => r,
+            Err(e) => return Ok(Err(e.to_string())),
+        };
+        let right = decode(&out, cases.len(), &p.sig.ret)
+            .is_some_and(|got| got.iter().zip(&cases).all(|(g, c)| matches!(&c.answer, Answer::Value(w) if g.same(w, p.floats))));
+        if !right {
+            return Ok(Err("the port gave other answers in a batch than the recording, so its time means nothing".into()));
+        }
+        ratios.push(o_ns / b_ns);
+        o.push(o_ns / n);
+        b.push(b_ns / n);
+        s.push(s_ns / n);
+        e.push(e_ns);
+    }
+    ratios.sort_by(f64::total_cmp);
+    Ok(Ok(Speed {
+        ratios, original_ns: median(&mut o), batch_ns: median(&mut b), single_ns: median(&mut s), empty_ns: median(&mut e), batch: cases.len(),
+    }))
+}
+
+fn check_speed(p: &Project, lib: &Path) -> Res<Check> {
+    Ok(match measure(p, lib)? {
+        Ok(s) => Check::new("speed", s.floor() >= p.min_speedup, format!("needs {:.2}x, got {}", p.min_speedup, s.report())),
+        Err(why) => Check::not_run("speed", &why),
+    })
+}
+
+// ---- commands ----
+
+fn finish(checks: &[Check]) -> Res<()> {
+    let open: Vec<&str> = checks.iter().filter(|c| c.state != State::Pass).map(|c| c.name).collect();
+    if open.is_empty() { Ok(()) } else { Err(Stop::Failed(format!("not passed: {}", open.join(", ")))) }
+}
+
+/// `windows` is where to put a bundle for a Windows PC.
+pub fn build_command(p: &Project, windows: Option<&Path>) -> Res<()> {
+    let c = Compiler::find(&p.compiler)?;
+    println!("compiler: {}", c.describe());
+    report(build(p, &c, windows)?)
+}
+
+pub fn link_command(p: &Project, bundle: &Path) -> Res<()> {
+    report(link(p, bundle)?)
+}
+
+fn report(b: crate::blood::Build) -> Res<()> {
+    for s in &b.steps {
+        Check::new(s.name, s.ok, s.detail.clone()).print();
+    }
+    match b.lib {
+        Some(lib) => Ok(println!("library: {}", lib.display())),
+        None => Err(failed("the port does not build".into())),
+    }
+}
+
+pub fn diff(p: &Project) -> Res<()> {
+    let c = check_recorded(p, &built(p)?)?;
+    c.print();
+    println!("This compares with {CASES} only. It does not check that the file is honest; `gate` does.");
+    finish(&[c])
+}
+
+pub fn fuzz(p: &Project, count: usize, seed: u64) -> Res<()> {
+    let c = check_held_out(p, &built(p)?, count, seed)?;
+    c.print();
+    finish(&[c])
+}
+
+pub fn bench(p: &Project) -> Res<()> {
+    match measure(p, &built(p)?)? {
+        Ok(s) => Ok(println!("{}", s.report())),
+        Err(why) => Err(failed(format!("speed NOT measured: {why}"))),
+    }
+}
+
+/// Where the library comes from.
+pub enum Source<'a> {
+    Compiler(Compiler),
+    /// Objects that `build --windows` made on another machine.
+    Bundle(&'a Path),
+}
+
+/// Runs every check that can run, prints each as it ends, and starts from a fresh build.
+pub fn gate_checks(p: &Project, source: &Source, seed: u64, quiet: bool) -> Res<Vec<Check>> {
+    let mut checks: Vec<Check> = Vec::new();
+    let mut add = |c: Check| {
+        if !quiet {
+            c.print();
+        }
+        checks.push(c);
+    };
+    let before = fingerprint(p)?;
+    let recording = load_cases(p).and_then(|cases| Ok((check_recording(p, &cases)?, check_literals(p, &cases)?)));
+    match recording {
+        Ok((r, l)) => {
+            add(r);
+            add(l);
+        }
+        Err(Stop::Failed(why)) => {
+            add(Check::new("recording", false, why));
+            add(Check::not_run("literals", "needs a readable recording"));
+        }
+        Err(other) => return Err(other),
+    }
+    add(check_sources(p)?);
+    let b = match source {
+        Source::Compiler(c) => build(p, c, None)?,
+        Source::Bundle(dir) => link(p, dir)?,
+    };
+    let built_ok = b.lib.is_some();
+    let detail = match b.failure() {
+        Some(s) => format!("{} failed: {}", s.name, s.detail),
+        None => match source {
+            Source::Compiler(c) => format!("blood check, blood test and blood build all succeeded ({})", c.version),
+            Source::Bundle(_) => b.steps.iter().map(|s| s.detail.as_str()).collect::<Vec<_>>().join("\n      "),
+        },
+    };
+    add(Check::new("build", built_ok, detail));
+    // A check that dies half-way is a failed check, and the others still run.
+    let settle = |name: &'static str, c: Res<Check>| match c {
+        Err(Stop::Failed(why)) => Ok(Check::new(name, false, why)),
+        other => other,
+    };
+    match &b.lib {
+        Some(lib) => {
+            add(settle("recorded", check_recorded(p, lib))?);
+            add(settle("held-out", check_held_out(p, lib, p.held_out, seed))?);
+            add(settle("speed", check_speed(p, lib))?);
+        }
+        None => {
+            for name in ["recorded", "held-out", "speed"] {
+                add(Check::not_run(name, "the port did not build"));
+            }
+        }
+    }
+    let same = fingerprint(p)? == before;
+    add(Check::new("unchanged", same, if same { "the port, the original and the recording did not change during the run".into() } else { "a file changed while the gate ran".into() }));
+    Ok(checks)
+}
+
+fn fingerprint(p: &Project) -> Res<String> {
+    let of = |f: &str| std::fs::read(p.dir.join(f)).map(|b| sha(&b)).unwrap_or_default();
+    Ok(format!("{} {:?} {} {} {} {}", p.port_hash()?, p.original_hashes()?, of(CASES), of(LOCK), of(CONFIG), of(INPUTS)))
+}
+
+pub fn gate(p: &Project, bundle: Option<&Path>, seed: u64) -> Res<()> {
+    let source = match bundle {
+        Some(dir) => Source::Bundle(dir),
+        None => Source::Compiler(Compiler::find(&p.compiler)?),
+    };
+    let checks = gate_checks(p, &source, seed, false)?;
+    match &source {
+        Source::Compiler(c) => println!("\ncompiler: {}", c.describe()),
+        Source::Bundle(dir) => println!("\ncompiler: none here. The bundle says {}; that `blood check` and `blood test` passed there is its word, not measured by this run", read_bundle(dir)?["compiler"]),
+    }
+    let floats = match p.floats {
+        FloatRule::Exact => "floats must have the same bits (any NaN equals any NaN)".to_string(),
+        FloatRule::Relative(t) => format!("floats may differ by {t:e} of their size, and 0.0 equals -0.0"),
+    };
+    println!("compared: {floats}");
+    println!("NOT tested, whatever the verdict:");
+    println!("  - any input not counted above; this is testing, not a proof");
+    println!("  - inputs outside the limits in {CONFIG}: {}", p.domain.describe());
+    println!("  - another CPU, operating system, compiler version, or several threads calling at once");
+    println!("  - the speed inside the real program, or when called from a language other than Rust");
+    if !LOCKED_DOWN {
+        println!("  - whether the port starts programs or opens files while it runs (only blocked on Linux x86-64)");
+    }
+    let end = finish(&checks);
+    println!("\n{}", if end.is_ok() { "PASS" } else { "NOT PASSED" });
+    end
+}

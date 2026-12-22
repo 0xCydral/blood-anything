@@ -1,0 +1,9 @@
+{
+  "name": "fee",
+  "signature": "(amount: u64, bps: u32) -> u64",
+  "original": {"command": ["python3", "original.py"], "files": ["original.py"]},
+  "domain": {"amount": {"max": 1000000000000}, "bps": {"max": 10000}},
+  "cases": 300,
+  "held_out": 2000,
+  "min_speedup": 1.3
+}

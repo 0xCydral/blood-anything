@@ -1,0 +1,8 @@
+namespace port
+
+test "isqrt" {
+    assert isqrt(0) == 0
+    assert isqrt(15) == 3
+    assert isqrt(16) == 4
+    assert isqrt(std.u64.MAX) == 4294967295
+}

@@ -1,0 +1,12 @@
+{
+  "name": "isqrt",
+  "signature": "(n: u64) -> u64",
+  "original": {
+    "command": ["python3", "original.py"],
+    "windows_command": ["python", "original.py"],
+    "files": ["original.py"]
+  },
+  "cases": 300,
+  "held_out": 5000,
+  "min_speedup": 1.3
+}

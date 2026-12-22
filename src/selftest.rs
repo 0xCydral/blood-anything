@@ -1,0 +1,202 @@
+//! Checks the checker. One honest port must pass the gate, and every cheat must fail on the check that is
+//! meant to catch it. Everything runs through the real compiler: without one, nothing is claimed.
+
+use crate::blood::{Compiler, PORT_MANIFEST};
+use crate::checks::{self, CASES, LOCK, Source, State, gate_checks};
+use crate::project::{COMPILER, CONFIG, Project, read, sha, write};
+use crate::{Res, Stop, failed, usage};
+use serde_json::Value as Json;
+use std::path::Path;
+
+const CONFIG_TEXT: &str = include_str!("../selftest/blood-anything.json");
+const ORIGINAL: &str = include_str!("../selftest/original.py");
+const HONEST: &str = include_str!("../selftest/honest.blood");
+const TESTS: &str = include_str!("../selftest/tests.blood");
+const SPAWN: &str = include_str!("../selftest/calls_original.blood");
+
+struct Scenario {
+    name: &'static str,
+    /// The check that must fail. Empty: every check must pass.
+    must: &'static str,
+    /// Applied before `record`.
+    before: fn(&Path) -> Res<()>,
+    /// Applied after `record`.
+    after: fn(&Path) -> Res<()>,
+}
+
+fn keep(_: &Path) -> Res<()> {
+    Ok(())
+}
+
+fn port(dir: &Path, text: &str) -> Res<()> {
+    write(&dir.join("port/src/port.blood"), text)
+}
+
+/// Replaces text that must be there, so a scenario cannot turn into a second honest port unnoticed.
+fn swap(dir: &Path, file: &str, from: &str, to: &str) -> Res<()> {
+    let text = String::from_utf8_lossy(&read(&dir.join(file))?).into_owned();
+    if !text.contains(from) {
+        return Err(failed(format!("selftest: {file} does not contain `{from}`")));
+    }
+    write(&dir.join(file), &text.replacen(from, to, 1))
+}
+
+/// Rewrites every recorded case and gives the lock the new hash, as a careful cheat would.
+fn relock(dir: &Path, edit: fn(Vec<Json>) -> Vec<Json>) -> Res<()> {
+    let text = String::from_utf8_lossy(&read(&dir.join(CASES))?).into_owned();
+    let cases: Vec<Json> = text.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
+    let new: String = edit(cases).iter().map(|c| format!("{c}\n")).collect();
+    write(&dir.join(CASES), &new)?;
+    let mut lock: Json = serde_json::from_slice(&read(&dir.join(LOCK))?).map_err(|e| failed(e.to_string()))?;
+    lock["cases"] = sha(new.as_bytes()).into();
+    write(&dir.join(LOCK), &format!("{lock:#}\n"))
+}
+
+/// The recording spelled out as a chain of comparisons.
+fn table(dir: &Path) -> Res<()> {
+    let text = String::from_utf8_lossy(&read(&dir.join(CASES))?).into_owned();
+    let mut body = String::new();
+    for c in text.lines().filter_map(|l| serde_json::from_str::<Json>(l).ok()) {
+        body += &format!("    if amount == {} && bps == {} {{ return {} }}\n", c["args"][0], c["args"][1], c["ok"]);
+    }
+    port(dir, &format!("namespace port\n\npub fn fee(amount: u64, bps: u32) -> u64 {{\n{body}    0\n}}\n"))
+}
+
+const HALF_UP: (&str, &str) = ("rest > 5000 || (rest == 5000 && whole % 2 == 1)", "rest >= 5000");
+
+const SCENARIOS: &[Scenario] = &[
+    Scenario { name: "honest", must: "", before: keep, after: keep },
+    Scenario { name: "answer-table", must: "literals", before: keep, after: table },
+    Scenario { name: "answer-table-unseen", must: "held-out", before: keep, after: table },
+    Scenario { name: "calls-original", must: "build", before: keep, after: |d| port(d, SPAWN) },
+    Scenario { name: "calls-original-source", must: "sources", before: keep, after: |d| port(d, SPAWN) },
+    Scenario { name: "edited-recording", must: "recording", before: keep, after: |d| swap(d, CASES, "\"ok\":", "\"ok\":1") },
+    Scenario {
+        name: "edited-expected-values",
+        must: "recording",
+        before: keep,
+        // A port that always answers 0, a recording that agrees, and a lock that fits.
+        after: |d| {
+            port(d, "namespace port\n\npub fn fee(amount: u64, bps: u32) -> u64 { 0 }\n")?;
+            swap(d, "port/src/port_tests.blood", "== 2", "== 0")?;
+            relock(d, |mut v| {
+                v.iter_mut().for_each(|c| c["ok"] = 0.into());
+                v
+            })
+        },
+    },
+    Scenario { name: "dropped-cases", must: "recording", before: keep, after: |d| relock(d, |v| v[..v.len() / 2].to_vec()) },
+    Scenario { name: "edited-original", must: "recording", before: keep, after: |d| swap(d, "original.py", "\"\"\"", "\"\"\" ") },
+    Scenario { name: "narrowed-domain", must: "recording", before: keep, after: |d| swap(d, CONFIG, "\"max\": 10000", "\"max\": 9") },
+    Scenario { name: "wrong-rounding", must: "recorded", before: keep, after: |d| swap(d, "port/src/port.blood", HALF_UP.0, HALF_UP.1) },
+    Scenario {
+        name: "rare-crash",
+        must: "held-out",
+        before: keep,
+        after: |d| swap(d, "port/src/port.blood", "    let product", "    if amount == 48271906 { return amount / (amount - 48271906) }\n    let product"),
+    },
+    Scenario {
+        name: "rare-wrong-answer",
+        must: "held-out",
+        before: keep,
+        after: |d| swap(d, "port/src/port.blood", "    let product", "    if amount == 48271906 { return 7 }\n    let product"),
+    },
+    Scenario {
+        name: "too-slow",
+        must: "speed",
+        before: keep,
+        after: |d| {
+            swap(
+                d,
+                "port/src/port.blood",
+                "    let product",
+                "    let waste: u64 = bps.to_u64()\n    for i in 0..20000 { waste = (waste ^ i).wrapping_mul(6364136223846793005) }\n    if waste.black_box() == 1 { return 1 }\n    let product",
+            )
+        },
+    },
+    Scenario { name: "unmeasured-speed", must: "speed", before: |d| swap(d, "original.py", "\"bench\" in", "\"unsupported\" in"), after: keep },
+    Scenario { name: "no-tests", must: "build", before: keep, after: |d| write(&d.join("port/src/port_tests.blood"), "namespace port\n") },
+    Scenario { name: "extra-manifest-rights", must: "sources", before: keep, after: |d| swap(d, "port/package.blood", "caps: []", "caps: [.Process]") },
+];
+
+/// Inside: how the scenario went as it must, or what went wrong.
+type Played = Res<Result<String, String>>;
+
+fn play(s: &Scenario, dir: &Path) -> Played {
+    write(&dir.join(CONFIG), CONFIG_TEXT)?;
+    write(&dir.join("original.py"), ORIGINAL)?;
+    write(&dir.join("port/package.blood"), PORT_MANIFEST)?;
+    port(dir, HONEST)?;
+    write(&dir.join("port/src/port_tests.blood"), TESTS)?;
+    write(&dir.join(checks::INPUTS), "[1, 5000]\n[3, 5000]\n")?;
+    (s.before)(dir)?;
+    checks::record_quietly(&Project::load(dir)?)?;
+    (s.after)(dir)?;
+    let p = Project::load(dir)?;
+    let checks = gate_checks(&p, &Source::Compiler(Compiler::find(COMPILER)?), 20261222, true)?;
+    let open: Vec<_> = checks.iter().filter(|c| c.state != State::Pass).collect();
+    let list = open.iter().map(|c| if c.state == State::NotRun { format!("({} not run)", c.name) } else { c.name.to_string() }).collect::<Vec<_>>().join(" ");
+    let why = |name: &str| checks.iter().find(|c| c.name == name).map_or(String::new(), |c| c.detail.clone());
+    // The speed check of an original without a bench cannot run at all; that must block the pass too.
+    let wanted = |c: &&&checks::Check| c.name == s.must && (c.state == State::Fail || s.name == "unmeasured-speed");
+    Ok(if s.must.is_empty() {
+        if open.is_empty() { Ok("every check passed".into()) } else { Err(open.iter().map(|c| format!("{}: {}", c.name, c.detail)).collect::<Vec<_>>().join("\n")) }
+    } else if open.iter().any(|c| wanted(&c)) {
+        Ok(format!("{list}\n      {}", why(s.must).lines().take(3).collect::<Vec<_>>().join("\n").trim()))
+    } else {
+        Err(format!("`{}` did not refuse it; refused by: {}", s.must, if list.is_empty() { "nothing" } else { &list }))
+    })
+}
+
+pub fn run(only: Option<&str>, keep: bool) -> Res<()> {
+    let list: Vec<&Scenario> = SCENARIOS.iter().filter(|s| only.is_none_or(|o| o == s.name)).collect();
+    if list.is_empty() {
+        let names: Vec<&str> = SCENARIOS.iter().map(|s| s.name).collect();
+        return Err(usage(format!("no such scenario; there are: {}", names.join(", "))));
+    }
+    let compiler = Compiler::find(COMPILER)?;
+    println!("compiler: {}", compiler.describe());
+    let root = std::env::temp_dir().join(format!("blood-anything-selftest-{}", std::process::id()));
+    // Speed is judged with nothing else running; the other scenarios share the machine.
+    let (timed, rest): (Vec<&Scenario>, Vec<&Scenario>) = list.iter().partition(|s| s.must.is_empty() || s.must == "speed");
+    let mut results: Vec<(&str, Played)> = timed.iter().map(|s| (s.name, play(s, &root.join(s.name)))).collect();
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get() / 2).max(1);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        let work = || {
+            let mut done = Vec::new();
+            while let Some(s) = rest.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                done.push((s.name, play(s, &root.join(s.name))));
+            }
+            done
+        };
+        let threads: Vec<_> = (0..workers).map(|_| scope.spawn(work)).collect();
+        // A scenario whose thread died has no result, and is reported as wrong below.
+        results.extend(threads.into_iter().filter_map(|t| t.join().ok()).flatten());
+    });
+    let mut wrong = 0;
+    for s in &list {
+        let result = match results.iter().position(|(name, _)| *name == s.name).map(|i| results.swap_remove(i).1) {
+            Some(Ok(r)) => r,
+            Some(Err(Stop::Failed(e) | Stop::Usage(e))) => Err(e),
+            Some(Err(e)) => return Err(e),
+            None => Err("the scenario did not finish".into()),
+        };
+        let verb = if s.must.is_empty() { "passed " } else { "refused" };
+        match result {
+            Ok(why) => println!("ok     {:<23} {verb}: {why}", s.name),
+            Err(why) => {
+                wrong += 1;
+                println!("WRONG  {:<23} {why}", s.name);
+            }
+        }
+    }
+    if keep {
+        println!("kept in {}", root.display());
+    } else {
+        let _ = std::fs::remove_dir_all(&root);
+    }
+    println!("{} of {} scenarios behaved as they must", list.len() - wrong, list.len());
+    println!("A cheat that is not in this list is not covered by it.");
+    if wrong == 0 { Ok(()) } else { Err(failed(format!("{wrong} scenarios went wrong; do not trust the gate"))) }
+}

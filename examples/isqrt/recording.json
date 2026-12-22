@@ -1,0 +1,28 @@
+{
+  "cases": "a659d586556ed0cf53eded3782bb2e860621cc1e89c6fe30a0496bc7d407a424",
+  "original": {
+    "original.py": "a84eaae9de7c3211f5b55465fb0b20063ff26df5a249cf01c6a709a04e249510"
+  },
+  "settings": {
+    "name": "isqrt",
+    "signature": "(n: u64) -> u64",
+    "records": {},
+    "original": {
+      "command": [
+        "python3",
+        "original.py"
+      ],
+      "windows_command": [
+        "python",
+        "original.py"
+      ],
+      "files": [
+        "original.py"
+      ]
+    },
+    "domain": null,
+    "floats": null,
+    "cases": 300,
+    "seed": 1
+  }
+}

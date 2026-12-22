@@ -1,0 +1,35 @@
+{
+  "cases": "d836fd6434d15ebb554746d44eded539fdf5143d15dc8c9c36ef8cabe720c479",
+  "original": {
+    "original.py": "a22f1695789c212a828975cdceef3840aa6c534bd086b92d881c555f30824c76"
+  },
+  "settings": {
+    "name": "weighted_mean",
+    "signature": "(values: [f64], weights: [f64]) -> f64",
+    "records": {},
+    "original": {
+      "command": [
+        "python3",
+        "original.py"
+      ],
+      "windows_command": [
+        "python",
+        "original.py"
+      ],
+      "files": [
+        "original.py"
+      ]
+    },
+    "domain": {
+      "values": {
+        "max_len": 40
+      },
+      "weights": {
+        "max_len": 40
+      }
+    },
+    "floats": "exact",
+    "cases": 400,
+    "seed": 1
+  }
+}

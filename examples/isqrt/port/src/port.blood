@@ -1,0 +1,13 @@
+namespace port
+
+/// The largest integer whose square is not above `n`, by Newton's method.
+pub fn isqrt(n: u64) -> u64 {
+    if n < 2 { return n }
+    let x = n
+    let y = x / 2 + 1
+    while y < x {
+        x = y
+        y = (x + n / x) / 2
+    }
+    x
+}

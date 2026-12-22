@@ -1,0 +1,36 @@
+/// Plain C exports, without packing: what a call costs, and what a trap does to the caller.
+namespace probe
+
+@export("probe_add")
+pub fn add(a: u64, b: u64) -> u64 { a + b }
+
+@export("probe_sum")
+pub fn sum(xs: [f64]) -> f64 {
+    let total: f64 = 0.0
+    for x in xs { total += x }
+    total
+}
+
+@export("probe_index")
+pub fn index(xs: [f64], i: u64) -> f64 { xs[i] }
+
+@export("probe_divide")
+pub fn divide(a: u64, b: u64) -> u64 { a / b }
+
+/// Owns a heap buffer when it traps, to show whether the buffer is lost.
+@export("probe_trap_with_heap")
+pub fn trap_with_heap(n: u64) -> u64 {
+    let v: Vec<u64> = []
+    for i in 0..n { v.push(i) }
+    v[n]
+}
+
+fn deep(n: u64) -> u64 {
+    if n == 0 { 0 } else { deep(n - 1) + (n ^ deep(n / 2 * 0)) }
+}
+
+/// Recursion `n` levels deep.
+@export("probe_deep")
+pub fn deep_call(n: u64) -> u64 { deep(n) }
+
+test "add" { assert add(2, 3) == 5 }

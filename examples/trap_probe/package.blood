@@ -1,0 +1,6 @@
+Package {
+    name: "probe"
+    src: "src"
+    caps: []
+    ffi: Ffi { symbols: ["probe_*"] }
+}
