@@ -45,7 +45,7 @@ Names in cells: `x y: f64`, `n k: u64`, `i j: i64`, `w: u32`, `s t: str`, `v: Ve
 | `unsupported_pattern` | This pattern is not allowed here, for example a float, or an error variant without its type | `risky(n) catch { .Empty => 1, _ => 0 }` | Name the error type: `risky(n) catch { Err.Empty => 1, _ => 0 }`. For floats use `if` |
 | `untyped_literal` | A number or list with nothing to take its type from | `let q = 5; q == 5` | Write the type: `let q: u64 = 5; q == 5` or `5u64` |
 | `use_after_move` | The value was given away before | `keep(move s); show(s)` | Give a copy: `keep(s.clone()); show(s)` |
-| `view_escapes` | A borrowed part is returned, or kept longer than its source | `fn f(q: [str]) -> str { q[0] }` | Return a copy: `fn f(q: [str]) -> str { q[0].clone() }` |
+| `view_escapes` | A borrowed part is returned, or kept longer than its source. **The line to change is the one marked `borrowed here`**, often a loop variable stored in a struct or list without `.clone()`; the first line is only where it leaves | `fn f(q: [str]) -> str { q[0] }` | Return a copy: `fn f(q: [str]) -> str { q[0].clone() }` |
 
 Some messages have no code:
 

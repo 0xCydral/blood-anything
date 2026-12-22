@@ -48,6 +48,9 @@ fn grow(mut v: Vec<u64>) { v.push(1) }
 fn both(mut a: Vec<u64>, z: Vec<u64>) { a.push(z.len()) }
 @budget(max_steps: 9) fn limited(q: u64) -> u64 { let a: u64 = 0; while a < q { a += 1 }; a }
 fn js_string(x: f64) -> str { "$x" }
+fn py_strip(s: str) -> str { s.trim() }
+fn js_trim(s: str) -> str { s.trim() }
+fn js_cmp(a: str, b: str) -> Ordering { a.cmp(b) }
 fn go_g(x: f64) -> str { "$x" }
 fn c_g(x: f64, precision: u64) -> str { "$x" }
 """

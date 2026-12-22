@@ -2,12 +2,12 @@
 
 Port one pure function to Blood and prove it answers like the original. Blood 0.0.19, a young language you have not seen in training:
 **it looks like Rust and is not.** Read `docs/llm/blood.md` before writing any `.blood` file. Without this repository, `blood-anything guide PAGE`
-prints the same pages: `agents blood porting errors std output embedding windows float_text original_py`.
+prints the same pages: `agents blood porting errors std output embedding windows float_text text_rules original_py`.
 
 | File | Tokens | Open it |
 |---|---|---|
-| `docs/llm/blood.md` | 7.9k | always, first: the language, right and wrong side by side |
-| `docs/llm/porting.md` | 9.4k | always: steps, how languages differ, tables per language, a full example |
+| `docs/llm/blood.md` | 8.0k | always, first: the language, right and wrong side by side |
+| `docs/llm/porting.md` | 9.5k | always: steps, how languages differ, tables per language, a full example |
 | `docs/llm/errors.md` | 4.3k | when the compiler or `diff` complains: search the code |
 | `docs/llm/std.md` | 7.0k | when you need a std function |
 | `docs/llm/output.md` | 0.6k | when you read results by program: `--json`, causes, `next` |

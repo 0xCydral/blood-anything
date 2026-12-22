@@ -2,7 +2,7 @@
 
 use crate::{Res, usage};
 
-const PAGES: [(&str, &str, &str); 10] = [
+const PAGES: [(&str, &str, &str); 11] = [
     ("agents", "start here: the loop, ten rules, which page answers what", include_str!("../AGENTS.md")),
     ("blood", "the language: right and wrong side by side", include_str!("../docs/llm/blood.md")),
     ("porting", "steps, how languages differ, a full example", include_str!("../docs/llm/porting.md")),
@@ -12,6 +12,7 @@ const PAGES: [(&str, &str, &str); 10] = [
     ("windows", "from a Linux build to a checked DLL on Windows, in five commands", include_str!("../docs/llm/windows.md")),
     ("embedding", "calling a finished port from a program", include_str!("../docs/llm/embedding.md")),
     ("float_text", "Blood code: floats as text like Python, JavaScript, C, Lua, Go and Rust", include_str!("../recipes/float_text.blood")),
+    ("text_rules", "Blood code: trim, length and order of text like Python and JavaScript", include_str!("../recipes/text_rules.blood")),
     ("original_py", "a complete original in Python behind the line protocol", include_str!("../examples/basket/original.py")),
 ];
 

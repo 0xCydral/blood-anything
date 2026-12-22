@@ -72,7 +72,7 @@ test "a line costs price times quantity" {
 - `pub` exports, `priv` hides. The order of definitions is free.
 - One statement per line; `;` separates two on one line. **A `;` at the end discards nothing:** `{ n + 1; }` still has the value `n + 1`.
 - The last expression is the block's value. In a function without `->` it must be `()`. Discard with `let _ = f()`.
-- A line that starts with `&&`, `+ b`, `- b` (with a space) or `.method` continues the line before.
+- A line that starts with `&&`, `||`, `+ b`, `- b` (with a space) or `.method` continues the line before.
 - `test "text" { assert cond }`. **A test must not have the name of a function in its namespace** (`duplicate_definition`). `?` is allowed in tests. `assert` takes one `bool` and no message.
 - `dbg(expr)` prints to stderr and returns the value. See it with `blood test --show-output`.
 
@@ -163,6 +163,7 @@ The same rules by example:
 | `let q: Vec<P> = []; for a in ps { q.push(a) }` | `let q: Vec<P> = []; for a in ps { q.push(a.clone()) }` | `convention_mismatch` |
 | `let q: Vec<str> = []; q.push(s[0..1])` | `let q: Vec<str> = []; q.push(s[0..1].clone())` | `convention_mismatch` |
 | `fn f(q: Option<str>) -> str { if q is .Some(a) { a } else { "" } }` | `fn f(q: Option<str>) -> str { if q is .Some(a) { a.clone() } else { "" } }` | `view_escapes` |
+| `fn f(q: [str]) -> Vec<P> { let z: Vec<P> = []; for a in q { z.push(P { x: 0.0, name: a }) }; z }` | `fn f(q: [str]) -> Vec<P> { let z: Vec<P> = []; for a in q { z.push(P { x: 0.0, name: a.clone() }) }; z }` | `view_escapes` |
 | `let a = names[0]; names.push("z"); show(a)` | `let a = names[0].clone(); names.push("z"); show(a)` | `live_view` |
 | `for a in v { v.push(a) }` | `for a in v.clone() { v.push(a) }` | `aliased_loop_source` |
 | `let q = names[0]; names[0] = names[1]; names[1] = q` | `names.swap(0, 1)` | `live_view` |
@@ -345,7 +346,7 @@ test "text" {
 }
 ```
 
-- `"$name"`, `"${expr}"`; `$$` is a dollar; braces alone are text. `r"..."` has no escapes. No `+` on text: interpolate, or `out.push(text)`.
+- `"$name"`, `"${expr}"`; `$$` is a dollar; braces alone are text. `r"..."` has no escapes; otherwise `\n \t \" \\ \x41 \u{e9}`. Numbers: `0xff`, `0b101`, `1_000`. No `+` on text: interpolate, or `out.push(text)`.
 - `s[i]` does not exist: `s.byte(i)` for a byte, `s[i..j]` for a part. A cut inside a character traps (`utf8_boundary`).
 - `"$x"` of a float is the shortest text that reads back, always with `.0` or an exponent: `1.0`, `0.1`, `1e16`, `1e-5`, `NaN`, `inf`. Other formats: [porting.md](porting.md).
 - Hot output: `std.bytes.Bytes` or `Vec<u8>` with `push_byte`, `push_str`, then `.to_str() ?? ""`.
