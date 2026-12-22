@@ -31,7 +31,8 @@ ROOT = Path(__file__).resolve().parent.parent
 PAGES = ["AGENTS.md", "docs/llm/blood.md", "docs/llm/std.md", "docs/llm/porting.md",
          *(f"docs/llm/from-{x}.md" for x in ("python", "javascript", "lua", "rust", "c", "go")), "docs/llm/errors.md", "docs/llm/output.md",
          "docs/llm/example.md", "docs/llm/more.md", "docs/llm/embedding.md", "docs/llm/windows.md"]
-OTHERS = ["README.md", "skills/blood-port/SKILL.md", "docs/llm/evaluation.md"]
+SKILLS = ["skills/blood/SKILL.md", "skills/blood-port/SKILL.md"]
+OTHERS = ["README.md", *SKILLS, "docs/llm/evaluation.md"]
 VERSION = "0.0.19"
 ITEM = re.compile(r"(pub|priv|fn|struct|enum|test|const|type|trait|impl|service|layer|linear|namespace)\b|@|///|/\*")
 # Codes that stop a running program. Every other code is a refusal by the compiler.
@@ -179,7 +180,8 @@ def blood(path, folder, *args):
 
 def package(folder, files):
     folder.mkdir(parents=True)
-    (folder / "package.blood").write_text('Package { name: "doc" }\n', encoding="utf-8")
+    exports = ', ffi: Ffi { symbols: ["*"] }' if any("@export(" in text for text in files.values()) else ""
+    (folder / "package.blood").write_text(f'Package {{ name: "doc"{exports} }}\n', encoding="utf-8")
     for name, text in files.items():
         (folder / name).write_text(text, encoding="utf-8")
 
@@ -260,6 +262,11 @@ def title(path):
     return next(l for l in lines[1:] if l.strip() and not l.startswith(("<", "#", "-", "name:", "description:")))
 
 
+def summary(skill):
+    """What a skill is for, from its own description."""
+    return re.search(r"^description: (.*?\.) ", (ROOT / skill).read_text(encoding="utf-8"), re.M)[1]
+
+
 def make(only_check):
     pages = [p for p in PAGES if (ROOT / p).exists()]
     agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
@@ -272,6 +279,7 @@ def make(only_check):
     made = {"AGENTS.md": agents}
     index = f"# blood-anything\n\n> Port one pure function to the Blood language (version {VERSION}) and prove it gives the same answers as the original.\n\n## Docs\n\n"
     index += "".join(f"- [{p}]({p}): {title(p)}\n" for p in pages)
+    index += "\n## Skills\n\n" + "".join(f"- [{p}]({p}): {summary(p)}\n" for p in SKILLS)
     made["llms.txt"] = index + "\n## Everything in one file\n\n- [llms-full.txt](llms-full.txt)\n"
     text = lambda p: made.get(p) or (ROOT / p).read_text(encoding="utf-8")
     body = "\n".join(f"<!-- {p} -->\n\n{text(p).strip()}\n" for p in pages)

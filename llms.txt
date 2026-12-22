@@ -21,6 +21,11 @@
 - [docs/llm/embedding.md](docs/llm/embedding.md): Answers: how to load Blood code from C, Rust, Python or any language with a C interface, on Linux and on Windows. Blood 0.0.19.
 - [docs/llm/windows.md](docs/llm/windows.md): Blood 0.0.19 has no Windows release. Two ways, both measured on Windows 11:
 
+## Skills
+
+- [skills/blood/SKILL.md](skills/blood/SKILL.md): Write, build, test and debug programs and libraries in the Blood language.
+- [skills/blood-port/SKILL.md](skills/blood-port/SKILL.md): Port one pure function from Python, JavaScript, TypeScript, Lua, Rust, C or Go to the Blood language and prove with blood-anything that it answers like the original.
+
 ## Everything in one file
 
 - [llms-full.txt](llms-full.txt)

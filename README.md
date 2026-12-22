@@ -160,7 +160,9 @@ Agents are the main users of this project. [The text above](#paste-this-into-you
 - **[AGENTS.md](AGENTS.md)** has the steps, ten rules that prevent most errors, and which page answers what.
 - **[docs/llm/](docs/llm/)** holds the pages: the language, porting from six languages, compiler errors, the standard library, Windows and embedding. Every example in them was checked with the real compiler. [llms-full.txt](llms-full.txt) is all of it in one file.
 - **`blood-anything guide`** prints the same pages, so an agent needs only the installed tool.
-- **[skills/blood-port/](skills/blood-port/SKILL.md)** is a skill for agents that load skills. Copy the folder to your skills folder.
+- **Two skills** for agents that load skills. Copy the folders to your skills folder.
+  - [skills/blood/](skills/blood/SKILL.md): write, build, test and debug anything in Blood, a new program or a library. It works without this tool.
+  - [skills/blood-port/](skills/blood-port/SKILL.md): replace one function, and check with this tool that it answers the same.
 - **`--json`** gives one object per command, with causes, fixes and the next command. [The fields](docs/llm/output.md).
 
 ## Troubleshooting and FAQ

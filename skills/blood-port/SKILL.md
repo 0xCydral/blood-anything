@@ -1,6 +1,6 @@
 ---
 name: blood-port
-description: Port one pure function from Python, JavaScript, TypeScript, Lua, Rust, C or Go to the Blood language and prove with blood-anything that it answers like the original. Use when a task mentions Blood, `.blood` files, `package.blood` or `blood-anything`, or asks to replace a slow pure function with Blood.
+description: Port one pure function from Python, JavaScript, TypeScript, Lua, Rust, C or Go to the Blood language and prove with blood-anything that it answers like the original. Use when a task mentions `blood-anything`, or asks to port, replace or speed up an existing function with Blood. For anything new in Blood use the skill `blood`.
 ---
 
 # Port a function to Blood

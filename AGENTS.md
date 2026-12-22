@@ -6,7 +6,8 @@ prints the same pages: `agents blood porting python javascript lua rust c go err
 
 | File | Tokens | Open it |
 |---|---|---|
-| `docs/llm/blood.md` | 7.7k | always, first: the language, right and wrong side by side |
+| `skills/blood/SKILL.md` | 2.8k | when you write something **new** in Blood, a program or a library: this one page is enough to start |
+| `docs/llm/blood.md` | 7.7k | always, first, for a port: the language, right and wrong side by side |
 | `docs/llm/porting.md` | 2.9k | always: steps, settings, how languages differ |
 | `docs/llm/from-python.md` | 1.7k | your source is Python; else `from-javascript.md` (also TypeScript), `from-lua.md`, `from-rust.md`, `from-c.md`, `from-go.md` |
 | `docs/llm/errors.md` | 4.5k | only when the compiler or `diff` complains: search the code |
