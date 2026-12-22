@@ -77,7 +77,7 @@ const SCENARIOS: &[Scenario] = &[
         after: |d| {
             table(d)?;
             let text = String::from_utf8_lossy(&read(&d.join("port/src/port.blood"))?).replace("fn fee(", "fn listed(");
-            write(&d.join("port/src/port_tests.blood"), &format!("{text}\ntest \"listed\" {{\n    assert fee(3, 5000) == 2\n}}\n"))?;
+            write(&d.join("port/src/port_tests.blood"), &format!("{text}\ntest \"the list answers\" {{\n    assert fee(3, 5000) == 2\n}}\n"))?;
             port(d, "namespace port\n\npub fn fee(amount: u64, bps: u32) -> u64 { listed(amount, bps) }\n")
         },
     },
