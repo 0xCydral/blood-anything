@@ -265,7 +265,8 @@ impl Maker<'_> {
             Type::Bool => vec![Value::Bool(false), Value::Bool(true)],
             Type::Str => {
                 let max = self.domain.at(path).max_len.unwrap_or(u64::MAX) as usize;
-                let mut v: Vec<String> = ["", " ", "a", "0", "ñ", "é", "日本", "🩸", "a\0b", "\n", "\"\\", "true"].map(String::from).into();
+                // U+2163 and U+0345 are letters in some languages and none in others.
+                let mut v: Vec<String> = ["", " ", "a", "0", "ñ", "é", "日本", "🩸", "ab\u{2163}c", "e\u{345}", "a\0b", "\n", "\"\\", "true"].map(String::from).into();
                 v.push("x".repeat(24)); // one byte more than Blood keeps inline
                 v.extend(self.literals.strings.iter().cloned());
                 v.retain(|s| s.chars().count() <= max);
@@ -359,7 +360,7 @@ impl Maker<'_> {
             Type::Str => {
                 let max = self.domain.at(path).max_len.unwrap_or(24);
                 let n = self.rng.below(max + 1);
-                let chars: Vec<char> = "abcXYZ019 _-.,/ñ日🩸\t".chars().collect();
+                let chars: Vec<char> = "abcXYZ019 _-.,/ñ日🩸\u{2163}\u{345}\t".chars().collect();
                 Value::Str((0..n).filter_map(|_| self.rng.pick(&chars).copied()).collect())
             }
             Type::List(t) => {
