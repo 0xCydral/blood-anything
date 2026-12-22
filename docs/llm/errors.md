@@ -39,7 +39,7 @@ Names in cells: `x y: f64`, `n k: u64`, `i j: i64`, `w: u32`, `s t: str`, `v: Ve
 | `syntax_error` | The text cannot be read | `n as f64` | Read the message, it names the form to write; see the next table |
 | `trait_impl` | The type lacks a trait: `==` needs Eq, `<` needs Ord, a map key Eq and Hash, text in quotes Show; also `for` over a map | `P { x: 1.0 } == P { x: 2.0 }` | Derive it: `@derive(Eq) struct Q { a: u64 }`. Over a map: `for (a, z) in m.entries() { show(a) }` |
 | `type_mismatch` | Two types meet that differ | `n + w` | Convert one side: `n + w.to_u64()`; see the table below |
-| `unbound_name` | The name does not exist, or needs its full path | `let q: Option<u64> = Some(n)` | Check the spelling. Variants take a dot: `let q: Option<u64> = .Some(n)`. Std needs its path: `std.text.join(names, ",")` |
+| `unbound_name` | The name does not exist, needs its full path, or is `priv` in another file | `let q: Option<u64> = Some(n)` | Check the spelling, and write `pub` on a function that another file calls. Variants take a dot: `let q: Option<u64> = .Some(n)`. Std needs its path: `std.text.join(names, ",")` |
 | `unhandled_failure` | The call can fail, and nothing handles it | `let q = v.pop()` | Default: `let q = v.pop() ?? 0`. As an option: `let q = v.try_pop()`. Pass on: `fn f(q: u64) -> u64 fails { Err } { risky(q)? }` |
 | `unknown_field` | No field of that name | `ps[0].z` | The message lists the fields: `ps[0].x` |
 | `unsupported_pattern` | This pattern is not allowed here, for example a float, or an error variant without its type | `risky(n) catch { .Empty => 1, _ => 0 }` | Name the error type: `risky(n) catch { Err.Empty => 1, _ => 0 }`. For floats use `if` |

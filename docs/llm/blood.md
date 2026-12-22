@@ -70,7 +70,8 @@ test "a line costs price times quantity" {
 
 - One package per `package.blood`. No imports: other namespaces by full path (`shop.Line`), std as `std.text.join`. Bare without `std.`: `Vec Option Result Map Set Box Ordering`.
 - Not usable as names, besides Rust's keywords: `test region recur provide requires ensures defer errdefer priv namespace`. `type`, `in`, `from`, `move_` are fine.
-- `pub` exports, `priv` hides. The order of definitions is free.
+- `pub` exports, `priv` hides. The order of definitions is free. **Several files:** a `priv fn` can be called from another file only in the same namespace and by its short name; `mods.helper()` is then `unbound_name`, and a `priv` method works only in its own file. Write `pub` on what another file uses.
+- `const` stands outside functions; inside, use `let`.
 - One statement per line; `;` separates two on one line. **A `;` at the end discards nothing:** `{ n + 1; }` still has the value `n + 1`.
 - The last expression is the block's value. In a function without `->` it must be `()`. Discard with `let _ = f()`.
 - A line that starts with `&&`, `||`, `+ b`, `- b` (with a space) or `.method` continues the line before.
