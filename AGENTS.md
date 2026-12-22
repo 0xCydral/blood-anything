@@ -1,15 +1,16 @@
 # blood-anything, for coding agents
 
 Port one pure function to Blood and prove it answers like the original. Blood 0.0.19, a young language you have not seen in training:
-**it looks like Rust and is not.** Read `docs/llm/blood.md` before writing any `.blood` file. Everything needed is in this repository.
+**it looks like Rust and is not.** Read `docs/llm/blood.md` before writing any `.blood` file. Without this repository, `blood-anything guide PAGE`
+prints the same pages: `agents blood porting errors std embedding float_text original_py`.
 
 | File | Tokens | Open it |
 |---|---|---|
-| `docs/llm/blood.md` | 0k | always, first: the language, right and wrong side by side |
-| `docs/llm/porting.md` | 0k | always: steps, how languages differ, tables per language, a full example |
-| `docs/llm/errors.md` | 0k | when the compiler or `diff` complains: search the code |
-| `docs/llm/std.md` | 0k | when you need a std function |
-| `docs/llm/embedding.md` | 0k | when you call a finished port from a program |
+| `docs/llm/blood.md` | 7.8k | always, first: the language, right and wrong side by side |
+| `docs/llm/porting.md` | 8.9k | always: steps, how languages differ, tables per language, a full example |
+| `docs/llm/errors.md` | 4.2k | when the compiler or `diff` complains: search the code |
+| `docs/llm/std.md` | 7.0k | when you need a std function |
+| `docs/llm/embedding.md` | 1.9k | when you call a finished port from a program |
 
 ## The loop
 
@@ -26,7 +27,16 @@ blood-anything -C DIR fuzz --count 20000          # against fresh inputs
 blood-anything -C DIR gate                        # the only command that says PASS. Done means PASS
 ```
 
-Not on Linux x86-64 with a compiler? Only `gate --bundle` works on Windows, with objects built on Linux: see `docs/llm/embedding.md`.
+## Use it in your project
+
+1. **Choose** a pure function that a profiler shows to be hot. If the whole run would get less than 1.3x faster with that function free, stop and say so.
+2. **Install:** `cargo install --path .` in this repository. Blood 0.0.19 for Linux x86-64 and its SHA-256: `scripts/cloud.sh setup` shows the exact download and check.
+3. **Make a folder** such as `blood/NAME/` in the project: `blood-anything -C blood/NAME init NAME '(..) -> ..'`. Put the original behind the line protocol by importing the project's real function, not a copy.
+4. **Port** with the loop above until PASS. Commit everything in the folder but `.work/` and `.blood/`.
+5. **Embed** as in `docs/llm/embedding.md`: load once, read the trap flag after every call, keep the original as the fallback behind a setting.
+
+- **Project on Linux:** everything runs there. The library is `blood/NAME/.work/libbridge.so`.
+- **Project on Windows:** Blood itself needs Linux (another machine; WSL2 should do but is untested). There: `build --windows bundle`. On the PC, with the Visual Studio C++ Build Tools and a Windows SDK: `blood-anything -C blood/NAME gate --bundle bundle`. The library is `.work\bridge.dll`.
 
 ## Ten rules that prevent most errors
 
@@ -43,7 +53,9 @@ Not on Linux x86-64 with a compiler? Only `gate --bundle` works on Windows, with
 
 Add ties, limits, empty lists and every branch to `inputs.jsonl` before `record`: random inputs miss them.
 
+**Still missing:** a test of these pages on fresh agents (`docs/llm/evaluation.md`).
+
 ## Working on this repository
 
 `python3 scripts/docs.py check` compiles every example in these pages. After editing a page run `python3 scripts/docs.py make`.
-`cargo test`, and `blood-anything selftest` with a compiler. Commits carry no names of tools or people.
+`cargo test`, and `blood-anything selftest` with a compiler.

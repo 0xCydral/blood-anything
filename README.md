@@ -1,12 +1,24 @@
 # blood-anything
 
-Move one pure function to [Blood](https://github.com/anomalyco/blood) and check it against the program it replaces.
+Move one slow, pure function to [Blood](https://github.com/anomalyco/blood) and prove that it still gives the same answers. You keep
+the original; the tool records its answers, builds the port with the real compiler and compares the two on recorded and fresh inputs.
 
-You keep the original. The tool records its answers, builds your Blood port with the real compiler, and compares the two
-on recorded and on fresh inputs. `gate` says PASS only when every check ran and succeeded. Without a Blood compiler it
-stops with exit code 3.
+**For people:** Blood is early pre-alpha, and this tool works with Blood 0.0.19 only. MIT licensed. The rest is written for coding agents.
 
-> **Blood is early pre-alpha.** This tool is tested with Blood 0.0.19 only and refuses other versions unless you name one.
+## Paste this into your coding agent
+
+```text
+Port the function FUNCTION in FILE to Blood with blood-anything, and prove it answers like the original.
+Get REPOSITORY-URL, run `cargo install --path .` in it, and read its AGENTS.md, docs/llm/blood.md and
+docs/llm/porting.md completely before you write any code: Blood is newer than your training and is not Rust.
+Work in blood/FUNCTION/ of my project. Do not change the original or its recorded answers to make a check pass.
+You are done when `blood-anything -C blood/FUNCTION gate` says PASS. Then show me the report, including what it lists as not tested.
+```
+
+## For agents
+
+Start at [AGENTS.md](AGENTS.md). All pages in one file: [llms-full.txt](llms-full.txt). From the installed tool: `blood-anything guide`.
+To install the skill, copy `skills/blood-port/` to your skills folder; it needs only the installed tool.
 
 ## Example
 

@@ -1,0 +1,22 @@
+namespace embed
+
+@repr(C) @derive(Copy)
+pub struct Mod { pub value: f64, pub kind: u32, pub flags: u32 }
+
+/// One call answers many cases: `starts` says where each case begins in `mods`, `out` gets one number per case.
+@export("embed_totals")
+pub fn totals(mods: [Mod], starts: [u64], mut out: [f64]) -> u64 {
+    for i in 0..starts.len() {
+        let end = if i + 1 < starts.len() { starts[i + 1] } else { mods.len() }
+        let sum: f64 = 0.0
+        for m in mods[starts[i]..end] { if m.kind == 1 { sum += m.value } }
+        out[i] = 100.0 * (1.0 + sum / 100.0)
+    }
+    starts.len()
+}
+
+test "two cases in one call" {
+    let mods: Vec<Mod> = [Mod { value: 50.0, kind: 1, flags: 0 }, Mod { value: 9.0, kind: 2, flags: 0 }, Mod { value: 20.0, kind: 1, flags: 0 }]
+    let out: Vec<f64> = [0.0, 0.0]
+    assert totals(mods, [0, 2], mut out) == 2 && out[0] == 150.0 && out[1] == 120.0
+}

@@ -3,6 +3,7 @@
 mod blood;
 mod calls;
 mod checks;
+mod guide;
 mod host;
 mod inputs;
 mod original;
@@ -50,6 +51,7 @@ blood-anything [-C DIR] COMMAND
   gate [--seed N] [--bundle DIR]
                             every check, from a fresh build or a bundle; the only command that says PASS
   selftest [--only NAME] [--keep]   one honest port must pass and every cheat must be refused
+  guide [PAGE]              pages that teach a coding agent Blood and porting
 
 Exit codes: 0 passed, 1 a check failed or could not be made, 2 wrong usage, 3 no Blood compiler.";
 
@@ -150,6 +152,9 @@ fn run(args: &[String]) -> Res<()> {
         } else {
             flags.push((a.as_str(), it.next().ok_or_else(|| usage(format!("{a} needs a value")))?.as_str()));
         }
+    }
+    if command == "guide" && words.len() < 2 {
+        return guide::print(words.first().copied());
     }
     if command != "init" && !words.is_empty() {
         return Err(usage(format!("`{command}` takes no {:?}", words[0])));
