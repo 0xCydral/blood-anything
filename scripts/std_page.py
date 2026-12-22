@@ -68,13 +68,14 @@ def main():
             known.setdefault(m[1], line.strip()[7:])
     out = ["# The standard library a port needs", "",
            "Answers: which std function exists, and its exact signature. Blood 0.0.19. Made by `scripts/std_page.py` from the compiler's own list.", "",
-           "- `f(s: str)` in `std.text` is called `s.f()`; the same for `Vec`, `Map`, numbers. Std names need the full path, except `Vec Map Set Option Result Box Ordering`.",
+           "- Under `std.text:` the line `trim(s: str) -> str` is `std.text.trim(s)`, or as a method `s.trim()`; the same for `Vec`, `Map`, numbers. Std names need the full path, except `Vec Map Set Option Result Box Ordering`.",
            "- `mut v` as the first parameter: `v.f(..)` changes `v`. `fails { NotFound }`: write `?` or `?? default`. A parameter without `mut` or `move` only reads.",
            "- `|T| -> U` is a closure: `v.map { a => a + 1 }`. `[T: std.Eq]` means the item type must derive it.",
            "- **Not listed? Search by name:** `blood map --sig 'std.*round*'`, then `blood show --docs std.f64.round`. Needs a package folder. **Not `DIR/port`**, where it leaves a cache that `build` refuses: `blood new /tmp/look && cd /tmp/look`, and run it there.", ""]
     missing = []
     for title, notes, names in GROUPS:
         out += [f"## {title}", ""] + [f"- {n}" for n in notes] + ["", "```text"]
+        owner = ""
         for name in names:
             if name not in known:
                 missing.append(name)
@@ -86,8 +87,11 @@ def main():
                 line = line.replace(a, b)
             if len(sig) > 1 and "{" not in sig[1]:
                 line += f"   traps unless {sig[1]}"
-            # The owner stands in the heading, so only the short name is printed when all share it.
-            out.append(line)
+            # The owner is printed once, above its functions.
+            if name.rpartition(".")[0] != owner:
+                owner = name.rpartition(".")[0]
+                out.append(f"{owner}:")
+            out.append("  " + line[len(owner) + 1:])
         out += ["```", ""]
     if missing:
         sys.exit("the compiler does not know: " + " ".join(missing))

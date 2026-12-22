@@ -4,17 +4,20 @@
 
 Port one pure function to Blood and prove it answers like the original. Blood 0.0.19, a young language you have not seen in training:
 **it looks like Rust and is not.** Read `docs/llm/blood.md` before writing any `.blood` file. Without this repository, `blood-anything guide PAGE`
-prints the same pages: `agents blood porting errors std output embedding windows float_text text_rules original_py`.
+prints the same pages: `agents blood porting python javascript lua rust c go errors std output example more embedding windows float_text text_rules original_py`.
 
 | File | Tokens | Open it |
 |---|---|---|
-| `docs/llm/blood.md` | 8.0k | always, first: the language, right and wrong side by side |
-| `docs/llm/porting.md` | 9.5k | always: steps, how languages differ, tables per language, a full example |
-| `docs/llm/errors.md` | 4.3k | when the compiler or `diff` complains: search the code |
-| `docs/llm/std.md` | 7.0k | when you need a std function |
-| `docs/llm/output.md` | 0.6k | when you read results by program: `--json`, causes, `next` |
-| `docs/llm/windows.md` | 0.5k | when the project runs on Windows |
+| `docs/llm/blood.md` | 7.4k | always, first: the language, right and wrong side by side |
+| `docs/llm/porting.md` | 2.9k | always: steps, settings, how languages differ |
+| `docs/llm/from-python.md` | 1.6k | your source is Python; else `from-javascript.md` (also TypeScript), `from-lua.md`, `from-rust.md`, `from-c.md`, `from-go.md` |
+| `docs/llm/errors.md` | 4.3k | only when the compiler or `diff` complains: search the code |
+| `docs/llm/std.md` | 6.1k | when you need a std function: search the name |
+| `docs/llm/output.md` | 0.6k | when a program reads the tool's `--json` |
+| `docs/llm/example.md` | 1.8k | when you want to see a finished port |
+| `docs/llm/more.md` | 0.7k | views, SIMD, threads, files |
 | `docs/llm/embedding.md` | 1.9k | when you call a finished port from a program |
+| `docs/llm/windows.md` | 0.5k | when the program runs on Windows |
 
 ## The loop
 
@@ -54,7 +57,7 @@ Lost? `blood-anything -C DIR next` reads the project and names the one next step
 6. Take a list as `[T]`, return it as `Vec<T>`, also where the project's signature says `-> [T]`. Parameters are borrowed: `.clone()` text, lists and structs that you return, push or store. `f(mut a)` to change `a`.
 7. `v.pop()`, `m.get(k)`, `s.find(t)`, `parse_f64(s)` fail rather than return an option: `m.get(k) ?? 0.0`, `v.try_pop()`.
 8. Text: `"$a ${n + 1}"` and `out.push(..)`, no `+`. `s.byte(i)`, `s[a..b]`. Lengths are bytes.
-9. Keep the order of float operations. Look up rounding, `max`, `%` and float-to-text for your source language in porting.md.
+9. Keep the order of float operations. Look up rounding, `max`, `%` and float-to-text on the page of your source language.
 10. A test must not have the name of a function. Never edit the original, the recording or `port/package.blood`.
 
 Add ties, limits, empty lists and every branch to `inputs.jsonl` before `record`: random inputs miss them.
@@ -235,13 +238,6 @@ The same rules by example:
 | `for a in v { v.push(a) }` | `for a in v.clone() { v.push(a) }` | `aliased_loop_source` |
 | `let q = names[0]; names[0] = names[1]; names[1] = q` | `names.swap(0, 1)` | `live_view` |
 
-More room, rarely needed in a port:
-
-- `let r = rows[i]` then `r.n = 5` changes a **local copy**, not `rows`. Write `rows[i].n = 5`, or `for r in mut rows { r.n = 5 }`.
-- Return a borrowed part as `-> view str` or `-> [T]`; the caller cannot change the source while it uses the result. Fields can hold `view str`.
-- `for a in move v` gives owned items. `std.mem.take(mut a)` empties a place and returns the value. `std.mem.replace(mut a, move b)` swaps it.
-- Move a field out only from a struct you own. From an element: `.clone()`.
-
 ## Structs, enums, matching
 
 ```blood
@@ -366,7 +362,7 @@ test "failures" {
 ```
 
 - `f()?` passes a failure up, and the caller must list it in `fails`. On an `Option` it returns `.None`, so the function must return an `Option`.
-- `f() ?? d` gives a default for a failure and for `.None`. `f() catch { .. }` and `try { .. } catch { .. }` handle by type. **For an enum error name the type:** `Fault.Empty`, not `.Empty`. Cover every error or end with `_ => value`.
+- `f() ?? d` gives a default for a failure and for `.None`. `f() catch { .. }` and `try { .. } catch { .. }` handle by type. **For an enum error name the type:** `Fault.Empty`, not `.Empty`. Cover every error or end with `_ => value`. An arm may `return`, `continue` or `break`.
 - `v.pop()`, `v.get(i)`, `s.find(t)`, `m.get(k)`, `std.num.parse_f64(s)` **fail**; they do not return an `Option`. As options: `v.try_pop()`, `v.get_cloned(i)`, `m.get_cloned(k)`, `(try s.find(t)).ok()`.
 - `Result<T, E>` exists for stored results: `return .Err("text")`, `.Ok(n)`.
 - The signature of a function that `blood-anything` calls cannot have `fails`. Return a value for every input.
@@ -452,7 +448,7 @@ test "lists" {
 
 - An empty list needs a type: `let q: Vec<u64> = []`. Last item: `v[v.len() - 1]` after a length check.
 - `sort`, `sort_by`, `sort_by_key` are stable and change the list in place. Floats: `a.cmp(b)` works, NaN sorts last, `0.0` and `-0.0` count as equal.
-- `Map` and `Set` keep insertion order until a `remove`, which moves the last entry into the gap. Use `shift_remove`, or `std.OrderedMap`, when order matters after removal. There is no sorted map: sort `m.keys()`.
+- `Map` and `Set` keep insertion order (a key inserted again stays in its place) until a `remove`, which moves the last entry into the gap. Use `shift_remove`, or `std.OrderedMap`, when order matters after removal. There is no sorted map: sort `m.keys()`.
 - `for q in m` does not work: `for (k, v) in m.entries()` (copies), or `m.keys_view()[i]` with `m.values_view()[i]`. `m[k]` does not exist.
 
 ## Closures and generics
@@ -493,47 +489,7 @@ test "closures" {
 - `@budget(max_steps: 1000000)` above a function stops an endless loop with a trap, `@budget(max_heap_allocs: 0)` proves that nothing allocates. A budget prevents inlining.
 - Recursion compiles, but **running out of stack ends the process**, and `gate` refuses a port that calls itself. Use a loop with a `Vec` as the stack.
 
-```blood
-fn dot(a: [f64], b: [f64]) -> f64 {
-    let n = std.num.min(a.len(), b.len())
-    let sum: simd<f64, 4> = std.simd.f64x4.splat(0.0)
-    let i: u64 = 0
-    while i + 4 <= n {
-        sum = sum + std.simd.f64x4.load_slice(a, i) * std.simd.f64x4.load_slice(b, i)
-        i += 4
-    }
-    let rest = sum.reduce_add()
-    while i < n {
-        rest += a[i] * b[i]
-        i += 1
-    }
-    rest
-}
-
-test "dot adds the tail" { assert dot([1.0, 2.0, 3.0, 4.0, 5.0], [1.0, 1.0, 1.0, 1.0, 1.0]) == 15.0 }
-```
-
-SIMD adds floats in another order, so it changes the last bits. With `"floats": "exact"` keep the plain loop. The compiler never reorders float operations itself.
-
-## Outside a pure function
-
-A port for `blood-anything` has `caps: []` and needs none of this.
-
-```blood
-fn doubled(xs: Vec<u64>) -> Vec<u64> needs { std.tasks.Tasks } { std.tasks.par_map(xs, { q => q * 2 }) }
-
-test "threads" {
-    provide { std.tasks.PoolTasks } { assert doubled([1, 2])[1] == 4 }
-}
-
-pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
-    std.sys.Stdio.write_out("hello\n")?
-    0
-}
-```
-
-- Files, clock, network, printing and threads are services: `needs { .. }` on every function on the way, `provide { .. }` in a test, nothing extra in `main`. `package.blood`: `caps: []` forbids them all.
-- From C: `@export("name") pub fn ..` and `ffi: Ffi { symbols: ["name"] }` in `package.blood`, then `blood build PKG --emit cdylib --emit-header out.h -o lib.so`. See [embedding.md](embedding.md).
+**Not here:** SIMD, threads, files, returning views, taking values out of places: [more.md](more.md).
 
 ## Commands
 
@@ -555,7 +511,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
 
 Answers: which std function exists, and its exact signature. Blood 0.0.19. Made by `scripts/std_page.py` from the compiler's own list.
 
-- `f(s: str)` in `std.text` is called `s.f()`; the same for `Vec`, `Map`, numbers. Std names need the full path, except `Vec Map Set Option Result Box Ordering`.
+- Under `std.text:` the line `trim(s: str) -> str` is `std.text.trim(s)`, or as a method `s.trim()`; the same for `Vec`, `Map`, numbers. Std names need the full path, except `Vec Map Set Option Result Box Ordering`.
 - `mut v` as the first parameter: `v.f(..)` changes `v`. `fails { NotFound }`: write `?` or `?? default`. A parameter without `mut` or `move` only reads.
 - `|T| -> U` is a closure: `v.map { a => a + 1 }`. `[T: std.Eq]` means the item type must derive it.
 - **Not listed? Search by name:** `blood map --sig 'std.*round*'`, then `blood show --docs std.f64.round`. Needs a package folder. **Not `DIR/port`**, where it leaves a cache that `build` refuses: `blood new /tmp/look && cd /tmp/look`, and run it there.
@@ -566,38 +522,41 @@ Answers: which std function exists, and its exact signature. Blood 0.0.19. Made 
 - `to_*` never fails: it cuts bits between integers, and clamps from floats.
 
 ```text
-std.u64.checked_add(a: u64, b: u64) -> u64 fails { Overflow }
-std.u64.checked_sub(a: u64, b: u64) -> u64 fails { Overflow }
-std.u64.checked_mul(a: u64, b: u64) -> u64 fails { Overflow }
-std.u64.checked_div(a: u64, b: u64) -> u64 fails { std.DivByZero }
-std.u64.checked_rem(a: u64, b: u64) -> u64 fails { std.DivByZero }
-std.u64.saturating_add(lhs: u64, rhs: u64) -> u64
-std.u64.saturating_sub(lhs: u64, rhs: u64) -> u64
-std.u64.saturating_mul(lhs: u64, rhs: u64) -> u64
-std.u64.wrapping_add(lhs: u64, rhs: u64) -> u64
-std.u64.wrapping_sub(lhs: u64, rhs: u64) -> u64
-std.u64.wrapping_mul(lhs: u64, rhs: u64) -> u64
-std.u64.rotate_left(x: u64, n: u64) -> u64
-std.u64.rotate_right(x: u64, n: u64) -> u64
-std.u64.leading_zeros(x: u64) -> u64
-std.u64.trailing_zeros(x: u64) -> u64
-std.u64.popcount(x: u64) -> u64
-std.u64.swap_bytes(x: u64) -> u64
-std.u64.mul_hi(lhs: u64, rhs: u64) -> u64
-std.u64.isqrt(n: u64) -> u64
-std.u64.to_f64(x: u64) -> f64
-std.u64.to_i64(x: u64) -> i64
-std.u64.to_u32(x: u64) -> u32
-std.u64.to_u8(x: u64) -> u8
-std.i64.abs(x: i64) -> i64
-std.i64.unsigned_abs(x: i64) -> u64
-std.i64.div_floor(a: i64, b: i64) -> i64
-std.i64.rem_floor(a: i64, b: i64) -> i64
-std.i64.to_u64(x: i64) -> u64
-std.i64.to_i32(x: i64) -> i32
-std.num.min<T: std.Ord>(move a: T, move b: T) -> T
-std.num.max<T: std.Ord>(move a: T, move b: T) -> T
-std.num.clamp<T: std.Ord>(move x: T, move lo: T, move hi: T) -> T
+std.u64:
+  checked_add(a: u64, b: u64) -> u64 fails { Overflow }
+  checked_sub(a: u64, b: u64) -> u64 fails { Overflow }
+  checked_mul(a: u64, b: u64) -> u64 fails { Overflow }
+  checked_div(a: u64, b: u64) -> u64 fails { std.DivByZero }
+  checked_rem(a: u64, b: u64) -> u64 fails { std.DivByZero }
+  saturating_add(lhs: u64, rhs: u64) -> u64
+  saturating_sub(lhs: u64, rhs: u64) -> u64
+  saturating_mul(lhs: u64, rhs: u64) -> u64
+  wrapping_add(lhs: u64, rhs: u64) -> u64
+  wrapping_sub(lhs: u64, rhs: u64) -> u64
+  wrapping_mul(lhs: u64, rhs: u64) -> u64
+  rotate_left(x: u64, n: u64) -> u64
+  rotate_right(x: u64, n: u64) -> u64
+  leading_zeros(x: u64) -> u64
+  trailing_zeros(x: u64) -> u64
+  popcount(x: u64) -> u64
+  swap_bytes(x: u64) -> u64
+  mul_hi(lhs: u64, rhs: u64) -> u64
+  isqrt(n: u64) -> u64
+  to_f64(x: u64) -> f64
+  to_i64(x: u64) -> i64
+  to_u32(x: u64) -> u32
+  to_u8(x: u64) -> u8
+std.i64:
+  abs(x: i64) -> i64
+  unsigned_abs(x: i64) -> u64
+  div_floor(a: i64, b: i64) -> i64
+  rem_floor(a: i64, b: i64) -> i64
+  to_u64(x: i64) -> u64
+  to_i32(x: i64) -> i32
+std.num:
+  min<T: std.Ord>(move a: T, move b: T) -> T
+  max<T: std.Ord>(move a: T, move b: T) -> T
+  clamp<T: std.Ord>(move x: T, move lo: T, move hi: T) -> T
 ```
 
 ## Floats (`std.f64`, also `std.f32`)
@@ -606,51 +565,54 @@ std.num.clamp<T: std.Ord>(move x: T, move lo: T, move hi: T) -> T
 - `min`/`max` ignore a NaN; `minimum`/`maximum` return it and order `-0.0` below `0.0`. `round`: ties away from zero.
 
 ```text
-std.f64.abs(x: f64) -> f64
-std.f64.floor(x: f64) -> f64
-std.f64.ceil(x: f64) -> f64
-std.f64.trunc(x: f64) -> f64
-std.f64.round(x: f64) -> f64
-std.f64.round_ties_even(x: f64) -> f64
-std.f64.fract(x: f64) -> f64
-std.f64.sqrt(x: f64) -> f64
-std.f64.cbrt(x: f64) -> f64
-std.f64.pow(x: f64, y: f64) -> f64
-std.f64.exp(x: f64) -> f64
-std.f64.exp2(x: f64) -> f64
-std.f64.expm1(x: f64) -> f64
-std.f64.ln(x: f64) -> f64
-std.f64.log2(x: f64) -> f64
-std.f64.log10(x: f64) -> f64
-std.f64.log1p(x: f64) -> f64
-std.f64.sin(x: f64) -> f64
-std.f64.cos(x: f64) -> f64
-std.f64.tan(x: f64) -> f64
-std.f64.asin(x: f64) -> f64
-std.f64.acos(x: f64) -> f64
-std.f64.atan(x: f64) -> f64
-std.f64.atan2(y: f64, x: f64) -> f64
-std.f64.sinh(x: f64) -> f64
-std.f64.cosh(x: f64) -> f64
-std.f64.tanh(x: f64) -> f64
-std.f64.hypot(x: f64, y: f64) -> f64
-std.f64.min(a: f64, b: f64) -> f64
-std.f64.max(a: f64, b: f64) -> f64
-std.f64.minimum(a: f64, b: f64) -> f64
-std.f64.maximum(a: f64, b: f64) -> f64
-std.f64.clamp(x: f64, lo: f64, hi: f64) -> f64   traps unless lo <= hi
-std.f64.copysign(x: f64, y: f64) -> f64
-std.f64.signum(x: f64) -> f64
-std.f64.rem_euclid(x: f64, rhs: f64) -> f64
-std.f64.fma(a: f64, b: f64, c: f64) -> f64
-std.f64.is_nan(x: f64) -> bool
-std.f64.is_finite(x: f64) -> bool
-std.f64.is_infinite(x: f64) -> bool
-std.f64.to_bits(x: f64) -> u64
-std.f64.from_bits(x: u64) -> f64
-std.f64.to_f32(x: f64) -> f32
-std.f64.to_i64(x: f64) -> i64
-std.f64.to_u64(x: f64) -> u64
+std.f64:
+  abs(x: f64) -> f64
+  floor(x: f64) -> f64
+  ceil(x: f64) -> f64
+  trunc(x: f64) -> f64
+  round(x: f64) -> f64
+  round_ties_even(x: f64) -> f64
+  fract(x: f64) -> f64
+  sqrt(x: f64) -> f64
+  cbrt(x: f64) -> f64
+  pow(x: f64, y: f64) -> f64
+  exp(x: f64) -> f64
+  exp2(x: f64) -> f64
+  expm1(x: f64) -> f64
+  ln(x: f64) -> f64
+  log2(x: f64) -> f64
+  log10(x: f64) -> f64
+  log1p(x: f64) -> f64
+  sin(x: f64) -> f64
+  cos(x: f64) -> f64
+  tan(x: f64) -> f64
+  asin(x: f64) -> f64
+  acos(x: f64) -> f64
+  atan(x: f64) -> f64
+  atan2(y: f64, x: f64) -> f64
+  sinh(x: f64) -> f64
+  cosh(x: f64) -> f64
+  tanh(x: f64) -> f64
+  hypot(x: f64, y: f64) -> f64
+  min(a: f64, b: f64) -> f64
+  max(a: f64, b: f64) -> f64
+  minimum(a: f64, b: f64) -> f64
+  maximum(a: f64, b: f64) -> f64
+  clamp(x: f64, lo: f64, hi: f64) -> f64   traps unless lo <= hi
+  copysign(x: f64, y: f64) -> f64
+  signum(x: f64) -> f64
+  rem_euclid(x: f64, rhs: f64) -> f64
+  fma(a: f64, b: f64, c: f64) -> f64
+  is_nan(x: f64) -> bool
+  is_finite(x: f64) -> bool
+  is_infinite(x: f64) -> bool
+  to_bits(x: f64) -> u64
+  from_bits(x: u64) -> f64
+  to_f32(x: f64) -> f32
+  to_i64(x: f64) -> i64
+  to_u64(x: f64) -> u64
+  to_i32(x: f64) -> i32
+  to_u32(x: f64) -> u32
 ```
 
 ## Text to number
@@ -658,12 +620,13 @@ std.f64.to_u64(x: f64) -> u64
 - No spaces, no `_`. `+5`, `.5`, `5.`, `1e5`, `nan`, `inf`, `infinity` in any case are read; `1e999` is `inf`.
 
 ```text
-std.num.parse_f64(s: str) -> f64 fails { Malformed }
-std.num.parse_i64(s: str) -> i64 fails { Malformed, Overflow }
-std.num.parse_u64(s: str) -> u64 fails { Malformed, Overflow }
-std.num.parse_i32(s: str) -> i32 fails { Malformed, Overflow }
-std.num.parse_u32(s: str) -> u32 fails { Malformed, Overflow }
-std.num.parse_u64_radix(s: str, radix: u8) -> u64 fails { Malformed, Overflow }   traps unless radix >= 2 && radix <= 36
+std.num:
+  parse_f64(s: str) -> f64 fails { Malformed }
+  parse_i64(s: str) -> i64 fails { Malformed, Overflow }
+  parse_u64(s: str) -> u64 fails { Malformed, Overflow }
+  parse_i32(s: str) -> i32 fails { Malformed, Overflow }
+  parse_u32(s: str) -> u32 fails { Malformed, Overflow }
+  parse_u64_radix(s: str, radix: u8) -> u64 fails { Malformed, Overflow }   traps unless radix >= 2 && radix <= 36
 ```
 
 ## Number to text
@@ -671,17 +634,18 @@ std.num.parse_u64_radix(s: str, radix: u8) -> u64 fails { Malformed, Overflow } 
 - `"$x"` is the shortest text that reads back. `decimals` above 18 becomes 18. Float text of other languages: `recipes/float_text.blood`.
 
 ```text
-std.text.show<T: std.Show>(x: T) -> str
-std.text.fmt_f64_fixed(x: f64, decimals: u64) -> str
-std.text.fmt_f64_fixed_ties_even(x: f64, decimals: u64) -> str
-std.text.fmt_f64_sci(x: f64, decimals: u64) -> str
-std.text.fmt_hex_u64(x: u64, width: u64) -> str
-std.text.fmt_hex_u64_upper(x: u64, width: u64) -> str
-std.text.push_u64(mut s: str, x: u64)
-std.text.push_i64(mut s: str, x: i64)
-std.text.push_u64_pad_start(mut s: str, x: u64, width: u64, fill: std.text.Char)
-std.text.push_f64_shortest(mut s: str, x: f64)
-std.text.push_f64_shortest_compact(mut s: str, x: f64)
+std.text:
+  show<T: std.Show>(x: T) -> str
+  fmt_f64_fixed(x: f64, decimals: u64) -> str
+  fmt_f64_fixed_ties_even(x: f64, decimals: u64) -> str
+  fmt_f64_sci(x: f64, decimals: u64) -> str
+  fmt_hex_u64(x: u64, width: u64) -> str
+  fmt_hex_u64_upper(x: u64, width: u64) -> str
+  push_u64(mut s: str, x: u64)
+  push_i64(mut s: str, x: i64)
+  push_u64_pad_start(mut s: str, x: u64, width: u64, fill: std.text.Char)
+  push_f64_shortest(mut s: str, x: f64)
+  push_f64_shortest_compact(mut s: str, x: f64)
 ```
 
 ## Text
@@ -691,53 +655,54 @@ std.text.push_f64_shortest_compact(mut s: str, x: f64)
 - On a part of a local, copy first: `s[a..b].clone().replace("x", "")`. Otherwise the result counts as borrowed (`view_escapes`).
 
 ```text
-std.text.len(s: str) -> u64
-std.text.is_empty(s: str) -> bool
-std.text.byte(s: str, i: u64) -> u8
-std.text.char_count(s: str) -> u64
-std.text.chars(s: view str) -> std.text.Chars
-std.text.char_indices(s: view str) -> std.text.CharIndices
-std.text.starts_with(s: str, prefix: str) -> bool
-std.text.ends_with(s: str, suffix: str) -> bool
-std.text.contains(s: str, needle: str) -> bool
-std.text.count(s: str, needle: str) -> u64
-std.text.find(s: str, needle: str) -> u64 fails { NotFound }
-std.text.find_from(s: str, needle: str, from: u64) -> u64 fails { NotFound }
-std.text.rfind(s: str, needle: str) -> u64 fails { NotFound }
-std.text.strip_prefix(s: str, prefix: str) -> str fails { NotFound }
-std.text.strip_suffix(s: str, suffix: str) -> str fails { NotFound }
-std.text.trim(s: str) -> str
-std.text.trim_start(s: str) -> str
-std.text.trim_end(s: str) -> str
-std.text.split(s: str, sep: str) -> Vec<str>
-std.text.splitn(s: str, sep: str, n: u64) -> Vec<str>
-std.text.split_once(s: str, sep: str) -> std.text.Pair fails { NotFound }
-std.text.rsplit_once(s: str, sep: str) -> std.text.Pair fails { NotFound }
-std.text.split_whitespace(s: str) -> Vec<str>
-std.text.lines(s: str) -> Vec<str>
-std.text.join(parts: Vec<str>, sep: str) -> str
-std.text.replace(s: str, from: str, to: str) -> str
-std.text.repeat(s: str, n: u64) -> str
-std.text.upper(s: str) -> str
-std.text.lower(s: str) -> str
-std.text.ascii_upper_str(s: str) -> str
-std.text.ascii_lower_str(s: str) -> str
-std.text.eq_ignore_ascii_case(a: str, b: str) -> bool
-std.text.cmp(a: str, b: str) -> Ordering
-std.text.push(mut s: str, x: str)
-std.text.push_byte(mut s: str, b: u8)   traps unless b < 128
-std.text.push_char(mut s: str, c: std.text.Char)
-std.text.push_scalar(mut s: str, c: u32)
-std.text.push_pad_start(mut s: str, x: str, width: u64, fill: std.text.Char)
-std.text.push_pad_end(mut s: str, x: str, width: u64, fill: std.text.Char)
-std.text.clear(mut s: str)
-std.text.with_capacity(cap: u64) -> str
-std.text.is_char_boundary(s: str, at: u64) -> bool
-std.text.floor_char_boundary(s: str, at: u64) -> u64
-std.text.get_view(s: str, from: u64, to: u64) -> Option<view str>
-std.text.from_scalar(c: u32) -> str
-std.text.from_utf8_lossy(bytes: [u8]) -> str
-std.text.from_utf8_slice(bytes: [u8]) -> str fails { Malformed }
+std.text:
+  len(s: str) -> u64
+  is_empty(s: str) -> bool
+  byte(s: str, i: u64) -> u8
+  char_count(s: str) -> u64
+  chars(s: view str) -> std.text.Chars
+  char_indices(s: view str) -> std.text.CharIndices
+  starts_with(s: str, prefix: str) -> bool
+  ends_with(s: str, suffix: str) -> bool
+  contains(s: str, needle: str) -> bool
+  count(s: str, needle: str) -> u64
+  find(s: str, needle: str) -> u64 fails { NotFound }
+  find_from(s: str, needle: str, from: u64) -> u64 fails { NotFound }
+  rfind(s: str, needle: str) -> u64 fails { NotFound }
+  strip_prefix(s: str, prefix: str) -> str fails { NotFound }
+  strip_suffix(s: str, suffix: str) -> str fails { NotFound }
+  trim(s: str) -> str
+  trim_start(s: str) -> str
+  trim_end(s: str) -> str
+  split(s: str, sep: str) -> Vec<str>
+  splitn(s: str, sep: str, n: u64) -> Vec<str>
+  split_once(s: str, sep: str) -> std.text.Pair fails { NotFound }
+  rsplit_once(s: str, sep: str) -> std.text.Pair fails { NotFound }
+  split_whitespace(s: str) -> Vec<str>
+  lines(s: str) -> Vec<str>
+  join(parts: Vec<str>, sep: str) -> str
+  replace(s: str, from: str, to: str) -> str
+  repeat(s: str, n: u64) -> str
+  upper(s: str) -> str
+  lower(s: str) -> str
+  ascii_upper_str(s: str) -> str
+  ascii_lower_str(s: str) -> str
+  eq_ignore_ascii_case(a: str, b: str) -> bool
+  cmp(a: str, b: str) -> Ordering
+  push(mut s: str, x: str)
+  push_byte(mut s: str, b: u8)   traps unless b < 128
+  push_char(mut s: str, c: std.text.Char)
+  push_scalar(mut s: str, c: u32)
+  push_pad_start(mut s: str, x: str, width: u64, fill: std.text.Char)
+  push_pad_end(mut s: str, x: str, width: u64, fill: std.text.Char)
+  clear(mut s: str)
+  with_capacity(cap: u64) -> str
+  is_char_boundary(s: str, at: u64) -> bool
+  floor_char_boundary(s: str, at: u64) -> u64
+  get_view(s: str, from: u64, to: u64) -> Option<view str>
+  from_scalar(c: u32) -> str
+  from_utf8_lossy(bytes: [u8]) -> str
+  from_utf8_slice(bytes: [u8]) -> str fails { Malformed }
 ```
 
 ## One character
@@ -745,19 +710,20 @@ std.text.from_utf8_slice(bytes: [u8]) -> str fails { Malformed }
 - `c` from `s.chars()` is a `std.text.Char`; `let q: u32 = c` gives the number. From a number: `std.text.Char(q)` traps when invalid, `s.push_scalar(q)` does not need it.
 
 ```text
-std.text.is_ascii_digit(b: u8) -> bool
-std.text.is_ascii_alpha(b: u8) -> bool
-std.text.is_ascii_alnum(b: u8) -> bool
-std.text.is_ascii_space(b: u8) -> bool
-std.text.is_ascii_upper(b: u8) -> bool
-std.text.is_ascii_lower(b: u8) -> bool
-std.text.ascii_lower(b: u8) -> u8
-std.text.ascii_upper(b: u8) -> u8
-std.text.is_alphabetic(c: std.text.Char) -> bool
-std.text.is_alphanumeric(c: std.text.Char) -> bool
-std.text.is_whitespace(c: std.text.Char) -> bool
-std.text.lower_char(c: std.text.Char) -> std.text.Char
-std.text.upper_char(c: std.text.Char) -> std.text.Char
+std.text:
+  is_ascii_digit(b: u8) -> bool
+  is_ascii_alpha(b: u8) -> bool
+  is_ascii_alnum(b: u8) -> bool
+  is_ascii_space(b: u8) -> bool
+  is_ascii_upper(b: u8) -> bool
+  is_ascii_lower(b: u8) -> bool
+  ascii_lower(b: u8) -> u8
+  ascii_upper(b: u8) -> u8
+  is_alphabetic(c: std.text.Char) -> bool
+  is_alphanumeric(c: std.text.Char) -> bool
+  is_whitespace(c: std.text.Char) -> bool
+  lower_char(c: std.text.Char) -> std.text.Char
+  upper_char(c: std.text.Char) -> std.text.Char
 ```
 
 ## Lists (`Vec<T>`)
@@ -766,50 +732,51 @@ std.text.upper_char(c: std.text.Char) -> std.text.Char
 - `sort`, `sort_by`, `sort_by_key` are stable. Closures: `v.sort_by { a, b => b.x.cmp(a.x).then(a.name.cmp(b.name)) }`.
 
 ```text
-std.Vec.new<T>() -> Vec<T>
-std.Vec.with_capacity<T>(cap: u64) -> Vec<T>
-std.Vec.filled<T>(n: u64, move x: T) -> Vec<T>
-std.Vec.from_fn<T>(n: u64, f: |u64| -> T fails E) -> Vec<T> fails E
-std.Vec.len<T>(v: Vec<T>) -> u64
-std.Vec.is_empty<T>(v: Vec<T>) -> bool
-std.Vec.push<T>(mut v: Vec<T>, move x: T)
-std.Vec.pop<T>(mut v: Vec<T>) -> T fails { NotFound }
-std.Vec.try_pop<T>(mut v: Vec<T>) -> Option<T>
-std.Vec.insert<T>(mut v: Vec<T>, i: u64, move x: T) fails { NotFound }
-std.Vec.remove<T>(mut v: Vec<T>, i: u64) -> T fails { NotFound }
-std.Vec.try_remove<T>(mut v: Vec<T>, i: u64) -> Option<T>
-std.Vec.swap_remove<T>(mut v: Vec<T>, i: u64) -> T fails { NotFound }
-std.Vec.swap<T>(mut v: Vec<T>, i: u64, j: u64)
-std.Vec.clear<T>(mut v: Vec<T>)
-std.Vec.truncate<T>(mut v: Vec<T>, len: u64)
-std.Vec.append_move<T>(mut v: Vec<T>, move more: Vec<T>)
-std.Vec.append_copy<T: std.Copy>(mut v: Vec<T>, more: Vec<T>)
-std.Vec.append_cloned<T: std.Clone>(mut v: Vec<T>, more: Vec<T>)
-std.Vec.get<T: std.Clone>(v: Vec<T>, i: u64) -> T fails { NotFound }
-std.Vec.get_cloned<T: std.Clone>(v: Vec<T>, i: u64) -> Option<T>
-std.Vec.get_view<T>(v: Vec<T>, i: u64) -> Option<view T>
-std.Vec.contains<T: std.Eq>(v: Vec<T>, x: T) -> bool
-std.Vec.index_of<T: std.Eq>(v: Vec<T>, x: T) -> u64 fails { NotFound }
-std.Vec.find<T: std.Clone>(v: Vec<T>, pred: |T| -> bool) -> Option<T>
-std.Vec.find_index<T>(v: Vec<T>, pred: (T) -> bool) -> Option<u64>
-std.Vec.binary_search<T: std.Ord>(v: Vec<T>, x: T) -> u64 fails { NotFound }
-std.Vec.any<T>(v: Vec<T>, pred: |T| -> bool) -> bool
-std.Vec.all<T>(v: Vec<T>, pred: |T| -> bool) -> bool
-std.Vec.count<T>(v: Vec<T>, pred: |T| -> bool) -> u64
-std.Vec.map<T, U>(v: Vec<T>, f: |T| -> U) -> Vec<U>
-std.Vec.filter<T: std.Clone>(v: Vec<T>, keep: (T) -> bool) -> Vec<T>
-std.Vec.fold<T, U>(v: Vec<T>, move init: U, f: |U, T| -> U) -> U
-std.Vec.for_each<T>(v: Vec<T>, f: (T) -> ())
-std.Vec.retain<T>(mut v: Vec<T>, keep: |T| -> bool fails E) fails E
-std.Vec.dedup<T: std.Eq>(mut v: Vec<T>)
-std.Vec.reverse<T>(mut v: Vec<T>)
-std.Vec.sort<T: std.Ord>(mut v: Vec<T>)
-std.Vec.sort_unstable<T: std.Ord>(mut v: Vec<T>)
-std.Vec.sort_by<T>(mut v: Vec<T>, cmp: |T, T| -> Ordering fails E) fails E
-std.Vec.sort_by_key<T, K: std.Ord>(mut v: Vec<T>, key: |T| -> K fails E) fails E
-std.Vec.slice<T: std.Clone>(v: Vec<T>, from: u64, to: u64) -> Vec<T>
-std.Vec.view_of<T>(v: Vec<T>) -> [T]
-std.Vec.reserve<T>(mut v: Vec<T>, spare: u64)
+std.Vec:
+  new<T>() -> Vec<T>
+  with_capacity<T>(cap: u64) -> Vec<T>
+  filled<T>(n: u64, move x: T) -> Vec<T>
+  from_fn<T>(n: u64, f: |u64| -> T fails E) -> Vec<T> fails E
+  len<T>(v: Vec<T>) -> u64
+  is_empty<T>(v: Vec<T>) -> bool
+  push<T>(mut v: Vec<T>, move x: T)
+  pop<T>(mut v: Vec<T>) -> T fails { NotFound }
+  try_pop<T>(mut v: Vec<T>) -> Option<T>
+  insert<T>(mut v: Vec<T>, i: u64, move x: T) fails { NotFound }
+  remove<T>(mut v: Vec<T>, i: u64) -> T fails { NotFound }
+  try_remove<T>(mut v: Vec<T>, i: u64) -> Option<T>
+  swap_remove<T>(mut v: Vec<T>, i: u64) -> T fails { NotFound }
+  swap<T>(mut v: Vec<T>, i: u64, j: u64)
+  clear<T>(mut v: Vec<T>)
+  truncate<T>(mut v: Vec<T>, len: u64)
+  append_move<T>(mut v: Vec<T>, move more: Vec<T>)
+  append_copy<T: std.Copy>(mut v: Vec<T>, more: Vec<T>)
+  append_cloned<T: std.Clone>(mut v: Vec<T>, more: Vec<T>)
+  get<T: std.Clone>(v: Vec<T>, i: u64) -> T fails { NotFound }
+  get_cloned<T: std.Clone>(v: Vec<T>, i: u64) -> Option<T>
+  get_view<T>(v: Vec<T>, i: u64) -> Option<view T>
+  contains<T: std.Eq>(v: Vec<T>, x: T) -> bool
+  index_of<T: std.Eq>(v: Vec<T>, x: T) -> u64 fails { NotFound }
+  find<T: std.Clone>(v: Vec<T>, pred: |T| -> bool) -> Option<T>
+  find_index<T>(v: Vec<T>, pred: (T) -> bool) -> Option<u64>
+  binary_search<T: std.Ord>(v: Vec<T>, x: T) -> u64 fails { NotFound }
+  any<T>(v: Vec<T>, pred: |T| -> bool) -> bool
+  all<T>(v: Vec<T>, pred: |T| -> bool) -> bool
+  count<T>(v: Vec<T>, pred: |T| -> bool) -> u64
+  map<T, U>(v: Vec<T>, f: |T| -> U) -> Vec<U>
+  filter<T: std.Clone>(v: Vec<T>, keep: (T) -> bool) -> Vec<T>
+  fold<T, U>(v: Vec<T>, move init: U, f: |U, T| -> U) -> U
+  for_each<T>(v: Vec<T>, f: (T) -> ())
+  retain<T>(mut v: Vec<T>, keep: |T| -> bool fails E) fails E
+  dedup<T: std.Eq>(mut v: Vec<T>)
+  reverse<T>(mut v: Vec<T>)
+  sort<T: std.Ord>(mut v: Vec<T>)
+  sort_unstable<T: std.Ord>(mut v: Vec<T>)
+  sort_by<T>(mut v: Vec<T>, cmp: |T, T| -> Ordering fails E) fails E
+  sort_by_key<T, K: std.Ord>(mut v: Vec<T>, key: |T| -> K fails E) fails E
+  slice<T: std.Clone>(v: Vec<T>, from: u64, to: u64) -> Vec<T>
+  view_of<T>(v: Vec<T>) -> [T]
+  reserve<T>(mut v: Vec<T>, spare: u64)
 ```
 
 ## Slices (`[T]`)
@@ -817,21 +784,22 @@ std.Vec.reserve<T>(mut v: Vec<T>, spare: u64)
 - What a list parameter is. For `map`, `filter`, `fold`, `contains`: `xs.to_vec()` first, or a loop.
 
 ```text
-std.slice.len<T>(xs: [T]) -> u64
-std.slice.is_empty<T>(xs: [T]) -> bool
-std.slice.to_vec<T: std.Clone>(xs: [T]) -> Vec<T>
-std.slice.any<T>(s: [T], pred: |T| -> bool) -> bool
-std.slice.all<T>(s: [T], pred: |T| -> bool) -> bool
-std.slice.find_index<T>(s: [T], pred: |T| -> bool) -> Option<u64>
-std.slice.partition_point<T>(xs: [T], pred: |T| -> bool fails E) -> u64 fails E
-std.slice.binary_search_by<T>(xs: [T], cmp: |T| -> Ordering fails E) -> u64 fails { NotFound, E }
-std.slice.swap<T>(mut xs: [T], i: u64, j: u64)
-std.slice.sort<T: std.Ord>(mut xs: [T])
-std.slice.sort_by<T>(mut xs: [T], cmp: |T, T| -> Ordering fails E) fails E
-std.slice.fill<T: std.Clone>(mut xs: [T], x: T)
-std.slice.copy_from<T: std.Copy>(mut dst: [T], src: [T]) -> u64
-std.slice.eq<T: std.Eq>(a: [T], b: [T]) -> bool
-std.slice.cmp<T: std.Ord>(a: [T], b: [T]) -> Ordering
+std.slice:
+  len<T>(xs: [T]) -> u64
+  is_empty<T>(xs: [T]) -> bool
+  to_vec<T: std.Clone>(xs: [T]) -> Vec<T>
+  any<T>(s: [T], pred: |T| -> bool) -> bool
+  all<T>(s: [T], pred: |T| -> bool) -> bool
+  find_index<T>(s: [T], pred: |T| -> bool) -> Option<u64>
+  partition_point<T>(xs: [T], pred: |T| -> bool fails E) -> u64 fails E
+  binary_search_by<T>(xs: [T], cmp: |T| -> Ordering fails E) -> u64 fails { NotFound, E }
+  swap<T>(mut xs: [T], i: u64, j: u64)
+  sort<T: std.Ord>(mut xs: [T])
+  sort_by<T>(mut xs: [T], cmp: |T, T| -> Ordering fails E) fails E
+  fill<T: std.Clone>(mut xs: [T], x: T)
+  copy_from<T: std.Copy>(mut dst: [T], src: [T]) -> u64
+  eq<T: std.Eq>(a: [T], b: [T]) -> bool
+  cmp<T: std.Ord>(a: [T], b: [T]) -> Ordering
 ```
 
 ## Maps
@@ -840,61 +808,67 @@ std.slice.cmp<T: std.Ord>(a: [T], b: [T]) -> Ordering
 - Order is that of first insertion. `remove` moves the last entry into the gap, `shift_remove` keeps the order.
 
 ```text
-std.Map.new<K, V>() -> Map<K, V>
-std.Map.with_capacity<K, V>(n: u64) -> Map<K, V>
-std.Map.insert<K: std.Eq + std.Hash, V>(mut m: Map<K, V>, move k: K, move v: V)
-std.Map.get<K: std.Eq + std.Hash, V: std.Clone>(m: Map<K, V>, k: K) -> V fails { NotFound }
-std.Map.get_cloned<K: std.Eq + std.Hash, V: std.Clone>(m: Map<K, V>, k: K) -> Option<V>
-std.Map.get_view<K: std.Eq + std.Hash, V>(m: Map<K, V>, k: K) -> Option<view V>
-std.Map.contains<K: std.Eq + std.Hash, V>(m: Map<K, V>, k: K) -> bool
-std.Map.remove<K: std.Eq + std.Hash, V>(mut m: Map<K, V>, k: K) -> Option<V>
-std.Map.shift_remove<K: std.Eq + std.Hash, V>(mut m: Map<K, V>, k: K) -> Option<V>
-std.Map.len<K, V>(m: Map<K, V>) -> u64
-std.Map.is_empty<K, V>(m: Map<K, V>) -> bool
-std.Map.clear<K, V>(mut m: Map<K, V>)
-std.Map.keys<K: std.Clone, V>(m: Map<K, V>) -> Vec<K>
-std.Map.values<K, V: std.Clone>(m: Map<K, V>) -> Vec<V>
-std.Map.entries<K: std.Clone, V: std.Clone>(m: Map<K, V>) -> Vec<(K, V)>
-std.Map.keys_view<K, V>(m: Map<K, V>) -> [K]
-std.Map.values_view<K, V>(m: Map<K, V>) -> [V]
-std.Map.for_each<K, V>(m: Map<K, V>, f: |K, V| -> () fails E) fails E
-std.Map.modify<K: std.Eq + std.Hash, V>( mut m: Map<K, V>, k: K, f: |mut V| -> () fails E, ) -> bool fails E
-std.Map.ensure<K: std.Eq + std.Hash, V>(mut m: Map<K, V>, move k: K, move init: V) -> u64
-std.Map.push_entry<K: std.Eq + std.Hash, T>(mut m: Map<K, Vec<T>>, move k: K, move item: T)
-std.Set.new<T>() -> Set<T>
-std.Set.insert<T: std.Eq + std.Hash>(mut s: Set<T>, move x: T) -> bool
-std.Set.contains<T: std.Eq + std.Hash>(s: Set<T>, x: T) -> bool
-std.Set.remove<T: std.Eq + std.Hash>(mut s: Set<T>, x: T) -> bool
-std.Set.shift_remove<T: std.Eq + std.Hash>(mut s: Set<T>, x: T) -> bool
-std.Set.len<T>(s: Set<T>) -> u64
-std.Set.items<T: std.Clone>(s: Set<T>) -> Vec<T>
-std.Set.items_view<T>(s: Set<T>) -> [T]
+std.Map:
+  new<K, V>() -> Map<K, V>
+  with_capacity<K, V>(n: u64) -> Map<K, V>
+  insert<K: std.Eq + std.Hash, V>(mut m: Map<K, V>, move k: K, move v: V)
+  get<K: std.Eq + std.Hash, V: std.Clone>(m: Map<K, V>, k: K) -> V fails { NotFound }
+  get_cloned<K: std.Eq + std.Hash, V: std.Clone>(m: Map<K, V>, k: K) -> Option<V>
+  get_view<K: std.Eq + std.Hash, V>(m: Map<K, V>, k: K) -> Option<view V>
+  contains<K: std.Eq + std.Hash, V>(m: Map<K, V>, k: K) -> bool
+  remove<K: std.Eq + std.Hash, V>(mut m: Map<K, V>, k: K) -> Option<V>
+  shift_remove<K: std.Eq + std.Hash, V>(mut m: Map<K, V>, k: K) -> Option<V>
+  len<K, V>(m: Map<K, V>) -> u64
+  is_empty<K, V>(m: Map<K, V>) -> bool
+  clear<K, V>(mut m: Map<K, V>)
+  keys<K: std.Clone, V>(m: Map<K, V>) -> Vec<K>
+  values<K, V: std.Clone>(m: Map<K, V>) -> Vec<V>
+  entries<K: std.Clone, V: std.Clone>(m: Map<K, V>) -> Vec<(K, V)>
+  keys_view<K, V>(m: Map<K, V>) -> [K]
+  values_view<K, V>(m: Map<K, V>) -> [V]
+  for_each<K, V>(m: Map<K, V>, f: |K, V| -> () fails E) fails E
+  modify<K: std.Eq + std.Hash, V>( mut m: Map<K, V>, k: K, f: |mut V| -> () fails E, ) -> bool fails E
+  ensure<K: std.Eq + std.Hash, V>(mut m: Map<K, V>, move k: K, move init: V) -> u64
+  push_entry<K: std.Eq + std.Hash, T>(mut m: Map<K, Vec<T>>, move k: K, move item: T)
+std.Set:
+  new<T>() -> Set<T>
+  insert<T: std.Eq + std.Hash>(mut s: Set<T>, move x: T) -> bool
+  contains<T: std.Eq + std.Hash>(s: Set<T>, x: T) -> bool
+  remove<T: std.Eq + std.Hash>(mut s: Set<T>, x: T) -> bool
+  shift_remove<T: std.Eq + std.Hash>(mut s: Set<T>, x: T) -> bool
+  len<T>(s: Set<T>) -> u64
+  items<T: std.Clone>(s: Set<T>) -> Vec<T>
+  items_view<T>(s: Set<T>) -> [T]
 ```
 
 ## Options, results, order
 
-- `o ?? d`, `o is .Some(q)`, `let .Some(q) = o else { return }`, `(try f()).ok()`.
+- `o ?? d`, `o is .Some(q)`, `let .Some(q) = o else { return }`, `(try f()).ok()`. `a.cmp(b)` gives `.Less`, `.Equal` or `.Greater`.
 
 ```text
-std.Option.is_some<T>(o: Option<T>) -> bool
-std.Option.is_none<T>(o: Option<T>) -> bool
-std.Option.unwrap_or<T>(move o: Option<T>, move fallback: T) -> T
-std.Option.map<T, U>(move o: Option<T>, f: |move T| -> U fails E) -> Option<U> fails E
-std.Option.and_then<T, U>(move o: Option<T>, f: |move T| -> Option<U> fails E) -> Option<U> fails E
-std.Option.filter<T>(move o: Option<T>, keep: |T| -> bool fails E) -> Option<T> fails E
-std.Option.ok_or<T, X>(move o: Option<T>, move error: X) -> Result<T, X>
-std.Option.take<T: std.Storable>(mut o: Option<T>) -> Option<T>
-std.Result.is_ok<T, E>(r: Result<T, E>) -> bool
-std.Result.is_err<T, X>(r: Result<T, X>) -> bool
-std.Result.ok<T, E>(move r: Result<T, E>) -> Option<T>
-std.Result.err<T, X>(move r: Result<T, X>) -> Option<X>
-std.Result.unwrap_or<T, X>(move r: Result<T, X>, move fallback: T) -> T
-std.Result.map<T, X, U>(move r: Result<T, X>, f: |move T| -> U fails E) -> Result<U, X> fails E
-Ordering.reverse(o: Ordering) -> Ordering
-Ordering.then(o: Ordering, other: Ordering) -> Ordering
-std.mem.take<T: std.Default + std.Storable>(mut place: T) -> T
-std.mem.replace<T: std.Storable>(mut place: T, move value: T) -> T
-std.mem.swap<T: std.Storable>(mut a: T, mut b: T)
+std.Option:
+  is_some<T>(o: Option<T>) -> bool
+  is_none<T>(o: Option<T>) -> bool
+  unwrap_or<T>(move o: Option<T>, move fallback: T) -> T
+  map<T, U>(move o: Option<T>, f: |move T| -> U fails E) -> Option<U> fails E
+  and_then<T, U>(move o: Option<T>, f: |move T| -> Option<U> fails E) -> Option<U> fails E
+  filter<T>(move o: Option<T>, keep: |T| -> bool fails E) -> Option<T> fails E
+  ok_or<T, X>(move o: Option<T>, move error: X) -> Result<T, X>
+  take<T: std.Storable>(mut o: Option<T>) -> Option<T>
+std.Result:
+  is_ok<T, E>(r: Result<T, E>) -> bool
+  is_err<T, X>(r: Result<T, X>) -> bool
+  ok<T, E>(move r: Result<T, E>) -> Option<T>
+  err<T, X>(move r: Result<T, X>) -> Option<X>
+  unwrap_or<T, X>(move r: Result<T, X>, move fallback: T) -> T
+  map<T, X, U>(move r: Result<T, X>, f: |move T| -> U fails E) -> Result<U, X> fails E
+std.Ordering:
+  rse(o: Ordering) -> Ordering
+  (o: Ordering, other: Ordering) -> Ordering
+std.mem:
+  take<T: std.Default + std.Storable>(mut place: T) -> T
+  replace<T: std.Storable>(mut place: T, move value: T) -> T
+  swap<T: std.Storable>(mut a: T, mut b: T)
 ```
 
 ## Bytes
@@ -902,12 +876,14 @@ std.mem.swap<T: std.Storable>(mut a: T, mut b: T)
 - `let b: [u8] = s` views the bytes of a text. Build with `Vec<u8>`: `out.push(c)`, then `out.into_str() ?? ""`.
 
 ```text
-std.Vec.push_str(mut v: Vec<u8>, s: str)
-std.Vec.push_bytes(mut v: Vec<u8>, bytes: [u8])
-std.Vec.into_str(move v: Vec<u8>) -> str fails { Malformed }
-std.Vec.to_str(v: Vec<u8>) -> str fails { Malformed }
-std.text.from_hex(s: str) -> Vec<u8> fails { Malformed }
-std.text.to_hex(bs: Vec<u8>) -> str
+std.Vec:
+  push_str(mut v: Vec<u8>, s: str)
+  push_bytes(mut v: Vec<u8>, bytes: [u8])
+  into_str(move v: Vec<u8>) -> str fails { Malformed }
+  to_str(v: Vec<u8>) -> str fails { Malformed }
+std.text:
+  from_hex(s: str) -> Vec<u8> fails { Malformed }
+  to_hex(bs: Vec<u8>) -> str
 ```
 
 ## SIMD
@@ -915,18 +891,19 @@ std.text.to_hex(bs: Vec<u8>) -> str
 - Lanes: `f64x4 f32x8 u8x32 u64x4 i32x8` and others. `+ - *` work on `simd<f64, 4>`.
 
 ```text
-std.simd.f64x4.splat(x: f64) -> simd<f64, 4>
-std.simd.f64x4.load_slice(xs: [f64], at: u64) -> simd<f64, 4>
-std.simd.f64x4.store_slice(v: simd<f64, 4>, mut dst: [f64], at: u64)
+std.simd.f64x4:
+  splat(x: f64) -> simd<f64, 4>
+  load_slice(xs: [f64], at: u64) -> simd<f64, 4>
+  store_slice(v: simd<f64, 4>, mut dst: [f64], at: u64)
 ```
 
 <!-- docs/llm/porting.md -->
 
 # Porting a function to Blood
 
-Answers: how to move one function from Python, JavaScript, Lua, Rust, C or Go to Blood so that `gate` says PASS. Blood 0.0.19.
+Answers: how to move one function from another language to Blood so that `gate` says PASS. Blood 0.0.19.
 
-Names in table cells are those of [blood.md](blood.md): `x y: f64`, `n k: u64`, `i j: i64`, `w: u32`, `s t: str`, `v: Vec<u64>`, `fs: Vec<f64>`.
+**Then open the page of your source language, only that one:** [Python](from-python.md), [JavaScript and TypeScript](from-javascript.md), [Lua](from-lua.md), [Rust](from-rust.md), [C](from-c.md), [Go](from-go.md). A full port from start to PASS: [example.md](example.md).
 
 ## Steps
 
@@ -934,7 +911,7 @@ Names in table cells are those of [blood.md](blood.md): `x y: f64`, `n k: u64`, 
 2. `blood-anything -C DIR init NAME '(a: u64, xs: [f64]) -> f64'`. Types: `u8`..`u64`, `i8`..`i64`, `f32`, `f64`, `bool`, `str`, `[T]`, `T?`, and records in `"records"`.
 3. Put the original behind the line protocol (below) and name its command and files in `blood-anything.json`.
 4. Set `"domain"`: the inputs the real program can send, not smaller. Without limits the tool also tries NaN, infinities, the largest integers, empty lists, `\u0000`, emoji.
-5. **Write `inputs.jsonl`:** one list of arguments per line, for every branch, every exit and every rounding tie. Random inputs almost never hit a tie such as `0.125` with two decimals, a magic word or an exact limit.
+5. **Write `inputs.jsonl`:** one list of arguments per line, for every branch, every exit and every rounding tie. Random inputs seldom hit a magic word, an exact limit or a rounding tie of your number of decimals.
 6. `record`. Then never edit `cases.jsonl`.
 7. Write `port/src/port.blood` and one or more tests in `port/src/port_tests.blood`. Leave `port/package.blood` alone.
 8. `build` until it compiles, `diff` until all recorded inputs agree, `fuzz --count 20000`, `gate`.
@@ -981,7 +958,7 @@ pub fn best(items: [Item], limit: f64) -> Best {
 | `cases` 300, `held_out` 2000 | recorded inputs, and fresh inputs in `gate` |
 | `max_refused` 0, `timeout_seconds` 10, `recursion_stack_kb` none | inputs the original may refuse; limit per answer; see above |
 
-Expected values in your tests are fine. `gate` counts recorded answers written in the port, tests included, and tolerates 3, some of them chance hits such as `5e-324`: test small round cases of your own. Each `fuzz` and `gate` picks a new seed and prints it; `--seed N` repeats one.
+Expected values belong in `port_tests.blood`. `gate` counts recorded answers written in the other files of the port, inline `test` blocks included, and tolerates 3; some are chance hits such as `5e-324`. The library is built without `*_tests.blood`, so a helper that the port calls must not live there. Each `fuzz` and `gate` picks a new seed and prints it; `--seed N` repeats one.
 
 ## The line protocol of the original
 
@@ -1026,55 +1003,11 @@ require("readline").createInterface({ input: process.stdin }).on("line", line =>
 | `/` on integers | float | float | float | toward 0 | toward 0 | toward 0 |
 | `%` below zero | sign of the right | sign of the left | sign of the right | left | left | left |
 | Round half | `round`: even | `Math.round`: up | none | away from 0 | `round`: away, `rint`: even | away |
-| `max(NaN, 1)` | first unless second is greater | NaN | first unless second is greater | 1 | `fmax`: 1 | NaN |
+| `max(NaN, 1)` | first unless second is greater | NaN | LuaJIT 1, Lua 5.1 NaN | 1 | `fmax`: 1 | NaN |
 | Two decimals | ties to even | ties away | ties to even | ties to even | ties to even | ties to even |
 | Float as text | `1.0 1e+16 1e-05 nan inf` | `1 10000000000000000 0.00001 NaN Infinity` | `%.14g` | `{}`: never `e`, `{:?}`: as Blood | by format | `1 1e+16 1e-05 NaN +Inf` |
 
-## Number helpers to copy
-
-```blood
-/// Python and Lua: a % b for floats. For integers use `i.rem_floor(j)` and `i.div_floor(j)`.
-fn floor_mod(a: f64, b: f64) -> f64 {
-    let m = a % b
-    if m == 0.0 { m.copysign(b) } else if (m < 0.0) != (b < 0.0) { m + b } else { m }
-}
-
-/// Python: round(x, d), d from 0 to 18.
-fn round_to(x: f64, d: u64) -> f64 { std.num.parse_f64(std.text.fmt_f64_fixed_ties_even(x, d)) ?? x }
-
-/// JavaScript: Math.round
-fn js_round(x: f64) -> f64 {
-    let f = x.floor()
-    (if x - f >= 0.5 { f + 1.0 } else { f }).copysign(x)
-}
-
-/// JavaScript: x | 0. Use `.to_u32()` on the result for x >>> 0.
-fn to_int32(x: f64) -> i32 {
-    if !x.is_finite() { return 0 }
-    (x.trunc() % 4294967296.0).to_i64().to_i32()
-}
-
-/// Python 3.12 and later: sum() of floats corrects its rounding. Older versions add plainly.
-fn py_sum(xs: [f64]) -> f64 {
-    let sum: f64 = 0.0
-    let lost: f64 = 0.0
-    for x in xs {
-        let t = sum + x
-        lost += if sum.abs() >= x.abs() { (sum - t) + x } else { (x - t) + sum }
-        sum = t
-    }
-    if lost != 0.0 && lost.is_finite() { sum + lost } else { sum }
-}
-
-test "helpers" {
-    assert floor_mod(-5.0, 3.0) == 1.0 && floor_mod(5.0, -3.0) == -1.0
-    assert round_to(2.675, 2) == 2.67 && round_to(0.125, 2) == 0.12
-    assert js_round(-2.5) == -2.0 && js_round(2.5) == 3.0
-    assert to_int32(4294967295.0) == -1 && to_int32(1e20) == 1661992960
-    let tenths: Vec<f64> = Vec.filled(10, 0.1)
-    assert py_sum(tenths) == 1.0
-}
-```
+## Text and number helpers
 
 **Text beyond ASCII:** copy `recipes/text_rules.blood` (`blood-anything guide text_rules`). It has `py_strip(s)`, `js_trim(s)`, `js_length(s)` and `js_cmp(a, b)`, the order that `<` and `sort()` use in JavaScript. `s.trim()` only removes space, tab, form feed and line ends. Python's `<`, Go's and Rust's agree with Blood's.
 
@@ -1082,7 +1015,26 @@ test "helpers" {
 
 **Floats as text:** copy `recipes/float_text.blood` into `port/src/` (`blood-anything guide float_text` prints it). It has `py_repr(x)`, `js_string(x)`, `c_g(x, 14)` for `%.14g`, `go_g(x)`, `rust_display(x)`. For a fixed number of decimals: `std.text.fmt_f64_fixed_ties_even(x, 2)` is Python, C, Lua, Rust and Go; `std.text.fmt_f64_fixed(x, 2)` rounds ties away as `toFixed` does. Both clamp at 18 decimals and write `NaN` and `inf`.
 
-## Python
+## When it does not pass
+
+| You see | Do |
+|---|---|
+| `rejected CODE: ...` | [errors.md](errors.md), by code |
+| `trap: integer_overflow ... at port/src/port.blood:12` | that line, with the input shown |
+| a wrong answer in one float digit | order of operations, `sum()`, `pow` against `x * x`, a library function |
+| last digits of `sin exp ln pow` differ | other libraries round the last bit differently. If you can explain it, use `"floats": {"relative": 1e-12}` |
+| a wrong last digit in text | the tie rule |
+| `-0.0` against `0.0` | `copysign`, `max`, a sum that starts at `0.0` |
+| `the original is not a pure function` | it uses time, chance, a cache or an unordered map |
+| `the port has no current build` | run `build` after every edit |
+| `speed` fails | no float-to-text in hot loops where an integer will do, fewer `.clone()`, `with_capacity`, slices instead of new text, one pass instead of two. If the original is compiled (C, Rust, Go, a JIT), the packing of lists and text costs more than the function: 1.3x is then rarely reached here. Say so, and measure an own `@export` with plain slices (embedding.md) |
+
+<!-- docs/llm/from-python.md -->
+
+# From Python to Blood
+
+Answers: you have this in Python, write that in Blood. Blood 0.0.19. General steps: [porting.md](porting.md).
+Names in cells: `x y: f64`, `n k: u64`, `i j: i64`, `w: u32`, `c: u8`, `b: bool`, `s t: str`, `v: Vec<u64>`, `fs: Vec<f64>`, `names: Vec<str>`, `o: Option<u64>`, `m: Map<str, u64>`, `ps: Vec<P>`.
 
 | Python | Blood |
 |---|---|
@@ -1108,13 +1060,50 @@ test "helpers" {
 | `",".join(xs)`, `s * 3`, `s.replace(a, b)` | `std.text.join(names, ",")`, `s.repeat(3)`, `s.replace("a", "b")` |
 | `s.upper()`, `s.lower()` | `s.upper()`, `s.lower()`; one letter to one letter, so `ß` stays `ß` |
 | `s.isdigit()` for ASCII | `for a in 0..s.len() { show("${std.text.is_ascii_digit(s.byte(a))}") }` |
-| `f"{x:.2f}"`, `f"{n:04d}"`, `f"{s:>5}"` | `std.text.fmt_f64_fixed_ties_even(x, 2)`, `t.push_u64_pad_start(n, 4, std.text.Char('0'))`, `t.push_pad_start(s, 5, std.text.Char(' '))` |
+| `f"{x:.2f}"` (NaN is `nan`, Blood writes `NaN`), `f"{n:04d}"`, `f"{s:>5}"` | `std.text.fmt_f64_fixed_ties_even(x, 2)`, `t.push_u64_pad_start(n, 4, std.text.Char('0'))`, `t.push_pad_start(s, 5, std.text.Char(' '))` |
 | `float(s)`, `int(s)` | `std.num.parse_f64(s) ?? 0.0`, `std.num.parse_i64(s) ?? 0`; Python also takes spaces around and `_` between digits |
 | `raise ValueError` | return a value the signature can hold; see `max_refused` |
 
 `and`/`or` return one of their operands, and `0`, `""`, `[]`, `None` count as false: write the comparison out. `True + 1` is `2`: `if b { 1 } else { 0 }`. `f"{b}"` writes `True`, Blood writes `true`.
 
-## JavaScript and TypeScript
+## Helpers to copy
+
+```blood
+/// Python: a % b for floats. For integers use `i.rem_floor(j)` and `i.div_floor(j)`.
+fn floor_mod(a: f64, b: f64) -> f64 {
+    let m = a % b
+    if m == 0.0 { m.copysign(b) } else if (m < 0.0) != (b < 0.0) { m + b } else { m }
+}
+
+/// Python: round(x, d), d from 0 to 18.
+fn round_to(x: f64, d: u64) -> f64 { std.num.parse_f64(std.text.fmt_f64_fixed_ties_even(x, d)) ?? x }
+
+/// Python 3.12 and later: sum() of floats corrects its rounding. Older versions add plainly.
+fn py_sum(xs: [f64]) -> f64 {
+    let sum: f64 = 0.0
+    let lost: f64 = 0.0
+    for x in xs {
+        let t = sum + x
+        lost += if sum.abs() >= x.abs() { (sum - t) + x } else { (x - t) + sum }
+        sum = t
+    }
+    if lost != 0.0 && lost.is_finite() { sum + lost } else { sum }
+}
+
+test "helpers" {
+    assert floor_mod(-5.0, 3.0) == 1.0 && floor_mod(5.0, -3.0) == -1.0
+    assert round_to(2.675, 2) == 2.67 && round_to(0.125, 2) == 0.12
+    let tenths: Vec<f64> = Vec.filled(10, 0.1)
+    assert py_sum(tenths) == 1.0
+}
+```
+
+<!-- docs/llm/from-javascript.md -->
+
+# From JavaScript to Blood
+
+Answers: you have this in JavaScript, write that in Blood. Blood 0.0.19. General steps: [porting.md](porting.md).
+Names in cells: `x y: f64`, `n k: u64`, `i j: i64`, `w: u32`, `c: u8`, `b: bool`, `s t: str`, `v: Vec<u64>`, `fs: Vec<f64>`, `names: Vec<str>`, `o: Option<u64>`, `m: Map<str, u64>`, `ps: Vec<P>`.
 
 | JavaScript | Blood |
 |---|---|
@@ -1141,14 +1130,40 @@ test "helpers" {
 
 Object keys that look like whole numbers come first, in rising order; a `Map` has no such rule. `Number("")` is 0. Text with characters above U+FFFF: `a < b` and `sort()` need `js_cmp`, `trim()` needs `js_trim`. `toLowerCase()` is `s.lower()` except for `İ`; `toUpperCase()` turns `ß` into `SS`, Blood does not.
 
-## Lua
+## Helpers to copy
+
+```blood
+/// JavaScript: Math.round
+fn js_round(x: f64) -> f64 {
+    let f = x.floor()
+    (if x - f >= 0.5 { f + 1.0 } else { f }).copysign(x)
+}
+
+/// JavaScript: x | 0. Use `.to_u32()` on the result for x >>> 0.
+fn to_int32(x: f64) -> i32 {
+    if !x.is_finite() { return 0 }
+    (x.trunc() % 4294967296.0).to_i64().to_i32()
+}
+
+test "helpers" {
+    assert js_round(-2.5) == -2.0 && js_round(2.5) == 3.0
+    assert to_int32(4294967295.0) == -1 && to_int32(1e20) == 1661992960
+}
+```
+
+<!-- docs/llm/from-lua.md -->
+
+# From Lua to Blood
+
+Answers: you have this in Lua, write that in Blood. Blood 0.0.19. General steps: [porting.md](porting.md).
+Names in cells: `x y: f64`, `n k: u64`, `i j: i64`, `w: u32`, `c: u8`, `b: bool`, `s t: str`, `v: Vec<u64>`, `fs: Vec<f64>`, `names: Vec<str>`, `o: Option<u64>`, `m: Map<str, u64>`, `ps: Vec<P>`.
 
 | Lua | Blood |
 |---|---|
 | a number | `f64`; an index or count is `u64`. Lua lists start at 1, Blood's at 0 |
-| `a % b`, `math.floor(x)` | `floor_mod` above, `x.floor()` |
+| `a % b`, `math.floor(x)` | `lua_mod(x, y)` below, `x.floor()` |
 | `math.floor(x + 0.5)` | `(x + 0.5).floor()`; keep it, `round()` differs |
-| `math.max(a, b)`, `math.min(a, b)` | `if y > x { y } else { x }`, `if y < x { y } else { x }` |
+| `math.max(a, b)`, `math.min(a, b)` | LuaJIT: `if x > y { x } else { y }`, `if x < y { x } else { y }`. Lua 5.1: `if y > x { y } else { x }`, `if y < x { y } else { x }`. They differ for NaN and `-0.0` |
 | `x ^ 2` | `x.pow(2.0)` |
 | `#t`, `t[#t + 1] = a`, `table.remove(t)` | `v.len()`, `v.push(n)`, `v.try_pop()` |
 | `for i, a in ipairs(t)` | `for a in v { show("$a") }`; `ipairs` stops at the first `nil` |
@@ -1157,13 +1172,29 @@ Object keys that look like whole numbers come first, in rising order; a `Map` ha
 | `if x then` | `if o is .Some(q) { show("$q") }`; 0 and `""` count as true |
 | `s .. t`, `#s`, `s:sub(2, 3)` | `"$s$t"`, `s.len()`, `s[1..std.num.min(s.len(), 3)]` |
 | `s:byte(1)`, `s:rep(2)` | `s.byte(0)`, `s.repeat(2)` |
-| `tostring(x)`, `s .. x` | `c_g(x, 14)` from the recipe |
+| `tostring(x)`, `s .. x` | `c_g(x, 14)` from the recipe, about 0.1 µs each; a count or index is faster as an integer, `"$n"` |
 | `string.format("%.2f", x)` | `std.text.fmt_f64_fixed_ties_even(x, 2)` |
 | `bit.band(a, b)` | `let q: i32 = 6; q & 3`; the result is a signed 32-bit number |
 | a table as a record | a struct; a field that may be nil is `Option<T>` |
 | `table.concat(t, ",")` | `std.text.join(names, ",")` |
 
-## Rust
+## Helpers to copy
+
+```blood
+/// Lua 5.1 and LuaJIT: a % b
+fn lua_mod(a: f64, b: f64) -> f64 { a - (a / b).floor() * b }
+
+test "helpers" {
+    assert lua_mod(5.3, 0.1) == 0.099999999999999645 && lua_mod(5.0, std.f64.INFINITY).is_nan()
+}
+```
+
+<!-- docs/llm/from-rust.md -->
+
+# From Rust to Blood
+
+Answers: you have this in Rust, write that in Blood. Blood 0.0.19. General steps: [porting.md](porting.md).
+Names in cells: `x y: f64`, `n k: u64`, `i j: i64`, `w: u32`, `c: u8`, `b: bool`, `s t: str`, `v: Vec<u64>`, `fs: Vec<f64>`, `names: Vec<str>`, `o: Option<u64>`, `m: Map<str, u64>`, `ps: Vec<P>`.
 
 | Rust | Blood |
 |---|---|
@@ -1183,7 +1214,12 @@ Object keys that look like whole numbers come first, in rising order; a `Map` ha
 | `entry(k).or_insert(0) += 1` | `m.insert(s.clone(), (m.get(s) ?? 0) + 1)` |
 | `format!("{:?}", x)`, `{:.2}` | `"$x"`, `std.text.fmt_f64_fixed_ties_even(x, 2)` |
 
-## C
+<!-- docs/llm/from-c.md -->
+
+# From C to Blood
+
+Answers: you have this in C, write that in Blood. Blood 0.0.19. General steps: [porting.md](porting.md).
+Names in cells: `x y: f64`, `n k: u64`, `i j: i64`, `w: u32`, `c: u8`, `b: bool`, `s t: str`, `v: Vec<u64>`, `fs: Vec<f64>`, `names: Vec<str>`, `o: Option<u64>`, `m: Map<str, u64>`, `ps: Vec<P>`.
 
 | C | Blood |
 |---|---|
@@ -1204,7 +1240,12 @@ Object keys that look like whole numbers come first, in rising order; a `Map` ha
 | `goto done`, `return -1` | a function with `return`; the same number, or `Option` |
 | `printf("%g", x)` | `c_g(x, 6)` from the recipe |
 
-## Go
+<!-- docs/llm/from-go.md -->
+
+# From Go to Blood
+
+Answers: you have this in Go, write that in Blood. Blood 0.0.19. General steps: [porting.md](porting.md).
+Names in cells: `x y: f64`, `n k: u64`, `i j: i64`, `w: u32`, `c: u8`, `b: bool`, `s t: str`, `v: Vec<u64>`, `fs: Vec<f64>`, `names: Vec<str>`, `o: Option<u64>`, `m: Map<str, u64>`, `ps: Vec<P>`.
 
 | Go | Blood |
 |---|---|
@@ -1224,167 +1265,6 @@ Object keys that look like whole numbers come first, in rising order; a `Map` ha
 | `unicode.IsLetter(r)` | `std.text.is_alphabetic` also accepts some marks and number letters such as `Ⅳ`; the same for ASCII and common letters |
 | `strings.TrimSpace`, `strings.Fields` | `s.trim()`, `s.split_whitespace()` for ASCII |
 | `sort.Slice` | not stable, Blood's sort is; add a tie-breaker |
-
-## When it does not pass
-
-| You see | Do |
-|---|---|
-| `rejected CODE: ...` | [errors.md](errors.md), by code |
-| `trap: integer_overflow ... at port/src/port.blood:12` | that line, with the input shown |
-| a wrong answer in one float digit | order of operations, `sum()`, `pow` against `x * x`, a library function |
-| last digits of `sin exp ln pow` differ | other libraries round the last bit differently. If you can explain it, use `"floats": {"relative": 1e-12}` |
-| a wrong last digit in text | the tie rule |
-| `-0.0` against `0.0` | `copysign`, `max`, a sum that starts at `0.0` |
-| `the original is not a pure function` | it uses time, chance, a cache or an unordered map |
-| `the port has no current build` | run `build` after every edit |
-| `speed` fails | fewer `.clone()`, `with_capacity`, slices instead of new text, one pass instead of two. If the original is compiled (C, Rust, Go, a JIT), the packing of lists and text costs more than the function: 1.3x is then rarely reached here. Say so, and measure an own `@export` with plain slices (embedding.md) |
-
-## A full port: `examples/basket`
-
-The original, 40 lines of Python with records, text, a dict, rounding and an early exit:
-
-```python
-def basket(lines, code):
-    code = code.strip().upper()
-    percent = 0
-    if code.startswith("SAVE"):
-        digits = code[4:]
-        if digits and all(c in "0123456789" for c in digits) and len(digits) <= 2:
-            percent = int(digits)
-    sums = {}
-    skipped = 0
-    for line in lines:
-        if line["qty"] <= 0 or not line["price"] >= 0.0:
-            skipped += 1
-            continue
-        sums[line["sku"]] = sums.get(line["sku"], 0.0) + line["price"] * line["qty"]
-        if len(sums) > 5:
-            return {"total": 0.0, "skipped": skipped, "best": None, "text": "too many articles"}
-    total = 0.0
-    best = None
-    for sku, amount in sums.items():
-        total += amount
-        if best is None or amount > sums[best]:
-            best = sku
-    total = round(total * (1 - percent / 100), 2)
-    parts = [f"{sku}={amount:.2f}" for sku, amount in sorted(sums.items())]
-    return {"total": total, "skipped": skipped, "best": best, "text": "; ".join(parts) + f" -> {total}"}
-```
-
-`blood-anything.json`, the part that matters:
-
-```json
-"signature": "(lines: [Line], code: str) -> Receipt",
-"records": {"Line": "sku: str, price: f64, qty: i32", "Receipt": "total: f64, skipped: u32, best: str?, text: str"},
-"domain": {"lines": {"max_len": 8}, "lines.sku": {"max_len": 3}, "lines.price": {"min": -10, "max": 1000000, "finite": true},
-           "lines.qty": {"min": -2, "max": 1000}, "code": {"max_len": 8}}
-```
-
-`inputs.jsonl`, two of its lines: a discount with a tie-prone price, and exact ties.
-
-```json
-[[{"sku": "b", "price": 2.675, "qty": 1}, {"sku": "a", "price": 0.1, "qty": 3}], " save10 "]
-[[{"sku": "a", "price": 0.125, "qty": 1}, {"sku": "b", "price": 0.375, "qty": 1}], ""]
-```
-
-`port/src/port.blood`, with `recipes/float_text.blood` copied beside it for `py_repr`:
-
-```blood file=examples/basket/port/src/port.blood
-namespace port
-
-pub struct Line { pub sku: str, pub price: f64, pub qty: i32 }
-
-pub struct Receipt { pub total: f64, pub skipped: u32, pub best: Option<str>, pub text: str }
-
-/// Python's str.strip(): `trim` only knows space, tab and line ends.
-priv fn strip(s: str) -> str {
-    let from = s.len()
-    let to: u64 = 0
-    for q in s.char_indices() {
-        let c: u32 = q.1
-        if std.text.is_whitespace(q.1) || (c >= 28 && c <= 31) { continue }
-        if from == s.len() { from = q.0 }
-        to = q.0 + std.text.from_scalar(c).len()
-    }
-    if from < to { s[from..to].clone() } else { "" }
-}
-
-/// SAVE and one or two digits; everything else is no discount.
-priv fn percent_of(code: str) -> f64 {
-    let code = strip(code).upper()
-    if !code.starts_with("SAVE") { return 0.0 }
-    let digits: [u8] = code[4..]
-    if digits.len() == 0 || digits.len() > 2 { return 0.0 }
-    let n: u32 = 0
-    for d in digits {
-        if d < '0' || d > '9' { return 0.0 }
-        n = n * 10 + (d - '0').to_u32()
-    }
-    n.to_f64()
-}
-
-/// Python's round(x, 2): through the exact decimal text, ties to even.
-priv fn round2(x: f64) -> f64 { std.num.parse_f64(std.text.fmt_f64_fixed_ties_even(x, 2)) ?? x }
-
-pub fn basket(lines: [Line], code: str) -> Receipt {
-    let percent = percent_of(code)
-    let sums: Map<str, f64> = Map.new()          // keeps the order of insertion, as a Python dict does
-    let skipped: u32 = 0
-    for line in lines {
-        if line.qty <= 0 || !(line.price >= 0.0) {
-            skipped += 1
-            continue
-        }
-        let old = sums.get(line.sku) ?? 0.0
-        sums.insert(line.sku.clone(), old + line.price * line.qty.to_f64())
-        if sums.len() > 5 { return Receipt { total: 0.0, skipped, best: .None, text: "too many articles" } }
-    }
-    let entries = sums.entries()
-    let total: f64 = 0.0
-    let top: u64 = 0
-    for i in 0..entries.len() {
-        total += entries[i].1
-        if entries[i].1 > entries[top].1 { top = i }
-    }
-    let best: Option<str> = if entries.len() == 0 { .None } else { .Some(entries[top].0.clone()) }
-    total = round2(total * (1.0 - percent / 100.0))
-    entries.sort_by { a, b => a.0.cmp(b.0) }
-    let parts = ["${e.0}=${std.text.fmt_f64_fixed_ties_even(e.1, 2)}" for e in entries]
-    Receipt { total, skipped, best, text: "${std.text.join(parts, "; ")} -> ${py_repr(total)}" }
-}
-```
-
-```text
-$ blood-anything -C examples/basket record
-recorded 508 different inputs, each asked twice; the original refused 0
-$ blood-anything -C examples/basket build
-pass     check      `blood check` exit status: 0, 0.2 s
-pass     test       `blood test` exit status: 0, 0.7 s
-pass     build      `blood build bridge --emit cdylib ...` exit status: 0, 4.7 s
-```
-
-With `fmt_f64_fixed` (ties away) in place of `fmt_f64_fixed_ties_even`, `diff` says:
-
-```text
-FAIL     recorded   507 of 508 inputs give the same answer
-      [[{"sku":"a","price":0.125,"qty":1},{"sku":"b","price":0.375,"qty":1}],""] -> {... "text":"a=0.13; b=0.38 -> 0.5"}, the original says {... "text":"a=0.12; b=0.38 -> 0.5"}
-```
-
-Without that line in `inputs.jsonl` the same mistake passed the recording and 3,000 fresh inputs. The finished port:
-
-```text
-$ blood-anything -C examples/basket gate
-pass     recording  508 inputs, unchanged, and the original still gives the same answers; it refused 0
-pass     literals   no recorded answer is written in the port
-pass     sources    4 files, no way out of the port
-pass     build      blood check, blood test and blood build all succeeded (blood 0.0.19 ...)
-pass     recorded   508 of 508 inputs give the same answer
-pass     held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 122701567239082
-pass     speed      needs 1.30x, got 3.20x in at least 3 of 4 rounds (median 3.28x, 3.00x to 4.05x, 11 rounds)
-pass     unchanged  the port, the original and the recording did not change during the run
-...
-PASS
-```
 
 <!-- docs/llm/errors.md -->
 
@@ -1546,6 +1426,212 @@ One check:
 `gate` runs these checks: `recording` (unchanged, and the original still agrees), `literals` (no copied answers), `sources` (no way out of the
 port), `build`, `recursion`, `recorded`, `held-out` (fresh inputs), `speed`, `unchanged` (no file changed meanwhile).
 A failed `held-out` puts `--seed N` into `next`, so the same inputs come again. A pass with `--seed` asks for one more run without it.
+
+<!-- docs/llm/example.md -->
+
+# A full port, from the original to PASS
+
+Answers: what a finished project looks like. Blood 0.0.19. All files are in `examples/basket`. The original, 30 lines of Python with records, text, a dict, rounding and an early exit:
+
+```python
+def basket(lines, code):
+    code = code.strip().upper()
+    percent = 0
+    if code.startswith("SAVE"):
+        digits = code[4:]
+        if digits and all(c in "0123456789" for c in digits) and len(digits) <= 2:
+            percent = int(digits)
+    sums = {}
+    skipped = 0
+    for line in lines:
+        if line["qty"] <= 0 or not line["price"] >= 0.0:
+            skipped += 1
+            continue
+        sums[line["sku"]] = sums.get(line["sku"], 0.0) + line["price"] * line["qty"]
+        if len(sums) > 5:
+            return {"total": 0.0, "skipped": skipped, "best": None, "text": "too many articles"}
+    total = 0.0
+    best = None
+    for sku, amount in sums.items():
+        total += amount
+        if best is None or amount > sums[best]:
+            best = sku
+    total = round(total * (1 - percent / 100), 2)
+    parts = [f"{sku}={amount:.2f}" for sku, amount in sorted(sums.items())]
+    return {"total": total, "skipped": skipped, "best": best, "text": "; ".join(parts) + f" -> {total}"}
+```
+
+`blood-anything.json`, the part that matters:
+
+```json
+"signature": "(lines: [Line], code: str) -> Receipt",
+"records": {"Line": "sku: str, price: f64, qty: i32", "Receipt": "total: f64, skipped: u32, best: str?, text: str"},
+"domain": {"lines": {"max_len": 8}, "lines.sku": {"max_len": 3}, "lines.price": {"min": -10, "max": 1000000, "finite": true},
+           "lines.qty": {"min": -2, "max": 1000}, "code": {"max_len": 8}}
+```
+
+`inputs.jsonl`, two of its lines: a discount with a tie-prone price, and exact ties.
+
+```json
+[[{"sku": "b", "price": 2.675, "qty": 1}, {"sku": "a", "price": 0.1, "qty": 3}], " save10 "]
+[[{"sku": "a", "price": 0.125, "qty": 1}, {"sku": "b", "price": 0.375, "qty": 1}], ""]
+```
+
+`port/src/port.blood`, with `recipes/float_text.blood` copied beside it for `py_repr`:
+
+```blood file=examples/basket/port/src/port.blood
+namespace port
+
+pub struct Line { pub sku: str, pub price: f64, pub qty: i32 }
+
+pub struct Receipt { pub total: f64, pub skipped: u32, pub best: Option<str>, pub text: str }
+
+/// Python's str.strip(): `trim` only knows space, tab and line ends.
+priv fn strip(s: str) -> str {
+    let from = s.len()
+    let to: u64 = 0
+    for q in s.char_indices() {
+        let c: u32 = q.1
+        if std.text.is_whitespace(q.1) || (c >= 28 && c <= 31) { continue }
+        if from == s.len() { from = q.0 }
+        to = q.0 + std.text.from_scalar(c).len()
+    }
+    if from < to { s[from..to].clone() } else { "" }
+}
+
+/// SAVE and one or two digits; everything else is no discount.
+priv fn percent_of(code: str) -> f64 {
+    let code = strip(code).upper()
+    if !code.starts_with("SAVE") { return 0.0 }
+    let digits: [u8] = code[4..]
+    if digits.len() == 0 || digits.len() > 2 { return 0.0 }
+    let n: u32 = 0
+    for d in digits {
+        if d < '0' || d > '9' { return 0.0 }
+        n = n * 10 + (d - '0').to_u32()
+    }
+    n.to_f64()
+}
+
+/// Python's round(x, 2): through the exact decimal text, ties to even.
+priv fn round2(x: f64) -> f64 { std.num.parse_f64(std.text.fmt_f64_fixed_ties_even(x, 2)) ?? x }
+
+pub fn basket(lines: [Line], code: str) -> Receipt {
+    let percent = percent_of(code)
+    let sums: Map<str, f64> = Map.new()          // keeps the order of insertion, as a Python dict does
+    let skipped: u32 = 0
+    for line in lines {
+        if line.qty <= 0 || !(line.price >= 0.0) {
+            skipped += 1
+            continue
+        }
+        let old = sums.get(line.sku) ?? 0.0
+        sums.insert(line.sku.clone(), old + line.price * line.qty.to_f64())
+        if sums.len() > 5 { return Receipt { total: 0.0, skipped, best: .None, text: "too many articles" } }
+    }
+    let entries = sums.entries()
+    let total: f64 = 0.0
+    let top: u64 = 0
+    for i in 0..entries.len() {
+        total += entries[i].1
+        if entries[i].1 > entries[top].1 { top = i }
+    }
+    let best: Option<str> = if entries.len() == 0 { .None } else { .Some(entries[top].0.clone()) }
+    total = round2(total * (1.0 - percent / 100.0))
+    entries.sort_by { a, b => a.0.cmp(b.0) }
+    let parts = ["${e.0}=${std.text.fmt_f64_fixed_ties_even(e.1, 2)}" for e in entries]
+    Receipt { total, skipped, best, text: "${std.text.join(parts, "; ")} -> ${py_repr(total)}" }
+}
+```
+
+```text
+$ blood-anything -C examples/basket record
+recorded 506 different inputs, each asked twice; the original refused 0; ...
+$ blood-anything -C examples/basket build
+ok      check      `blood check` exit status: 0, 0.3 s
+ok      test       `blood test` exit status: 0, 0.7 s
+ok      build      `blood build bridge --emit` exit status: 0, 1.1 s
+```
+
+With `fmt_f64_fixed` (ties away) in place of `fmt_f64_fixed_ties_even`, `diff` says:
+
+```text
+FAIL    recorded   491 of 506 inputs give the same answer
+        [[{"sku":"Z","price":0.125,"qty":5}],""] expected {... "text":"Z=0.62 -> 0.62"}, got {... "text":"Z=0.63 -> 0.62"}
+```
+
+The finished port:
+
+```text
+$ blood-anything -C examples/basket gate
+ok      recording  506 inputs, unchanged, and the original still gives the same answers; it refused 0
+ok      literals   no recorded answer is written in the port
+ok      sources    4 files, no way out of the port
+ok      build      blood check, test and build succeeded (blood 0.0.19 ...)
+ok      recursion  no function of the port calls itself, directly or in a circle
+ok      recorded   506 of 506 inputs give the same answer
+ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 83213940273621
+ok      speed      needs 1.30x, got 2.72x in at least 3 of 4 rounds; per case 678.1 ns in batches of 256, ...
+ok      unchanged  the port, the original and the recording did not change during the run
+PASS
+```
+
+<!-- docs/llm/more.md -->
+
+# Blood beyond a plain port
+
+Answers: views and moves in detail, SIMD, threads, files and programs. Blood 0.0.19. Read [blood.md](blood.md) first.
+
+## Views and moves
+
+- `let r = rows[i]` then `r.n = 5` changes a **local copy**, not `rows`. Write `rows[i].n = 5`, or `for r in mut rows { r.n = 5 }`.
+- Return a borrowed part as `-> view str` or `-> [T]`; the caller cannot change the source while it uses the result. Fields can hold `view str`.
+- `for a in move v` gives owned items. `std.mem.take(mut a)` empties a place and returns the value. `std.mem.replace(mut a, move b)` swaps it.
+- Move a field out only from a struct you own. From an element: `.clone()`.
+
+## SIMD
+
+```blood
+fn dot(a: [f64], b: [f64]) -> f64 {
+    let n = std.num.min(a.len(), b.len())
+    let sum: simd<f64, 4> = std.simd.f64x4.splat(0.0)
+    let i: u64 = 0
+    while i + 4 <= n {
+        sum = sum + std.simd.f64x4.load_slice(a, i) * std.simd.f64x4.load_slice(b, i)
+        i += 4
+    }
+    let rest = sum.reduce_add()
+    while i < n {
+        rest += a[i] * b[i]
+        i += 1
+    }
+    rest
+}
+
+test "dot adds the tail" { assert dot([1.0, 2.0, 3.0, 4.0, 5.0], [1.0, 1.0, 1.0, 1.0, 1.0]) == 15.0 }
+```
+
+SIMD adds floats in another order, so it changes the last bits. With `"floats": "exact"` keep the plain loop. The compiler never reorders float operations itself.
+
+## Services: files, printing, threads
+
+A port for `blood-anything` has `caps: []` and needs none of this.
+
+```blood
+fn doubled(xs: Vec<u64>) -> Vec<u64> needs { std.tasks.Tasks } { std.tasks.par_map(xs, { q => q * 2 }) }
+
+test "threads" {
+    provide { std.tasks.PoolTasks } { assert doubled([1, 2])[1] == 4 }
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("hello\n")?
+    0
+}
+```
+
+- Files, clock, network, printing and threads are services: `needs { .. }` on every function on the way, `provide { .. }` in a test, nothing extra in `main`. `package.blood`: `caps: []` forbids them all.
+- From C: `@export("name") pub fn ..` and `ffi: Ffi { symbols: ["name"] }` in `package.blood`, then `blood build PKG --emit cdylib --emit-header out.h -o lib.so`. See [embedding.md](embedding.md).
 
 <!-- docs/llm/embedding.md -->
 

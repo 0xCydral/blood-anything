@@ -28,7 +28,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGES = ["AGENTS.md", "docs/llm/blood.md", "docs/llm/std.md", "docs/llm/porting.md", "docs/llm/errors.md", "docs/llm/output.md", "docs/llm/embedding.md", "docs/llm/windows.md"]
+PAGES = ["AGENTS.md", "docs/llm/blood.md", "docs/llm/std.md", "docs/llm/porting.md",
+         *(f"docs/llm/from-{x}.md" for x in ("python", "javascript", "lua", "rust", "c", "go")), "docs/llm/errors.md", "docs/llm/output.md",
+         "docs/llm/example.md", "docs/llm/more.md", "docs/llm/embedding.md", "docs/llm/windows.md"]
 OTHERS = ["README.md", "skills/blood-port/SKILL.md", "docs/llm/evaluation.md"]
 VERSION = "0.0.19"
 ITEM = re.compile(r"(pub|priv|fn|struct|enum|test|const|type|trait|impl|service|layer|linear|namespace)\b|@|///|/\*")

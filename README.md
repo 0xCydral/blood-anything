@@ -10,7 +10,7 @@ the original; the tool records its answers, builds the port with the real compil
 ```text
 Port the function FUNCTION in FILE to Blood with blood-anything, and prove it answers like the original.
 Get https://github.com/0xCydral/blood-anything (or use the clone at PATH), run `cargo install --path .` in it, and read its
-AGENTS.md, docs/llm/blood.md and docs/llm/porting.md completely before you write any code: Blood is newer than your training and is not Rust.
+AGENTS.md, docs/llm/blood.md, docs/llm/porting.md and docs/llm/from-LANGUAGE.md completely before you write any code: Blood is newer than your training and is not Rust.
 Work in blood/FUNCTION/ of my project. Do not change the original or its recorded answers to make a check pass.
 You are done when `blood-anything -C blood/FUNCTION gate` says PASS. Then show me the report, including what it lists as not tested.
 ```

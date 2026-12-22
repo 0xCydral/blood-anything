@@ -2,10 +2,18 @@
 
 use crate::{Res, usage};
 
-const PAGES: [(&str, &str, &str); 11] = [
+const PAGES: [(&str, &str, &str); 19] = [
     ("agents", "start here: the loop, ten rules, which page answers what", include_str!("../AGENTS.md")),
     ("blood", "the language: right and wrong side by side", include_str!("../docs/llm/blood.md")),
-    ("porting", "steps, how languages differ, a full example", include_str!("../docs/llm/porting.md")),
+    ("porting", "steps, settings, how languages differ", include_str!("../docs/llm/porting.md")),
+    ("python", "from Python to Blood", include_str!("../docs/llm/from-python.md")),
+    ("javascript", "from JavaScript and TypeScript to Blood", include_str!("../docs/llm/from-javascript.md")),
+    ("lua", "from Lua and LuaJIT to Blood", include_str!("../docs/llm/from-lua.md")),
+    ("rust", "from Rust to Blood", include_str!("../docs/llm/from-rust.md")),
+    ("c", "from C to Blood", include_str!("../docs/llm/from-c.md")),
+    ("go", "from Go to Blood", include_str!("../docs/llm/from-go.md")),
+    ("example", "a full port, from the original to PASS", include_str!("../docs/llm/example.md")),
+    ("more", "views and moves in detail, SIMD, threads, files", include_str!("../docs/llm/more.md")),
     ("errors", "what a compiler code or a trap means, and the fix", include_str!("../docs/llm/errors.md")),
     ("std", "exact signatures of the standard library", include_str!("../docs/llm/std.md")),
     ("output", "what each command prints, the --json object, causes and next", include_str!("../docs/llm/output.md")),
