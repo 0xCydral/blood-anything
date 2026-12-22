@@ -4,7 +4,6 @@ Answers: views and moves in detail, SIMD, threads, files and programs. Blood 0.0
 
 ## Views and moves
 
-- `let r = rows[i]` then `r.n = 5` changes a **local copy**, not `rows`. Write `rows[i].n = 5`, or `for r in mut rows { r.n = 5 }`.
 - Return a borrowed part as `-> view str` or `-> [T]`; the caller cannot change the source while it uses the result. Fields can hold `view str`.
 - `for a in move v` gives owned items. `std.mem.take(mut a)` empties a place and returns the value. `std.mem.replace(mut a, move b)` swaps it.
 - Move a field out only from a struct you own. From an element: `.clone()`.

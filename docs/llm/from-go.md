@@ -19,6 +19,6 @@ Names in cells: `x y: f64`, `n k: u64`, `i j: i64`, `w: u32`, `c: u8`, `b: bool`
 | `v, ok := m[k]`, `m[k]++` | `m.get_cloned(s) is .Some(_)`, `m.insert(s.clone(), (m.get(s) ?? 0) + 1)` |
 | `T, error` | `fails { E }` inside the port; a value of the signature at its edge |
 | `fmt.Sprint(x)`, `%.2f` | `go_g(x)` from the recipe, `std.text.fmt_f64_fixed_ties_even(x, 2)` |
-| `unicode.IsLetter(r)` | `std.text.is_alphabetic` also accepts some marks and number letters such as `Ⅳ`; the same for ASCII and common letters |
+| `unicode.IsLetter(r)` | `std.text.is_alphabetic` also accepts some marks and number letters such as `Ⅳ`; the same for ASCII and common letters. Exact: let a Go program print the ranges of `unicode.L` and port them as a `const` table |
 | `strings.TrimSpace`, `strings.Fields` | `s.trim()`, `s.split_whitespace()` for ASCII |
 | `sort.Slice` | not stable, Blood's sort is; add a tie-breaker |

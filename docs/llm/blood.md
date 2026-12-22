@@ -69,6 +69,7 @@ test "a line costs price times quantity" {
 ```
 
 - One package per `package.blood`. No imports: other namespaces by full path (`shop.Line`), std as `std.text.join`. Bare without `std.`: `Vec Option Result Map Set Box Ordering`.
+- Not usable as names, besides Rust's keywords: `test region recur provide requires ensures defer errdefer priv namespace`. `type`, `in`, `from`, `move_` are fine.
 - `pub` exports, `priv` hides. The order of definitions is free.
 - One statement per line; `;` separates two on one line. **A `;` at the end discards nothing:** `{ n + 1; }` still has the value `n + 1`.
 - The last expression is the block's value. In a function without `->` it must be `()`. Discard with `let _ = f()`.
@@ -293,13 +294,15 @@ test "failures" {
 
 - `f()?` passes a failure up, and the caller must list it in `fails`. On an `Option` it returns `.None`, so the function must return an `Option`.
 - `f() ?? d` gives a default for a failure and for `.None`. `f() catch { .. }` and `try { .. } catch { .. }` handle by type. **For an enum error name the type:** `Fault.Empty`, not `.Empty`. Cover every error or end with `_ => value`. An arm may `return`, `continue` or `break`.
-- `v.pop()`, `v.get(i)`, `s.find(t)`, `m.get(k)`, `std.num.parse_f64(s)` **fail**; they do not return an `Option`. As options: `v.try_pop()`, `v.get_cloned(i)`, `m.get_cloned(k)`, `(try s.find(t)).ok()`.
+- `v.pop()`, `v.get(i)`, `v.remove(i)`, `v.insert(i, a)`, `s.find(t)`, `m.get(k)`, `std.num.parse_f64(s)` **fail**; they do not return an `Option`. As options: `v.try_pop()`, `v.get_cloned(i)`, `m.get_cloned(k)`, `(try s.find(t)).ok()`.
+- `try f()` makes a `Result` when `f` has exactly one error type; with more use `catch` or `(try f()).ok()`.
 - `Result<T, E>` exists for stored results: `return .Err("text")`, `.Ok(n)`.
 - The signature of a function that `blood-anything` calls cannot have `fails`. Return a value for every input.
 
 <!-- check wrong=1 right=2 code=3 -->
 | Not this | Write this | Code |
 |---|---|---|
+| `match risky(n) { .Ok(a) => a, .Err(_) => 0 }` | `match (try risky(n)) { .Ok(a) => a, .Err(_) => 0 }` | `unhandled_failure` |
 | `if v.pop() is .Some(q) { }` | `if v.try_pop() is .Some(q) { }` | `unhandled_failure` |
 | `fn f(q: u64) -> u64 { risky(q) }` | `fn f(q: u64) -> u64 fails { Err } { risky(q)? }` | `unhandled_failure` |
 | `risky(n) catch { .Empty => 1, .Bad(a) => a }` | `risky(n) catch { Err.Empty => 1, Err.Bad(a) => a }` | `unsupported_pattern` |
@@ -377,6 +380,7 @@ test "lists" {
 }
 ```
 
+- Change an item in place: `ps[i].x = 1.0`, `v[i] += 1`, or `for a in mut ps { a.x = 1.0 }`. **`let r = ps[i]` and then `r.x = 1.0` changes only a copy.**
 - An empty list needs a type: `let q: Vec<u64> = []`. Last item: `v[v.len() - 1]` after a length check.
 - `sort`, `sort_by`, `sort_by_key` are stable and change the list in place. Floats: `a.cmp(b)` works, NaN sorts last, `0.0` and `-0.0` count as equal.
 - `Map` and `Set` keep insertion order (a key inserted again stays in its place) until a `remove`, which moves the last entry into the gap. Use `shift_remove`, or `std.OrderedMap`, when order matters after removal. There is no sorted map: sort `m.keys()`.

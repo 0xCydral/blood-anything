@@ -75,7 +75,7 @@ require("readline").createInterface({ input: process.stdin }).on("line", line =>
 });
 ```
 
-`JSON.stringify(-0)` is `0`. If the answer can be `-0`, write the text `-0.0` into the line yourself, or the port must return `0.0` there. JavaScript numbers lose digits of `u64` and `i64` above 2^53: use `f64` or 32-bit types in the signature.
+`JSON.stringify(-0)` is `0`. If the answer can be `-0`, write the text `-0.0` into the line yourself, or let the port return `x + 0.0`, which turns `-0.0` into `0.0`. JavaScript numbers lose digits of `u64` and `i64` above 2^53: use `f64` or 32-bit types in the signature.
 
 ## Rules that decide most ports
 

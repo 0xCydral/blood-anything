@@ -296,7 +296,7 @@ std.slice:
 ## Maps
 
 - `let m: Map<str, f64> = Map.new()`. Add up: `m.insert(k.clone(), (m.get(k) ?? 0.0) + x)`. Walk: `for (k, v) in m.entries()`.
-- Order is that of first insertion. `remove` moves the last entry into the gap, `shift_remove` keeps the order.
+- `ensure(k, x)` puts `x` there when `k` is missing and returns the index for `values_view_mut()`. Order is that of first insertion. `remove` moves the last entry into the gap, `shift_remove` keeps the order.
 
 ```text
 std.Map:
@@ -334,7 +334,7 @@ std.Set:
 
 ## Options, results, order
 
-- `o ?? d`, `o is .Some(q)`, `let .Some(q) = o else { return }`, `(try f()).ok()`. `a.cmp(b)` gives `.Less`, `.Equal` or `.Greater`.
+- `o ?? d`, `o is .Some(q)`, `let .Some(q) = o else { return }`, `(try f()).ok()`. `a.cmp(b)` works on numbers, floats, `str` and types with `@derive(Ord)`, and gives `.Less`, `.Equal` or `.Greater`; chain with `.then(..)`.
 
 ```text
 std.Option:
@@ -354,8 +354,8 @@ std.Result:
   unwrap_or<T, X>(move r: Result<T, X>, move fallback: T) -> T
   map<T, X, U>(move r: Result<T, X>, f: |move T| -> U fails E) -> Result<U, X> fails E
 std.Ordering:
-  rse(o: Ordering) -> Ordering
-  (o: Ordering, other: Ordering) -> Ordering
+  reverse(o: Ordering) -> Ordering
+  then(o: Ordering, other: Ordering) -> Ordering
 std.mem:
   take<T: std.Default + std.Storable>(mut place: T) -> T
   replace<T: std.Storable>(mut place: T, move value: T) -> T

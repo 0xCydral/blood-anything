@@ -8,7 +8,7 @@ prints the same pages: `agents blood porting python javascript lua rust c go err
 
 | File | Tokens | Open it |
 |---|---|---|
-| `docs/llm/blood.md` | 7.4k | always, first: the language, right and wrong side by side |
+| `docs/llm/blood.md` | 7.6k | always, first: the language, right and wrong side by side |
 | `docs/llm/porting.md` | 2.9k | always: steps, settings, how languages differ |
 | `docs/llm/from-python.md` | 1.6k | your source is Python; else `from-javascript.md` (also TypeScript), `from-lua.md`, `from-rust.md`, `from-c.md`, `from-go.md` |
 | `docs/llm/errors.md` | 4.3k | only when the compiler or `diff` complains: search the code |
@@ -141,6 +141,7 @@ test "a line costs price times quantity" {
 ```
 
 - One package per `package.blood`. No imports: other namespaces by full path (`shop.Line`), std as `std.text.join`. Bare without `std.`: `Vec Option Result Map Set Box Ordering`.
+- Not usable as names, besides Rust's keywords: `test region recur provide requires ensures defer errdefer priv namespace`. `type`, `in`, `from`, `move_` are fine.
 - `pub` exports, `priv` hides. The order of definitions is free.
 - One statement per line; `;` separates two on one line. **A `;` at the end discards nothing:** `{ n + 1; }` still has the value `n + 1`.
 - The last expression is the block's value. In a function without `->` it must be `()`. Discard with `let _ = f()`.
@@ -363,12 +364,14 @@ test "failures" {
 
 - `f()?` passes a failure up, and the caller must list it in `fails`. On an `Option` it returns `.None`, so the function must return an `Option`.
 - `f() ?? d` gives a default for a failure and for `.None`. `f() catch { .. }` and `try { .. } catch { .. }` handle by type. **For an enum error name the type:** `Fault.Empty`, not `.Empty`. Cover every error or end with `_ => value`. An arm may `return`, `continue` or `break`.
-- `v.pop()`, `v.get(i)`, `s.find(t)`, `m.get(k)`, `std.num.parse_f64(s)` **fail**; they do not return an `Option`. As options: `v.try_pop()`, `v.get_cloned(i)`, `m.get_cloned(k)`, `(try s.find(t)).ok()`.
+- `v.pop()`, `v.get(i)`, `v.remove(i)`, `v.insert(i, a)`, `s.find(t)`, `m.get(k)`, `std.num.parse_f64(s)` **fail**; they do not return an `Option`. As options: `v.try_pop()`, `v.get_cloned(i)`, `m.get_cloned(k)`, `(try s.find(t)).ok()`.
+- `try f()` makes a `Result` when `f` has exactly one error type; with more use `catch` or `(try f()).ok()`.
 - `Result<T, E>` exists for stored results: `return .Err("text")`, `.Ok(n)`.
 - The signature of a function that `blood-anything` calls cannot have `fails`. Return a value for every input.
 
 | Not this | Write this | Code |
 |---|---|---|
+| `match risky(n) { .Ok(a) => a, .Err(_) => 0 }` | `match (try risky(n)) { .Ok(a) => a, .Err(_) => 0 }` | `unhandled_failure` |
 | `if v.pop() is .Some(q) { }` | `if v.try_pop() is .Some(q) { }` | `unhandled_failure` |
 | `fn f(q: u64) -> u64 { risky(q) }` | `fn f(q: u64) -> u64 fails { Err } { risky(q)? }` | `unhandled_failure` |
 | `risky(n) catch { .Empty => 1, .Bad(a) => a }` | `risky(n) catch { Err.Empty => 1, Err.Bad(a) => a }` | `unsupported_pattern` |
@@ -446,6 +449,7 @@ test "lists" {
 }
 ```
 
+- Change an item in place: `ps[i].x = 1.0`, `v[i] += 1`, or `for a in mut ps { a.x = 1.0 }`. **`let r = ps[i]` and then `r.x = 1.0` changes only a copy.**
 - An empty list needs a type: `let q: Vec<u64> = []`. Last item: `v[v.len() - 1]` after a length check.
 - `sort`, `sort_by`, `sort_by_key` are stable and change the list in place. Floats: `a.cmp(b)` works, NaN sorts last, `0.0` and `-0.0` count as equal.
 - `Map` and `Set` keep insertion order (a key inserted again stays in its place) until a `remove`, which moves the last entry into the gap. Use `shift_remove`, or `std.OrderedMap`, when order matters after removal. There is no sorted map: sort `m.keys()`.
@@ -805,7 +809,7 @@ std.slice:
 ## Maps
 
 - `let m: Map<str, f64> = Map.new()`. Add up: `m.insert(k.clone(), (m.get(k) ?? 0.0) + x)`. Walk: `for (k, v) in m.entries()`.
-- Order is that of first insertion. `remove` moves the last entry into the gap, `shift_remove` keeps the order.
+- `ensure(k, x)` puts `x` there when `k` is missing and returns the index for `values_view_mut()`. Order is that of first insertion. `remove` moves the last entry into the gap, `shift_remove` keeps the order.
 
 ```text
 std.Map:
@@ -843,7 +847,7 @@ std.Set:
 
 ## Options, results, order
 
-- `o ?? d`, `o is .Some(q)`, `let .Some(q) = o else { return }`, `(try f()).ok()`. `a.cmp(b)` gives `.Less`, `.Equal` or `.Greater`.
+- `o ?? d`, `o is .Some(q)`, `let .Some(q) = o else { return }`, `(try f()).ok()`. `a.cmp(b)` works on numbers, floats, `str` and types with `@derive(Ord)`, and gives `.Less`, `.Equal` or `.Greater`; chain with `.then(..)`.
 
 ```text
 std.Option:
@@ -863,8 +867,8 @@ std.Result:
   unwrap_or<T, X>(move r: Result<T, X>, move fallback: T) -> T
   map<T, X, U>(move r: Result<T, X>, f: |move T| -> U fails E) -> Result<U, X> fails E
 std.Ordering:
-  rse(o: Ordering) -> Ordering
-  (o: Ordering, other: Ordering) -> Ordering
+  reverse(o: Ordering) -> Ordering
+  then(o: Ordering, other: Ordering) -> Ordering
 std.mem:
   take<T: std.Default + std.Storable>(mut place: T) -> T
   replace<T: std.Storable>(mut place: T, move value: T) -> T
@@ -976,7 +980,7 @@ require("readline").createInterface({ input: process.stdin }).on("line", line =>
 });
 ```
 
-`JSON.stringify(-0)` is `0`. If the answer can be `-0`, write the text `-0.0` into the line yourself, or the port must return `0.0` there. JavaScript numbers lose digits of `u64` and `i64` above 2^53: use `f64` or 32-bit types in the signature.
+`JSON.stringify(-0)` is `0`. If the answer can be `-0`, write the text `-0.0` into the line yourself, or let the port return `x + 0.0`, which turns `-0.0` into `0.0`. JavaScript numbers lose digits of `u64` and `i64` above 2^53: use `f64` or 32-bit types in the signature.
 
 ## Rules that decide most ports
 
@@ -1262,7 +1266,7 @@ Names in cells: `x y: f64`, `n k: u64`, `i j: i64`, `w: u32`, `c: u8`, `b: bool`
 | `v, ok := m[k]`, `m[k]++` | `m.get_cloned(s) is .Some(_)`, `m.insert(s.clone(), (m.get(s) ?? 0) + 1)` |
 | `T, error` | `fails { E }` inside the port; a value of the signature at its edge |
 | `fmt.Sprint(x)`, `%.2f` | `go_g(x)` from the recipe, `std.text.fmt_f64_fixed_ties_even(x, 2)` |
-| `unicode.IsLetter(r)` | `std.text.is_alphabetic` also accepts some marks and number letters such as `Ⅳ`; the same for ASCII and common letters |
+| `unicode.IsLetter(r)` | `std.text.is_alphabetic` also accepts some marks and number letters such as `Ⅳ`; the same for ASCII and common letters. Exact: let a Go program print the ranges of `unicode.L` and port them as a `const` table |
 | `strings.TrimSpace`, `strings.Fields` | `s.trim()`, `s.split_whitespace()` for ASCII |
 | `sort.Slice` | not stable, Blood's sort is; add a tie-breaker |
 
@@ -1584,7 +1588,6 @@ Answers: views and moves in detail, SIMD, threads, files and programs. Blood 0.0
 
 ## Views and moves
 
-- `let r = rows[i]` then `r.n = 5` changes a **local copy**, not `rows`. Write `rows[i].n = 5`, or `for r in mut rows { r.n = 5 }`.
 - Return a borrowed part as `-> view str` or `-> [T]`; the caller cannot change the source while it uses the result. Fields can hold `view str`.
 - `for a in move v` gives owned items. `std.mem.take(mut a)` empties a place and returns the value. `std.mem.replace(mut a, move b)` swaps it.
 - Move a field out only from a struct you own. From an element: `.clone()`.

@@ -42,10 +42,10 @@ GROUPS = [
         ["std.slice." + n for n in "len is_empty to_vec any all find_index partition_point binary_search_by swap sort sort_by fill copy_from eq cmp".split()]),
     ("Maps", [
         "`let m: Map<str, f64> = Map.new()`. Add up: `m.insert(k.clone(), (m.get(k) ?? 0.0) + x)`. Walk: `for (k, v) in m.entries()`.",
-        "Order is that of first insertion. `remove` moves the last entry into the gap, `shift_remove` keeps the order.",
+        "`ensure(k, x)` puts `x` there when `k` is missing and returns the index for `values_view_mut()`. Order is that of first insertion. `remove` moves the last entry into the gap, `shift_remove` keeps the order.",
     ], ["std.Map." + n for n in "new with_capacity insert get get_cloned get_view contains remove shift_remove len is_empty clear keys values entries keys_view values_view for_each modify ensure push_entry".split()]
         + ["std.Set." + n for n in "new insert contains remove shift_remove len items items_view".split()]),
-    ("Options, results, order", ["`o ?? d`, `o is .Some(q)`, `let .Some(q) = o else { return }`, `(try f()).ok()`. `a.cmp(b)` gives `.Less`, `.Equal` or `.Greater`."],
+    ("Options, results, order", ["`o ?? d`, `o is .Some(q)`, `let .Some(q) = o else { return }`, `(try f()).ok()`. `a.cmp(b)` works on numbers, floats, `str` and types with `@derive(Ord)`, and gives `.Less`, `.Equal` or `.Greater`; chain with `.then(..)`."],
         ["std.Option." + n for n in "is_some is_none unwrap_or map and_then filter ok_or take".split()] + ["std.Result." + n for n in "is_ok is_err ok err unwrap_or map".split()]
         + ["std.Ordering.reverse", "std.Ordering.then", "std.mem.take", "std.mem.replace", "std.mem.swap"]),
     ("Bytes", ["`let b: [u8] = s` views the bytes of a text. Build with `Vec<u8>`: `out.push(c)`, then `out.into_str() ?? \"\"`."],
@@ -81,17 +81,18 @@ def main():
                 missing.append(name)
                 continue
             sig = known[name].split(" = @intrinsic")[0].split(" requires ")
-            line = sig[0].rstrip(" {")
+            owner_now = name.rpartition(".")[0]
+            line = name.rpartition(".")[2] + re.sub(r"^[\w.]+", "", sig[0].rstrip(" {"))
             for a, b in [("std.Vec<", "Vec<"), ("std.Map<", "Map<"), ("std.Set<", "Set<"), ("std.Option<", "Option<"), ("std.Result<", "Result<"), ("std.NotFound", "NotFound"),
                          ("std.Ordering", "Ordering"), (" + ?Discard", ""), (": ?Discard", ""), (" from { f }", ""), (" from { key }", ""), ("std.Overflow", "Overflow"), ("std.Malformed", "Malformed")]:
                 line = line.replace(a, b)
             if len(sig) > 1 and "{" not in sig[1]:
                 line += f"   traps unless {sig[1]}"
             # The owner is printed once, above its functions.
-            if name.rpartition(".")[0] != owner:
-                owner = name.rpartition(".")[0]
+            if owner_now != owner:
+                owner = owner_now
                 out.append(f"{owner}:")
-            out.append("  " + line[len(owner) + 1:])
+            out.append("  " + line)
         out += ["```", ""]
     if missing:
         sys.exit("the compiler does not know: " + " ".join(missing))

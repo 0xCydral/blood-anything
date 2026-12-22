@@ -120,12 +120,12 @@ pub fn c_g(x: f64, precision: u64) -> str {
 }
 
 test "float text" {
-    let tenth: f64 = 0.1
+    let odd: f64 = 4.35
     let big: f64 = 1e16
     let small: f64 = 0.00001
     assert py_repr(1.0) == "1.0" && js_string(1.0) == "1" && c_g(1.0, 14) == "1"
     assert py_repr(big) == "1e+16" && js_string(big) == "10000000000000000" && c_g(big, 14) == "1e+16"
     assert py_repr(small) == "1e-05" && js_string(small) == "0.00001" && c_g(small, 14) == "1e-05"
-    assert c_g(tenth * 3.0, 14) == "0.3" && py_repr(tenth * 3.0) == "0.30000000000000004"
+    assert c_g(odd * 100.0, 14) == "435" && py_repr(odd * 100.0) == "434.99999999999994"
     assert go_g(1e20) == "100000000000000000000" && rust_display(big) == "10000000000000000"
 }
