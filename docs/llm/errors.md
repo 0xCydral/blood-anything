@@ -68,6 +68,7 @@ Some messages have no code:
 | `no range patterns` | `match n { 0..=9 => 1u64, _ => 2 }` | `match n { a if a <= 9 => 1u64, _ => 2 }` |
 | `trailing brace closure` | `if v.any { a => a > 1 } { }` | `if (v.any { a => a > 1 }) { }` |
 | `expected a newline or ';'` | `let q: u64 = 5 q += 1` | one statement per line; a struct literal in an `if` head needs parentheses |
+| `expected a newline or ';'` | `match try risky(n) { .Ok(a) => a, .Err(_) => 0 }` | parentheses around `try` in a head: `match (try risky(n)) { .Ok(a) => a, .Err(_) => 0 }` |
 | `expected comma, newline or }` | `match n { 1 => { 2u64 } _ => 3 }` | a comma or a new line after each arm |
 | `not a name here` | `trait Q { fn f(self) -> f64 }` | `trait Q { fn f(a: Self) -> f64 }` |
 | ``impl` is only for traits` | `impl P { fn f(q: P) -> f64 { q.x } }` | `fn P.f(q: P) -> f64 { q.x }` |

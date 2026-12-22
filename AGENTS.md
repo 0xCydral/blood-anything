@@ -9,7 +9,7 @@ prints the same pages: `agents blood porting python javascript lua rust c go err
 | `docs/llm/blood.md` | 7.6k | always, first: the language, right and wrong side by side |
 | `docs/llm/porting.md` | 2.9k | always: steps, settings, how languages differ |
 | `docs/llm/from-python.md` | 1.6k | your source is Python; else `from-javascript.md` (also TypeScript), `from-lua.md`, `from-rust.md`, `from-c.md`, `from-go.md` |
-| `docs/llm/errors.md` | 4.3k | only when the compiler or `diff` complains: search the code |
+| `docs/llm/errors.md` | 4.4k | only when the compiler or `diff` complains: search the code |
 | `docs/llm/std.md` | 6.1k | when you need a std function: search the name |
 | `docs/llm/output.md` | 0.6k | when a program reads the tool's `--json` |
 | `docs/llm/example.md` | 1.8k | when you want to see a finished port |
@@ -60,7 +60,7 @@ Lost? `blood-anything -C DIR next` reads the project and names the one next step
 
 Add ties, limits, empty lists and every branch to `inputs.jsonl` before `record`: random inputs miss them.
 
-**Still missing:** a test of these pages on fresh agents (`docs/llm/evaluation.md`).
+Tested on fresh agents: `docs/llm/evaluation.md` has the results and what stays hard.
 
 ## Working on this repository
 

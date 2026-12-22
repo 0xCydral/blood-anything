@@ -1,0 +1,106 @@
+# Do these pages work? A test with fresh agents
+
+Answers: how well agents port with these pages alone, what it costs, and where Blood's own docs differ from its compiler. 2026-12-22, Blood 0.0.19.
+
+## Setup
+
+Six originals the agents had not seen, in `evaluation/`. Each agent got the repository's docs, one original with its project file, and the compiler. No web, no other
+source, no help. Done means `gate` says PASS. Two models: `claude-opus-5-6` at medium effort and `claude-haiku-5-5`. One run per model and port.
+
+| Port | Source | Level | What makes it hard |
+|---|---|---|---|
+| `mix_c` | C, 20 lines | easy | wrapping 8 and 32 bit arithmetic, signed bytes |
+| `histogram_js` | JavaScript, 12 lines | easy | NaN, infinities, `Math.round`, `Math.max` |
+| `word_count_go` | Go, 50 lines | medium | Unicode text, maps, sorting |
+| `trade_lua` | LuaJIT, 40 lines | medium | optional fields, numbers in text, early exit |
+| `calc_py` | Python, 150 lines | hard | tokenizer, two stacks, many error texts, `repr`, `round` |
+| `tariff_ts` | TypeScript, 85 lines | hard | records, a regular expression, UTF-16 order, `toFixed` |
+
+## Results
+
+| Port | Opus | Haiku |
+|---|---|---|
+| `mix_c` | PASS, 3 builds, 0 compiler errors | PASS, 1 build, 0 |
+| `histogram_js` | PASS, 2 builds, 1 (`type_mismatch`: returned `[T]`, not `Vec<T>`) | PASS, 1 build, 0 |
+| `word_count_go` | PASS, 2 builds, 0 (a compiler cache in `port/` stopped one) | PASS, 1 build, 0 |
+| `trade_lua` | PASS, 1 build, 0 | PASS, 2 builds, 0 (first gate too slow) |
+| `calc_py` | PASS, 1 build, 0 (first gate: `literals`) | PASS, 2 builds, 0 (first gate: `literals`) |
+| `tariff_ts` | PASS, 1 build, 0 | PASS, 2 builds, 1 (`view_escapes`: a missing `.clone()`) |
+
+**Opus 6 of 6, Haiku 6 of 6.** No port ever gave a wrong answer in `diff`.
+
+Afterwards every port was put into a clean project with the untouched original: 2,000 to 4,816 newly recorded inputs and 20,000 fresh ones each, no difference.
+
+**What to know about these numbers:**
+
+- The speed bar of `mix_c` was lowered from 0.3 to 0.1 during the test. The tool passed byte lists one byte at a time, and C is fast: no port could reach it.
+- Five of the six originals are compiled or run in a JIT. Against those the ports ran at 0.2x to 1.3x, packing included. Against Python 6x and 8.6x.
+- The pages were improved between runs, so not every agent read the same text.
+- **PASS is not proof.** Both of Haiku's `word_count_go` ports treat `Ⅳ` and U+0345 as letters, and Go does not. No generated input held them. The page had named the risk. Opus printed Go's letter table and ported that.
+- One run each: a repeat may differ.
+
+## Less text, same result
+
+After the first twelve runs the pages were split, so that a port needs about 13,000 tokens of reading in place of 29,000. Six fresh agents repeated the four harder ports.
+
+| | Longer pages | Shorter pages |
+|---|---|---|
+| PASS | 6 of 6 | 6 of 6 |
+| Passed at the first gate | 3 of 6 | 6 of 6 |
+| Runs with a compiler error | 1 | 1 |
+| Model calls | 74 | 61 |
+| Tokens written into the context | 688,000 | 596,000 |
+| Tokens read again from the cache | 8.8 million | 6.2 million |
+| Tokens produced | 161,000 | 145,000 |
+
+The shorter pages stayed. Part of the gain at the first gate comes from other fixes made in between: a faster float recipe, and `literals` no longer counting test files.
+
+## Tokens per run until PASS
+
+Read from the session logs. The numbers include the agent program's own instructions, the same for all runs. `cached` is the context sent again with every call.
+
+| Run | Calls | New input | Cached | Output |
+|---|---|---|---|---|
+| mix_c, Opus | 9 | 73,661 | 761,175 | 5,167 |
+| word_count_go, Opus | 10 | 88,689 | 966,586 | 6,493 |
+| histogram_js, Opus | 6 | 67,973 | 447,265 | 3,450 |
+| trade_lua, Opus | 6 | 95,030 | 571,509 | 5,343 |
+| calc_py, Opus | 8 | 99,623 | 779,665 | 10,364 |
+| tariff_ts, Opus | 5 | 92,934 | 395,149 | 8,763 |
+| mix_c, Haiku | 17 | 95,901 | 1,760,548 | 12,760 |
+| word_count_go, Haiku | 15 | 91,185 | 1,577,499 | 14,706 |
+| histogram_js, Haiku | 12 | 88,249 | 1,129,602 | 14,745 |
+| trade_lua, Haiku | 11 | 93,381 | 1,058,912 | 24,770 |
+| calc_py, Haiku | 22 | 137,906 | 2,895,640 | 57,018 |
+| tariff_ts, Haiku | 13 | 173,144 | 2,098,739 | 45,508 |
+| calc_py, Opus, shorter pages | 8 | 92,903 | 736,886 | 9,469 |
+| tariff_ts, Opus, shorter pages | 5 | 79,196 | 374,474 | 5,568 |
+| word_count_go, Haiku, shorter pages | 10 | 85,016 | 938,481 | 15,203 |
+| trade_lua, Haiku, shorter pages | 11 | 90,007 | 1,051,421 | 19,129 |
+| calc_py, Haiku, shorter pages | 16 | 137,195 | 1,943,940 | 57,551 |
+| tariff_ts, Haiku, shorter pages | 11 | 111,375 | 1,144,226 | 37,937 |
+
+## What the agents' reports changed
+
+`[T]` in a signature is `Vec<T>` in Blood; LuaJIT's `%`, `max` and `min`, which were wrong here; JavaScript's `trim` and text order; character escapes; the settings table;
+reserved names; `try` with one or several error types; where to run `blood map`; a hint that `view_escapes` is fixed at the line marked `borrowed here`.
+
+## What stays hard
+
+- Exact Unicode categories, and `upper`/`lower` where one letter becomes two: std has no function for them.
+- The last bits of `sin`, `exp`, `ln`, `pow` against other libraries: not tested here.
+- Beating a compiled original on lists and text through the packed bridge. Use your own export ([embedding.md](embedding.md)).
+- Originals that recurse deeply, that need more than one function to be ported together, or that are not pure: not tested here.
+
+## Where Blood's own docs differ from its compiler
+
+Measured with 0.0.19; these pages follow the compiler.
+
+| Blood's docs say | The compiler does |
+|---|---|
+| leading-dot patterns such as `.Empty` work in `catch` | an enum error needs its type there: `Fault.Empty`, else `unsupported_pattern` |
+| a `fail` the signature does not name is `undeclared_failure` | `unhandled_failure` |
+| a stored closure is `second_class_closure` | `unsupported closure`, without a code |
+| an `as` cast is `old_syntax` | `syntax_error` |
+| changing `xs` inside `for x in mut xs` is `aliased_loop_source` | `live_view` |
+| a struct that holds `Option` of itself is refused | `blood check` accepts the definition; not tested further |

@@ -11,7 +11,7 @@ prints the same pages: `agents blood porting python javascript lua rust c go err
 | `docs/llm/blood.md` | 7.6k | always, first: the language, right and wrong side by side |
 | `docs/llm/porting.md` | 2.9k | always: steps, settings, how languages differ |
 | `docs/llm/from-python.md` | 1.6k | your source is Python; else `from-javascript.md` (also TypeScript), `from-lua.md`, `from-rust.md`, `from-c.md`, `from-go.md` |
-| `docs/llm/errors.md` | 4.3k | only when the compiler or `diff` complains: search the code |
+| `docs/llm/errors.md` | 4.4k | only when the compiler or `diff` complains: search the code |
 | `docs/llm/std.md` | 6.1k | when you need a std function: search the name |
 | `docs/llm/output.md` | 0.6k | when a program reads the tool's `--json` |
 | `docs/llm/example.md` | 1.8k | when you want to see a finished port |
@@ -62,7 +62,7 @@ Lost? `blood-anything -C DIR next` reads the project and names the one next step
 
 Add ties, limits, empty lists and every branch to `inputs.jsonl` before `record`: random inputs miss them.
 
-**Still missing:** a test of these pages on fresh agents (`docs/llm/evaluation.md`).
+Tested on fresh agents: `docs/llm/evaluation.md` has the results and what stays hard.
 
 ## Working on this repository
 
@@ -1339,6 +1339,7 @@ Some messages have no code:
 | `no range patterns` | `match n { 0..=9 => 1u64, _ => 2 }` | `match n { a if a <= 9 => 1u64, _ => 2 }` |
 | `trailing brace closure` | `if v.any { a => a > 1 } { }` | `if (v.any { a => a > 1 }) { }` |
 | `expected a newline or ';'` | `let q: u64 = 5 q += 1` | one statement per line; a struct literal in an `if` head needs parentheses |
+| `expected a newline or ';'` | `match try risky(n) { .Ok(a) => a, .Err(_) => 0 }` | parentheses around `try` in a head: `match (try risky(n)) { .Ok(a) => a, .Err(_) => 0 }` |
 | `expected comma, newline or }` | `match n { 1 => { 2u64 } _ => 3 }` | a comma or a new line after each arm |
 | `not a name here` | `trait Q { fn f(self) -> f64 }` | `trait Q { fn f(a: Self) -> f64 }` |
 | ``impl` is only for traits` | `impl P { fn f(q: P) -> f64 { q.x } }` | `fn P.f(q: P) -> f64 { q.x }` |
