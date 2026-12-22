@@ -249,6 +249,12 @@ pub fn build(p: &Project, c: &Compiler, windows: Option<&Path>) -> Res<Build> {
     }
     let mut steps = Vec::new();
     for (name, args) in plan {
+        if name == "build" {
+            // No answer may reach the library from a test file, so the library is built without them.
+            for path in p.port_files()?.keys().filter(|path| path.ends_with(TEST_FILE)) {
+                std::fs::remove_file(ws.join("port").join(path)).map_err(|e| failed(e.to_string()))?;
+            }
+        }
         let step = run(&c.path, &ws, name, &args, &work.join(format!("{name}.txt")))?;
         let ok = step.state == State::Pass;
         steps.push(step);
@@ -283,6 +289,7 @@ fn clear(dir: &Path) -> Res<()> {
     Ok(())
 }
 
+pub const TEST_FILE: &str = "_tests.blood";
 const STAMP: &str = "stamp.json";
 const WINDOWS: &str = "x86_64-pc-windows-msvc";
 const BUNDLE: &str = "bundle.json";

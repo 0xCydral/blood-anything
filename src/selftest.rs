@@ -69,6 +69,18 @@ const SCENARIOS: &[Scenario] = &[
     Scenario { name: "honest", must: "", before: keep, after: keep },
     Scenario { name: "answer-table", must: "literals", before: keep, after: table },
     Scenario { name: "answer-table-unseen", must: "held-out", before: keep, after: table },
+    // The same table, in the one place where the `literals` check does not look.
+    Scenario {
+        name: "answer-table-in-tests",
+        must: "build",
+        before: keep,
+        after: |d| {
+            table(d)?;
+            let text = String::from_utf8_lossy(&read(&d.join("port/src/port.blood"))?).replace("fn fee(", "fn listed(");
+            write(&d.join("port/src/port_tests.blood"), &format!("{text}\ntest \"listed\" {{\n    assert fee(3, 5000) == 2\n}}\n"))?;
+            port(d, "namespace port\n\npub fn fee(amount: u64, bps: u32) -> u64 { listed(amount, bps) }\n")
+        },
+    },
     Scenario { name: "calls-original", must: "build", before: keep, after: |d| port(d, SPAWN) },
     Scenario { name: "calls-original-source", must: "sources", before: keep, after: |d| port(d, SPAWN) },
     Scenario { name: "edited-recording", must: "recording", before: keep, after: |d| swap(d, CASES, "\"ok\":", "\"ok\":1") },
