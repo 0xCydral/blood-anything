@@ -1,0 +1,20 @@
+/// The whole workload behind one call: every stat for every skill setup.
+namespace race
+
+@repr(C)
+@derive(Copy)
+pub struct Setup { pub flags: u64, pub keywords: u64 }
+
+/// `starts` holds one entry more than there are stats; `out` gets setups x stats totals.
+@export("race_totals")
+pub fn totals(mods: [port.Mod], starts: [u32], setups: [Setup], conditions: [bool], multipliers: [f64], mut out: [f64]) -> u64 {
+    let n: u64 = 0
+    for s in setups {
+        for i in 1..starts.len() {
+            let list = mods[starts[i - 1].to_u64()..starts[i].to_u64()]
+            out[n] = port.stat_total(list, s.flags, s.keywords, conditions, multipliers)
+            n += 1
+        }
+    }
+    n
+}

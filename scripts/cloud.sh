@@ -33,6 +33,15 @@ setup() {
   cargo build --release --bins --examples 2>&1 | tail -3
 }
 
+# Windows objects of a package with exports of its own: objects PACKAGE WORKSPACE OUT
+objects() {
+  local ir=$PWD/$2.ir; rm -rf "$ir" "$3"; mkdir -p "$3"
+  (cd "$2" && "$BLOOD" build --emit-ir "$1" --cdylib --target x86_64-pc-windows-msvc -o "$ir")
+  for ll in "$ir"/*.ll; do
+    clang -c -O2 -Wno-override-module -fms-runtime-lib=dll --target=x86_64-pc-windows-msvc "$ll" -o "$3/$(basename "$ll" .ll).obj"
+  done
+}
+
 # The plain exports, on this machine and as Windows objects.
 probe() {
   rm -rf target/probe; mkdir -p target/probe; cp -r examples/trap_probe target/probe/ws
@@ -48,12 +57,7 @@ probe() {
   for n in 1000 100000000; do
     target/release/examples/trap_probe "$out/libprobe.so" deep $n && echo "deep $n: exit 0" || echo "deep $n: exit $?"
   done
-  (cd target/probe/ws && "$BLOOD" build --emit-ir probe --cdylib --target x86_64-pc-windows-msvc -o "$out/ir")
-  rm -rf target/win/probe; mkdir -p target/win/probe
-  for ll in "$out"/ir/*.ll; do
-    clang -c -O2 -Wno-override-module -fms-runtime-lib=dll --target=x86_64-pc-windows-msvc "$ll" -o "target/win/probe/$(basename "$ll" .ll).obj"
-  done
-  ls -l "$out/ir" target/win/probe
+  objects probe target/probe/ws target/win/probe
 }
 
 # Every command on both examples, with its exit code. A failing step does not hide the next one.
@@ -87,9 +91,22 @@ proof() {
   return $bad
 }
 
+# LuaJIT against Blood: the gate on one stat, then the whole workload in one process.
+race() {
+  (cd luajit && RUSTFLAGS="-C target-cpu=x86-64-v3" CARGO_TARGET_DIR=target cargo build --release 2>&1 | grep -E '^(warning|error)|Finished' | sort | uniq -c)
+  rm -rf target/race; mkdir -p target/race/ws
+  cp -r luajit/stat_total/port luajit/race target/race/ws/
+  echo 'Workspace { members: ["port", "race"] }' > target/race/ws/workspace.blood
+  local out=$PWD/target/race
+  (cd target/race/ws && "$BLOOD" check && "$BLOOD" build race --emit cdylib --emit-header "$out/race.h" -o "$out/librace.so")
+  objects race target/race/ws target/win/race
+  (cd luajit && target/release/race "$out/librace.so")
+}
+
 case ${1:-} in
   setup) setup ;;
   probe) probe ;;
   proof) proof ;;
-  *) echo "usage: $0 setup|probe|proof"; exit 2 ;;
+  race) race ;;
+  *) echo "usage: $0 setup|probe|proof|race"; exit 2 ;;
 esac

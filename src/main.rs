@@ -1,6 +1,7 @@
 //! `blood-anything`: ports one pure function to Blood and checks the port against the program it replaces.
 
 mod blood;
+mod calls;
 mod checks;
 mod host;
 mod inputs;

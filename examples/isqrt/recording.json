@@ -1,7 +1,7 @@
 {
-  "cases": "a659d586556ed0cf53eded3782bb2e860621cc1e89c6fe30a0496bc7d407a424",
+  "cases": "d0efe5be2e3b223fe125c910eecf60ca2a57c9fb7802e8b5d2871ac5d2aa64f8",
   "original": {
-    "original.py": "a84eaae9de7c3211f5b55465fb0b20063ff26df5a249cf01c6a709a04e249510"
+    "original.py": "a62ba57d1ccdf958e4a7cfe04c19ad3c99fc4cb826a692d0d3fc9109b58a0587"
   },
   "settings": {
     "name": "isqrt",

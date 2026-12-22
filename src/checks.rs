@@ -257,6 +257,16 @@ fn check_literals(p: &Project, cases: &[Case]) -> Res<Check> {
     Ok(Check::new("literals", n <= ALLOWED, detail))
 }
 
+/// A port that runs out of stack ends the process that called it, and nothing can catch that.
+fn check_recursion(p: &Project, b: &crate::blood::Build) -> Check {
+    match (&b.recursion, p.recursion_stack_kb) {
+        (None, _) => Check::not_run("recursion", "the compiled port has no call graph to look at"),
+        (Some(c), _) if c.is_empty() => Check::new("recursion", true, "no function of the port calls itself, directly or in a circle".into()),
+        (Some(c), None) => Check::new("recursion", false, format!("{}. Write it as a loop, or set \"recursion_stack_kb\" in {CONFIG}", c.join("; "))),
+        (Some(c), Some(kb)) => Check::new("recursion", true, format!("allowed by {CONFIG}: {}. Every checked call had {kb} kB of stack; deeper inputs were NOT tested", c.join("; "))),
+    }
+}
+
 // ---- comparing ----
 
 struct Tally {
@@ -545,6 +555,7 @@ pub fn gate_checks(p: &Project, source: &Source, seed: u64, quiet: bool) -> Res<
         Err(Stop::Failed(why)) => Ok(Check::new(name, false, why)),
         other => other,
     };
+    add(check_recursion(p, &b));
     match &b.lib {
         Some(lib) => {
             add(settle("recorded", check_recorded(p, lib))?);

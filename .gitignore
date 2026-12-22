@@ -1,3 +1,4 @@
-/target
+target/
 .work/
 .blood/
+__pycache__/

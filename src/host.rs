@@ -118,6 +118,10 @@ fn lock_down() -> io::Result<()> {
     f.push(op(BPF_RET | BPF_K, 0, 0, libc::SECCOMP_RET_ALLOW));
     f.push(op(BPF_RET | BPF_K, 0, 0, libc::SECCOMP_RET_KILL_PROCESS));
     let prog = sock_fprog { len: f.len() as u16, filter: f.as_mut_ptr() };
+    // A port that dies is an answer, not something to debug here; writing a core file takes seconds.
+    let none = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+    // SAFETY: a valid pointer to a local; failing only means slower crashes.
+    unsafe { libc::setrlimit(libc::RLIMIT_CORE, &raw const none) };
     // SAFETY: plain integer arguments, then a pointer to a filter program that lives until the call returns.
     let ok = unsafe {
         libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == 0
@@ -130,16 +134,29 @@ pub const LOCKED_DOWN: bool = cfg!(all(target_os = "linux", target_arch = "x86_6
 
 /// `blood-anything __host LIB SIGNATURE RECORDS`: serves requests on stdin until it closes.
 pub fn serve(args: &[String]) -> Res<()> {
-    let [lib, sig, records] = args else { return Err(usage("__host is started by the tool itself".into())) };
+    let [lib, sig, records, stack_kb] = args else { return Err(usage("__host is started by the tool itself".into())) };
     let records: Map<String, Json> = serde_json::from_str(records).map_err(|e| usage(e.to_string()))?;
     let sig = Signature::parse(sig, &records)?;
     // Never unloaded: on Windows that ends the process with an access violation once Blood has used its heap.
     let port = std::mem::ManuallyDrop::new(Loaded::open(Path::new(lib)).map_err(|e| failed(format!("cannot load {lib}: {e}")))?);
+    let kb: usize = stack_kb.parse().map_err(|_| usage("bad stack size".into()))?;
+    // Reading and writing use this stack as well, which only makes the check stricter.
+    std::thread::scope(|scope| {
+        let thread = std::thread::Builder::new().stack_size(kb << 10).spawn_scoped(scope, || answer_all(&port, &sig));
+        let done = thread.map_err(|e| failed(format!("no thread with {kb} kB of stack: {e}")))?.join();
+        done.unwrap_or_else(|_| Err(failed("the thread that calls the port died".into())))
+    })
+}
+
+fn answer_all(port: &Loaded, sig: &Signature) -> Res<()> {
+    let mut out = vec![0; 4096];
+    // In a new thread, Blood's runtime reads its settings from /proc at the first call. A call without cases gets
+    // that done before the lockdown and runs nothing of the port.
+    port.call(0, &[], &mut out).map_err(|e| failed(format!("the library does not start: {e}")))?;
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     lock_down().map_err(|e| failed(format!("cannot restrict the port's system calls: {e}")))?;
     let (mut stdin, mut stdout) = (io::stdin().lock(), io::stdout().lock());
     let mut head = [0; 13];
-    let mut out = vec![0; 4096];
     while stdin.read_exact(&mut head).is_ok() {
         let count = u32::from_le_bytes([head[1], head[2], head[3], head[4]]);
         let reps = u32::from_le_bytes([head[5], head[6], head[7], head[8]]);
@@ -149,7 +166,7 @@ pub fn serve(args: &[String]) -> Res<()> {
         let result = if head[0] == Op::Call as u8 {
             port.call(u64::from(count), &input, &mut out).map(|n| (0, n))
         } else {
-            time(&port, &sig, head[0], count, reps, &input, &mut out)
+            time(port, sig, head[0], count, reps, &input, &mut out)
         };
         let (status, ns, body) = match &result {
             Ok((ns, n)) => (0u8, *ns, &out[..*n]),
@@ -261,6 +278,9 @@ impl<'a> Port<'a> {
     fn launch(&self) -> io::Result<Peer<Frame>> {
         let mut cmd = Command::new(std::env::current_exe()?);
         cmd.arg("__host").arg(&self.lib).arg(&self.project.sig_text).arg(json!(self.project.records).to_string());
+        cmd.arg(self.project.recursion_stack_kb.unwrap_or(1024).to_string());
+        // With a second heap, the C library reads /proc when it gives memory back, which the lockdown would punish.
+        cmd.env("MALLOC_ARENA_MAX", "1");
         Peer::start(cmd, read_frame)
     }
 

@@ -17,11 +17,15 @@ foreach ($e in 'isqrt', 'weighted_mean', 'all_types') {
 '== trap probe'
 $msvc = (Get-ChildItem 'C:\Program Files*\Microsoft Visual Studio\*\*\VC\Tools\MSVC\*' -Directory | Sort-Object Name | Select-Object -Last 1).FullName
 $sdk = (Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Lib\*' -Directory | Sort-Object Name | Select-Object -Last 1).FullName
-$dll = Join-Path (Resolve-Path 'target').Path 'probe.dll'
-$objs = @(Get-ChildItem "$Bundles\probe\*.obj" | ForEach-Object { $_.FullName })
-& "$msvc\bin\Hostx64\x64\link.exe" /NOLOGO /DLL /Brepro /MACHINE:X64 /NODEFAULTLIB:libcmt "/LIBPATH:$msvc\lib\x64" "/LIBPATH:$sdk\ucrt\x64" `
-  "/LIBPATH:$sdk\um\x64" "/OUT:$dll" @objs msvcrt.lib ucrt.lib vcruntime.lib legacy_stdio_definitions.lib kernel32.lib synchronization.lib bcrypt.lib ws2_32.lib
-if ($LASTEXITCODE) { "link.exe failed: $LASTEXITCODE"; exit 1 }
+function Link-Bundle([string]$name) {
+  $dll = Join-Path (Resolve-Path 'target').Path "$name.dll"
+  $objs = @(Get-ChildItem "$Bundles\$name\*.obj" | ForEach-Object { $_.FullName })
+  & "$msvc\bin\Hostx64\x64\link.exe" /NOLOGO /DLL /Brepro /MACHINE:X64 /NODEFAULTLIB:libcmt "/LIBPATH:$msvc\lib\x64" "/LIBPATH:$sdk\ucrt\x64" `
+    "/LIBPATH:$sdk\um\x64" "/OUT:$dll" @objs msvcrt.lib ucrt.lib vcruntime.lib legacy_stdio_definitions.lib kernel32.lib synchronization.lib bcrypt.lib ws2_32.lib | Out-Null
+  if ($LASTEXITCODE) { throw "link.exe failed: $LASTEXITCODE" }
+  $dll
+}
+$dll = Link-Bundle 'probe'
 & "$Bin\examples\trap_probe.exe" $dll
 "trap probe ended with code $LASTEXITCODE"
 if ($LASTEXITCODE) { $bad++ }
@@ -35,5 +39,10 @@ foreach ($what in 'call', 'trap', 'heap', 'heap-trap', 'heap-leave') { foreach (
 foreach ($n in 1000, 100000000) {
   & "$Bin\examples\trap_probe.exe" $dll deep $n
   "deep $n ended with code $LASTEXITCODE"
+}
+if (Test-Path luajit\target\release\race.exe) {
+  '== LuaJIT against Blood'
+  $dll = Link-Bundle 'race'
+  Push-Location luajit; & .\target\release\race.exe $dll; if ($LASTEXITCODE) { $bad++ }; Pop-Location
 }
 exit $bad

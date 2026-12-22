@@ -2,6 +2,7 @@
 //! `blood check`, `blood test` and `blood build`.
 
 use crate::project::{Project, read, sha, write};
+use crate::calls;
 use crate::types::Type;
 use crate::{Res, Stop, failed};
 use serde_json::{Value as Json, json};
@@ -143,6 +144,8 @@ pub struct Build {
     pub steps: Vec<Step>,
     /// Only set when every step really succeeded and the library is there.
     pub lib: Option<PathBuf>,
+    /// Circles of calls in the port. `None` when they were not looked for or could not be.
+    pub recursion: Option<Vec<String>>,
 }
 
 impl Build {
@@ -212,12 +215,15 @@ pub fn build(p: &Project, c: &Compiler, windows: Option<&Path>) -> Res<Build> {
     // The compiler runs inside the workspace, so every path it gets is absolute.
     let work = work.canonicalize().map_err(|e| failed(e.to_string()))?;
     let (lib_text, header, ir) = (text(work.join(library_name())), text(work.join("bridge.h")), work.join("windows-ir"));
-    let ir_text = text(ir.clone());
+    let own_ir = work.join("ir");
+    let (ir_text, own_ir_text) = (text(ir.clone()), text(own_ir.clone()));
     let mut plan = vec![
         ("check", vec!["check"]),
         ("test", vec!["test"]),
         ("build", vec!["build", "bridge", "--emit", "cdylib", "--emit-header", &header, "-o", &lib_text]),
+        ("calls", vec!["build", "--emit-ir", "bridge", "--cdylib", "-o", &own_ir_text]),
     ];
+    clear(&own_ir)?;
     if windows.is_some() {
         clear(&ir)?;
         plan.push(("windows-ir", vec!["build", "--emit-ir", "bridge", "--cdylib", "--target", WINDOWS, "-o", &ir_text]));
@@ -228,22 +234,27 @@ pub fn build(p: &Project, c: &Compiler, windows: Option<&Path>) -> Res<Build> {
         let ok = step.ok;
         steps.push(step);
         if !ok {
-            return Ok(Build { steps, lib: None });
+            return Ok(Build { steps, lib: None, recursion: None });
         }
     }
     if !lib.is_file() {
         steps.push(Step { name: "library", ok: false, detail: "the compiler reported success but wrote no library".into() });
-        return Ok(Build { steps, lib: None });
+        return Ok(Build { steps, lib: None, recursion: None });
     }
+    let mut code = String::new();
+    for ll in names(&own_ir, ".ll")? {
+        code += &String::from_utf8_lossy(&read(&own_ir.join(ll))?);
+    }
+    let recursion = calls::recursion(&code);
     if let Some(dir) = windows {
-        let bundle = json!({"port": hash, "bridge": sha(bridge(p).as_bytes()), "settings": p.settings, "compiler": {"version": c.version, "sha256": c.sha}});
+        let bundle = json!({"recursion": recursion, "port": hash, "bridge": sha(bridge(p).as_bytes()), "settings": p.settings, "compiler": {"version": c.version, "sha256": c.sha}});
         let ok = objects(&ir, dir, bundle, &work, &mut steps)?;
         if !ok {
-            return Ok(Build { steps, lib: None });
+            return Ok(Build { steps, lib: None, recursion: None });
         }
     }
     stamp(p, &hash, &lib)?;
-    Ok(Build { steps, lib: Some(lib) })
+    Ok(Build { steps, lib: Some(lib), recursion })
 }
 
 fn clear(dir: &Path) -> Res<()> {
@@ -353,7 +364,7 @@ pub fn link(p: &Project, dir: &Path) -> Res<Build> {
     }
     let from = |ok, detail| Step { name: "bundle", ok, detail };
     if let Some(why) = problem {
-        return Ok(Build { steps: vec![from(false, why)], lib: None });
+        return Ok(Build { steps: vec![from(false, why)], lib: None, recursion: None });
     }
     let mut steps = vec![from(true, format!("{} objects match the port; built elsewhere by {}", objects.len(), bundle["compiler"]["version"]))];
     let (linker, paths) = find_linker()?;
@@ -374,7 +385,8 @@ pub fn link(p: &Project, dir: &Path) -> Res<Build> {
     if ok {
         stamp(p, &port, &lib)?;
     }
-    Ok(Build { steps, lib: ok.then_some(lib) })
+    let recursion = serde_json::from_value(bundle["recursion"].clone()).unwrap_or(None);
+    Ok(Build { steps, lib: ok.then_some(lib), recursion })
 }
 
 pub fn read_bundle(dir: &Path) -> Res<Json> {
