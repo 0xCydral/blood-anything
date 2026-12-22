@@ -2,7 +2,8 @@
 //! meant to catch it. Everything runs through the real compiler: without one, nothing is claimed.
 
 use crate::blood::{Compiler, PORT_MANIFEST};
-use crate::checks::{self, CASES, LOCK, Source, State, gate_checks};
+use crate::checks::{self, CASES, LOCK, Source, gate_checks};
+use crate::report::{Check, Report, State};
 use crate::project::{COMPILER, CONFIG, Project, read, sha, write};
 use crate::{Res, Stop, failed, usage};
 use serde_json::Value as Json;
@@ -151,29 +152,28 @@ fn play(s: &Scenario, dir: &Path) -> Played {
     checks::record_quietly(&Project::load(dir)?)?;
     (s.after)(dir)?;
     let p = Project::load(dir)?;
-    let checks = gate_checks(&p, &Source::Compiler(Compiler::find(COMPILER)?), 20261222, true)?;
+    let checks = gate_checks(&p, &Source::Compiler(Compiler::find(COMPILER)?), 20261222)?;
     let open: Vec<_> = checks.iter().filter(|c| c.state != State::Pass).collect();
-    let list = open.iter().map(|c| if c.state == State::NotRun { format!("({} not run)", c.name) } else { c.name.to_string() }).collect::<Vec<_>>().join(" ");
-    let why = |name: &str| checks.iter().find(|c| c.name == name).map_or(String::new(), |c| c.detail.clone());
+    let list = open.iter().map(|c| if c.state == State::NotRun { format!("({} not run)", c.name) } else { c.name.clone() }).collect::<Vec<_>>().join(" ");
+    let why = |name: &str| checks.iter().find(|c| c.name == name).map_or(String::new(), |c| format!("{}{}", c.summary, c.cause.as_ref().map(|w| format!("; {w}")).unwrap_or_default()));
     // The speed check of an original without a bench cannot run at all; that must block the pass too.
-    let wanted = |c: &&&checks::Check| c.name == s.must && (c.state == State::Fail || s.name == "unmeasured-speed");
+    let wanted = |c: &&&Check| c.name == s.must && (c.state == State::Fail || s.name == "unmeasured-speed");
     Ok(if s.must.is_empty() {
-        if open.is_empty() { Ok("every check passed".into()) } else { Err(open.iter().map(|c| format!("{}: {}", c.name, c.detail)).collect::<Vec<_>>().join("\n")) }
+        if open.is_empty() { Ok("every check passed".into()) } else { Err(open.iter().map(|c| format!("{}: {}", c.name, c.summary)).collect::<Vec<_>>().join("\n")) }
     } else if open.iter().any(|c| wanted(&c)) {
-        Ok(format!("{list}\n      {}", why(s.must).lines().take(3).collect::<Vec<_>>().join("\n").trim()))
+        Ok(format!("{list}. {}: {}", s.must, why(s.must)))
     } else {
         Err(format!("`{}` did not refuse it; refused by: {}", s.must, if list.is_empty() { "nothing" } else { &list }))
     })
 }
 
-pub fn run(only: Option<&str>, keep: bool) -> Res<()> {
+pub fn run(only: Option<&str>, keep: bool) -> Res<Report> {
     let list: Vec<&Scenario> = SCENARIOS.iter().filter(|s| only.is_none_or(|o| o == s.name)).collect();
     if list.is_empty() {
         let names: Vec<&str> = SCENARIOS.iter().map(|s| s.name).collect();
         return Err(usage(format!("no such scenario; there are: {}", names.join(", "))));
     }
     let compiler = Compiler::find(COMPILER)?;
-    println!("compiler: {}", compiler.describe());
     let root = std::env::temp_dir().join(format!("blood-anything-selftest-{}", std::process::id()));
     // Speed is judged with nothing else running; the other scenarios share the machine.
     let (timed, rest): (Vec<&Scenario>, Vec<&Scenario>) = list.iter().partition(|s| s.must.is_empty() || s.must == "speed");
@@ -192,7 +192,7 @@ pub fn run(only: Option<&str>, keep: bool) -> Res<()> {
         // A scenario whose thread died has no result, and is reported as wrong below.
         results.extend(threads.into_iter().filter_map(|t| t.join().ok()).flatten());
     });
-    let mut wrong = 0;
+    let mut rows = Vec::new();
     for s in &list {
         let result = match results.iter().position(|(name, _)| *name == s.name).map(|i| results.swap_remove(i).1) {
             Some(Ok(r)) => r,
@@ -200,21 +200,22 @@ pub fn run(only: Option<&str>, keep: bool) -> Res<()> {
             Some(Err(e)) => return Err(e),
             None => Err("the scenario did not finish".into()),
         };
-        let verb = if s.must.is_empty() { "passed " } else { "refused" };
-        match result {
-            Ok(why) => println!("ok     {:<23} {verb}: {why}", s.name),
-            Err(why) => {
-                wrong += 1;
-                println!("WRONG  {:<23} {why}", s.name);
-            }
-        }
+        let verb = if s.must.is_empty() { "passed:" } else { "refused by" };
+        rows.push(match result {
+            // One line each: the reason can carry a whole traceback.
+            Ok(why) => Check::new(s.name, true, format!("{verb} {}", why.lines().next().unwrap_or_default())),
+            Err(why) => Check::new(s.name, false, why.replace('\n', "; ")).fix("Do not trust the gate until this is right: it is a fault in the tool or the machine, not in your port"),
+        });
     }
-    if keep {
-        println!("kept in {}", root.display());
+    let kept = if keep {
+        format!("; kept in {}", root.display())
     } else {
         let _ = std::fs::remove_dir_all(&root);
-    }
-    println!("{} of {} scenarios behaved as they must", list.len() - wrong, list.len());
-    println!("A cheat that is not in this list is not covered by it.");
-    if wrong == 0 { Ok(()) } else { Err(failed(format!("{wrong} scenarios went wrong; do not trust the gate"))) }
+        String::new()
+    };
+    let good = rows.iter().filter(|r| r.state == State::Pass).count();
+    let mut r = Report::from_checks(rows).say(format!("{good} of {} scenarios behaved as they must{kept}", list.len()));
+    r.data.insert("compiler".into(), compiler.json());
+    r.not_tested.push("any cheat that is not in this list".into());
+    Ok(r)
 }

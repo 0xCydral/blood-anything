@@ -4,7 +4,7 @@
 
 Port one pure function to Blood and prove it answers like the original. Blood 0.0.19, a young language you have not seen in training:
 **it looks like Rust and is not.** Read `docs/llm/blood.md` before writing any `.blood` file. Without this repository, `blood-anything guide PAGE`
-prints the same pages: `agents blood porting errors std embedding float_text original_py`.
+prints the same pages: `agents blood porting errors std output embedding windows float_text original_py`.
 
 | File | Tokens | Open it |
 |---|---|---|
@@ -12,6 +12,8 @@ prints the same pages: `agents blood porting errors std embedding float_text ori
 | `docs/llm/porting.md` | 9.4k | always: steps, how languages differ, tables per language, a full example |
 | `docs/llm/errors.md` | 4.3k | when the compiler or `diff` complains: search the code |
 | `docs/llm/std.md` | 7.0k | when you need a std function |
+| `docs/llm/output.md` | 0.6k | when you read results by program: `--json`, causes, `next` |
+| `docs/llm/windows.md` | 0.5k | when the project runs on Windows |
 | `docs/llm/embedding.md` | 1.9k | when you call a finished port from a program |
 
 ## The loop
@@ -29,16 +31,18 @@ blood-anything -C DIR fuzz --count 20000          # against fresh inputs
 blood-anything -C DIR gate                        # the only command that says PASS. Done means PASS
 ```
 
+Lost? `blood-anything -C DIR next` reads the project and names the one next step. Every command also ends with `next:`, and takes `--json`.
+
 ## Use it in your project
 
 1. **Choose** a pure function that a profiler shows to be hot. If the whole run would get less than 1.3x faster with that function free, stop and say so.
-2. **Install:** `git clone https://github.com/0xCydral/blood-anything` or take a local clone, then `cargo install --path .` in it. Blood 0.0.19 for Linux x86-64 and its SHA-256: `scripts/cloud.sh setup` shows the exact download and check.
+2. **Install:** `git clone https://github.com/0xCydral/blood-anything` or take a local clone, then `cargo install --path .` in it. `blood-anything doctor` then says what is missing and gives the exact command, also for Blood itself with its checksum.
 3. **Make a folder** such as `blood/NAME/` in the project: `blood-anything -C blood/NAME init NAME '(..) -> ..'`. Put the original behind the line protocol by importing the project's real function, not a copy.
 4. **Port** with the loop above until PASS. Commit everything in the folder but `.work/` and `.blood/`.
 5. **Embed** as in `docs/llm/embedding.md`: load once, read the trap flag after every call, keep the original as the fallback behind a setting.
 
 - **Project on Linux:** everything runs there. The library is `blood/NAME/.work/libbridge.so`.
-- **Project on Windows:** Blood itself needs Linux (another machine; WSL2 should do but is untested). There: `build --windows bundle`. On the PC, with the Visual Studio C++ Build Tools and a Windows SDK: `blood-anything -C blood/NAME gate --bundle bundle`. The library is `.work\bridge.dll`.
+- **Project on Windows:** Blood itself needs Linux (another machine; WSL2 should do but is untested). Build there, check on the PC: five commands in `docs/llm/windows.md`. The library is `.work\bridge.dll`.
 
 ## Ten rules that prevent most errors
 
@@ -1512,6 +1516,44 @@ No trap, the process ends: stack overflow by deep recursion. No end at all: an e
 | `recorded answers are written in the port` | compute the value |
 | exit code 2, 3 | wrong usage or project file; no compiler |
 
+<!-- docs/llm/output.md -->
+
+# What the tool prints, and `--json`
+
+Answers: how a program or an agent reads the result. Lost the thread? `blood-anything -C DIR next` looks at the files and names the one next step.
+
+On screen a passing check is one line, and a failure shows at most five cases, the shortest inputs first. Every case and log line is in
+`DIR/.work/COMMAND.json`. `--json`, anywhere on the command line, prints one object on one line instead of text.
+
+| Field | Meaning |
+|---|---|
+| `schema` | 1. It rises only when a field changes its meaning or goes away; new fields may appear |
+| `command` | the command that ran |
+| `verdict` | `pass` (only from `gate`), `ok`, `fail`, `error` (wrong usage) or `no_compiler` |
+| `exit` | the exit code: 0 fine, 1 failed or could not be checked, 2 wrong usage, 3 no compiler |
+| `message` | one line, when the command has no checks or stopped early |
+| `checks` | a list, see below |
+| `not_tested` | what this result does not cover. Pass it on when you report a PASS |
+| `data` | numbers of the command: `seed`, `speed`, `recorded`, `compiler`, `library` |
+| `todo` | what to change first, with file and line; `null` when nothing |
+| `next` | the exact command to run after that; `null` when the port is done |
+| `details` | the file with everything |
+
+One check:
+
+| Field | Meaning |
+|---|---|
+| `name` `state` `summary` | `state` is `pass`, `fail` or `not_run`. **`not_run` is never a pass** |
+| `cause` | a compiler code, a trap, or `likely ...`: a pattern in the wrong answers, a hint and not a finding |
+| `fix` `at` | what to change, and `port/src/port.blood:12` |
+| `counts` | `tried same wrong refused untried`, or for `speed` the times in ns |
+| `cases` | up to five of `{"args", "expected", "actual"}`; `"error"` instead of `"actual"` when the port stopped. `"cut": true` when shortened |
+| `cases_total` `log` | how many cases the details file has; the first lines of the compiler |
+
+`gate` runs these checks: `recording` (unchanged, and the original still agrees), `literals` (no copied answers), `sources` (no way out of the
+port), `build`, `recursion`, `recorded`, `held-out` (fresh inputs), `speed`, `unchanged` (no file changed meanwhile).
+A failed `held-out` puts `--seed N` into `next`, so the same inputs come again. A pass with `--seed` asks for one more run without it.
+
 <!-- docs/llm/embedding.md -->
 
 # Calling a finished port from a program
@@ -1644,3 +1686,37 @@ The DLL needs `VCRUNTIME140.dll` and the Universal C Runtime. Trap messages on W
 ## WebAssembly
 
 `blood build lib --target wasm32-unknown-unknown --emit cdylib -o lib.wasm` makes a module with the same exports [from Blood's guide, not tested here].
+
+<!-- docs/llm/windows.md -->
+
+# A port for Windows
+
+Blood 0.0.19 has no Windows release. Build on any Linux x86-64 machine (a server, a cloud machine or WSL2), then check on Windows.
+The Windows PC needs the Visual Studio 2022 Build Tools with "Desktop development with C++". It needs neither Blood nor Clang.
+
+`DIR` is the port's folder, the one with `blood-anything.json`. It must be the same on both sides: same commit, LF line ends.
+
+```sh
+# on Linux
+blood-anything -C DIR gate                       # 1. PASS on Linux first
+blood-anything -C DIR build --windows bundle     # 2. makes the folder `bundle` with objects and bundle.json
+scp -r bundle WINDOWS-PC:REPO/                   # 3. or any other way to copy a folder
+
+# on Windows, in the same repository
+blood-anything -C DIR gate --bundle bundle       # 4. links with link.exe and runs every check on Windows
+blood-anything -C DIR next                       # 5. says "done", or what to do
+```
+
+- The DLL is `DIR/.work/bridge.dll` after step 4, its C header `DIR/.work/bridge.h` after step 2.
+- Any change to the port or the project file makes the bundle invalid: do steps 1 to 4 again.
+- `python3` often does not exist on Windows. Set `"windows_command": ["python", "original.py"]` in `"original"`.
+- The Windows report trusts the bundle that `blood check` and `blood test` passed on Linux, and says so.
+
+## Rules for the program that loads the DLL
+
+1. After every call, on the same thread, read `blood_cdylib_last_trap()`. If it is not 0, the result is worthless: use the original.
+2. After a trap, stop using the port. The memory of that call is lost.
+3. Load the DLL once and never unload it: unloading ends the process (0xC0000005).
+4. Running out of stack ends the process and sets no flag. Write loops, not recursion.
+5. An endless loop never returns and nothing can stop it. Use loops with a fixed end.
+6. The CPU needs AVX2 and BMI2. Check before loading, and keep the original for older machines.

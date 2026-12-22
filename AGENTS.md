@@ -2,7 +2,7 @@
 
 Port one pure function to Blood and prove it answers like the original. Blood 0.0.19, a young language you have not seen in training:
 **it looks like Rust and is not.** Read `docs/llm/blood.md` before writing any `.blood` file. Without this repository, `blood-anything guide PAGE`
-prints the same pages: `agents blood porting errors std embedding float_text original_py`.
+prints the same pages: `agents blood porting errors std output embedding windows float_text original_py`.
 
 | File | Tokens | Open it |
 |---|---|---|
@@ -10,6 +10,8 @@ prints the same pages: `agents blood porting errors std embedding float_text ori
 | `docs/llm/porting.md` | 9.4k | always: steps, how languages differ, tables per language, a full example |
 | `docs/llm/errors.md` | 4.3k | when the compiler or `diff` complains: search the code |
 | `docs/llm/std.md` | 7.0k | when you need a std function |
+| `docs/llm/output.md` | 0.6k | when you read results by program: `--json`, causes, `next` |
+| `docs/llm/windows.md` | 0.5k | when the project runs on Windows |
 | `docs/llm/embedding.md` | 1.9k | when you call a finished port from a program |
 
 ## The loop
@@ -27,16 +29,18 @@ blood-anything -C DIR fuzz --count 20000          # against fresh inputs
 blood-anything -C DIR gate                        # the only command that says PASS. Done means PASS
 ```
 
+Lost? `blood-anything -C DIR next` reads the project and names the one next step. Every command also ends with `next:`, and takes `--json`.
+
 ## Use it in your project
 
 1. **Choose** a pure function that a profiler shows to be hot. If the whole run would get less than 1.3x faster with that function free, stop and say so.
-2. **Install:** `git clone https://github.com/0xCydral/blood-anything` or take a local clone, then `cargo install --path .` in it. Blood 0.0.19 for Linux x86-64 and its SHA-256: `scripts/cloud.sh setup` shows the exact download and check.
+2. **Install:** `git clone https://github.com/0xCydral/blood-anything` or take a local clone, then `cargo install --path .` in it. `blood-anything doctor` then says what is missing and gives the exact command, also for Blood itself with its checksum.
 3. **Make a folder** such as `blood/NAME/` in the project: `blood-anything -C blood/NAME init NAME '(..) -> ..'`. Put the original behind the line protocol by importing the project's real function, not a copy.
 4. **Port** with the loop above until PASS. Commit everything in the folder but `.work/` and `.blood/`.
 5. **Embed** as in `docs/llm/embedding.md`: load once, read the trap flag after every call, keep the original as the fallback behind a setting.
 
 - **Project on Linux:** everything runs there. The library is `blood/NAME/.work/libbridge.so`.
-- **Project on Windows:** Blood itself needs Linux (another machine; WSL2 should do but is untested). There: `build --windows bundle`. On the PC, with the Visual Studio C++ Build Tools and a Windows SDK: `blood-anything -C blood/NAME gate --bundle bundle`. The library is `.work\bridge.dll`.
+- **Project on Windows:** Blood itself needs Linux (another machine; WSL2 should do but is untested). Build there, check on the PC: five commands in `docs/llm/windows.md`. The library is `.work\bridge.dll`.
 
 ## Ten rules that prevent most errors
 

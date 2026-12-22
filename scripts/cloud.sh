@@ -69,7 +69,7 @@ proof() {
   # The untimed commands of both examples run side by side; everything that measures time runs alone.
   mkdir -p target/log
   local jobs=()
-  for e in isqrt weighted_mean all_types; do
+  for e in isqrt weighted_mean all_types basket; do
     (
       say -C examples/$e record
       say -C examples/$e build --windows "$PWD/target/win/$e"
@@ -80,8 +80,8 @@ proof() {
     jobs+=($!)
   done
   for j in "${jobs[@]}"; do wait "$j" || bad=1; done
-  cat target/log/isqrt.txt target/log/weighted_mean.txt target/log/all_types.txt
-  for e in isqrt weighted_mean all_types; do
+  cat target/log/isqrt.txt target/log/weighted_mean.txt target/log/all_types.txt target/log/basket.txt
+  for e in isqrt weighted_mean all_types basket; do
     say -C examples/$e bench
     say -C examples/$e gate
   done

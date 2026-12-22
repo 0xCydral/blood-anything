@@ -12,12 +12,13 @@ pub struct Report {
     pub small: i8
     pub ratio: f32
     pub big: i64
+    pub raw: Vec<u8>
 }
 
 /// Halves and rounds down, also below zero, as Python's `//` does.
 priv fn half(x: i16) -> i16 { if x < 0 && x % 2 != 0 { x / 2 - 1 } else { x / 2 } }
 
-pub fn summary(first: Hit, hits: [Hit], tag: str, small: i8, mid: Option<i16>, ratio: f32, on: bool, big: i64) -> Report {
+pub fn summary(first: Hit, hits: [Hit], tag: str, small: i8, mid: Option<i16>, ratio: f32, on: bool, big: i64, raw: [u8]) -> Report {
     let total: f64 = 0.0 + first.power * first.count.to_f64()
     let sizes: Vec<u64> = [first.name.len()]
     let top: f64 = 0.0
@@ -36,6 +37,8 @@ pub fn summary(first: Hit, hits: [Hit], tag: str, small: i8, mid: Option<i16>, r
         }
     }
     let best: Option<Hit> = if who == 0 { .None } else if who == 1 { .Some(first.clone()) } else { .Some(hits[who - 2].clone()) }
+    let back: Vec<u8> = raw.to_vec()
+    back.reverse()
     let mark = if on { "!" } else { "" }
     Report {
         total,
@@ -47,5 +50,6 @@ pub fn summary(first: Hit, hits: [Hit], tag: str, small: i8, mid: Option<i16>, r
         small: -1 - small,
         ratio,
         big: big ^ 255,
+        raw: back,
     }
 }

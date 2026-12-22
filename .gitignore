@@ -2,3 +2,4 @@ target/
 .work/
 .blood/
 __pycache__/
+dist/

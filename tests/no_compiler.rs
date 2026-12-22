@@ -15,6 +15,9 @@ fn commands_that_need_a_compiler_stop_with_code_3() {
             let (code, text) = run(blood, &["-C", "examples/isqrt", command]);
             assert_eq!(code, Some(3), "{command}: {text}");
             assert!(text.contains("nothing was checked") && !text.contains("PASS"), "{command}: {text}");
+            let (code, json) = run(blood, &["-C", "examples/isqrt", command, "--json"]);
+            assert_eq!(code, Some(3));
+            assert!(json.contains("\"verdict\":\"no_compiler\"") && json.contains("\"schema\":1"), "{command}: {json}");
         }
     }
 }
