@@ -6,9 +6,9 @@ prints the same pages: `agents blood porting errors std embedding float_text ori
 
 | File | Tokens | Open it |
 |---|---|---|
-| `docs/llm/blood.md` | 7.8k | always, first: the language, right and wrong side by side |
-| `docs/llm/porting.md` | 9.1k | always: steps, how languages differ, tables per language, a full example |
-| `docs/llm/errors.md` | 4.2k | when the compiler or `diff` complains: search the code |
+| `docs/llm/blood.md` | 7.9k | always, first: the language, right and wrong side by side |
+| `docs/llm/porting.md` | 9.4k | always: steps, how languages differ, tables per language, a full example |
+| `docs/llm/errors.md` | 4.3k | when the compiler or `diff` complains: search the code |
 | `docs/llm/std.md` | 7.0k | when you need a std function |
 | `docs/llm/embedding.md` | 1.9k | when you call a finished port from a program |
 
@@ -45,7 +45,7 @@ blood-anything -C DIR gate                        # the only command that says P
 3. Integers trap on overflow and below zero, in release too: `saturating_sub`, `wrapping_mul`, or a wider type.
 4. No `&`, no imports, no `impl Type`, no `iter()`, no macros. Paths use dots: `std.text.join`, `Op.Add`.
 5. `.Some(x)`, `.None`, `if o is .Some(q) { }`, `o ?? 0`. Never bare `Some`, `if let`, `unwrap`.
-6. Parameters are borrowed. `.clone()` text, lists and structs that you return, push or store. `f(mut a)` to change `a`.
+6. Take a list as `[T]`, return it as `Vec<T>`, also where the project's signature says `-> [T]`. Parameters are borrowed: `.clone()` text, lists and structs that you return, push or store. `f(mut a)` to change `a`.
 7. `v.pop()`, `m.get(k)`, `s.find(t)`, `parse_f64(s)` fail rather than return an option: `m.get(k) ?? 0.0`, `v.try_pop()`.
 8. Text: `"$a ${n + 1}"` and `out.push(..)`, no `+`. `s.byte(i)`, `s[a..b]`. Lengths are bytes.
 9. Keep the order of float operations. Look up rounding, `max`, `%` and float-to-text for your source language in porting.md.

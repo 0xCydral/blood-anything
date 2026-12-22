@@ -8,9 +8,9 @@ prints the same pages: `agents blood porting errors std embedding float_text ori
 
 | File | Tokens | Open it |
 |---|---|---|
-| `docs/llm/blood.md` | 7.8k | always, first: the language, right and wrong side by side |
-| `docs/llm/porting.md` | 9.1k | always: steps, how languages differ, tables per language, a full example |
-| `docs/llm/errors.md` | 4.2k | when the compiler or `diff` complains: search the code |
+| `docs/llm/blood.md` | 7.9k | always, first: the language, right and wrong side by side |
+| `docs/llm/porting.md` | 9.4k | always: steps, how languages differ, tables per language, a full example |
+| `docs/llm/errors.md` | 4.3k | when the compiler or `diff` complains: search the code |
 | `docs/llm/std.md` | 7.0k | when you need a std function |
 | `docs/llm/embedding.md` | 1.9k | when you call a finished port from a program |
 
@@ -47,7 +47,7 @@ blood-anything -C DIR gate                        # the only command that says P
 3. Integers trap on overflow and below zero, in release too: `saturating_sub`, `wrapping_mul`, or a wider type.
 4. No `&`, no imports, no `impl Type`, no `iter()`, no macros. Paths use dots: `std.text.join`, `Op.Add`.
 5. `.Some(x)`, `.None`, `if o is .Some(q) { }`, `o ?? 0`. Never bare `Some`, `if let`, `unwrap`.
-6. Parameters are borrowed. `.clone()` text, lists and structs that you return, push or store. `f(mut a)` to change `a`.
+6. Take a list as `[T]`, return it as `Vec<T>`, also where the project's signature says `-> [T]`. Parameters are borrowed: `.clone()` text, lists and structs that you return, push or store. `f(mut a)` to change `a`.
 7. `v.pop()`, `m.get(k)`, `s.find(t)`, `parse_f64(s)` fail rather than return an option: `m.get(k) ?? 0.0`, `v.try_pop()`.
 8. Text: `"$a ${n + 1}"` and `out.push(..)`, no `+`. `s.byte(i)`, `s[a..b]`. Lengths are bytes.
 9. Keep the order of float operations. Look up rounding, `max`, `%` and float-to-text for your source language in porting.md.
@@ -119,6 +119,7 @@ namespace shop
 pub struct Line { pub sku: str, pub price: f64, pub qty: u64 = 1 }
 
 const VAT: f64 = 0.19
+const STEPS: [u32; 3] = [10, 50, 100]
 
 /// `Type.name` with the type as first parameter is a method: `line.total()`.
 pub fn Line.total(l: Line) -> f64 { l.price * l.qty.to_f64() * (1.0 + VAT) }
@@ -128,7 +129,7 @@ priv fn helper(n: u64) -> u64 { n + 1 }
 test "a line costs price times quantity" {
     let l = Line { sku: "a", price: 100.0 }
     assert l.qty == 1 && l.total() == 119.0
-    assert helper(1) == 2
+    assert helper(1) == 2 && STEPS[1] == 50
 }
 ```
 
@@ -145,7 +146,7 @@ test "a line costs price times quantity" {
 `u8 u16 u32 u64 i8 i16 i32 i64 f32 f64 bool str`, `[T]` (borrowed slice), `[T; N]`, `Vec<T>`, `Option<T>`, `Result<T, E>`, `Map<K, V>`, `Set<T>`, `Box<T>`, `(A, B)`. No `usize`: lengths and indexes are `u64`.
 
 - A literal takes its type from its slot. Without a slot: `let q: u64 = 5`, `5u64`, `2.0f64`. A whole number is never a float: `1.0`, not `1`.
-- `'a'` is a number, not text: it fits any integer slot (`c == 'a'`). ASCII only; `'é'` is refused.
+- `'a'` is a number, not text: it fits any integer slot (`c == 'a'`). Escapes: `'\''`, `'\\'`, `'\n'`, `'\t'`, `'\0'`. ASCII only; `'é'` is refused, write 233.
 - Mixed types never convert. `to_u8 .. to_u64, to_i8 .. to_i64, to_f32, to_f64` do it, **without any check**.
 
 ```blood
@@ -941,7 +942,7 @@ Names in table cells are those of [blood.md](blood.md): `x y: f64`, `n k: u64`, 
 
 **Do not** change the original or the recording, narrow the domain to hide a difference, set a tolerance to hide one you do not understand, or write recorded answers into the port. `gate` refuses most of these.
 
-**The port calls you:** `[T]` arrives as a slice, `T?` as `Option<T>`, a record as a struct you define with the same name and fields, all `pub`. Return `Vec<T>`, `Option<T>`, `str`, your struct. No `fails`, no `needs`.
+**The port calls you:** `[T]` arrives as a slice, `T?` as `Option<T>`, a record as a struct you define with the same name and fields, all `pub`. **A result `[T]` in the signature is a `Vec<T>` in Blood**, `T?` an `Option<T>`. No `fails`, no `needs`.
 
 ```blood
 pub struct Item { pub name: str, pub price: f64, pub tag: Option<str> }
@@ -964,6 +965,18 @@ pub fn best(items: [Item], limit: f64) -> Best {
     Best { index, names }
 }
 ```
+
+**Settings** in `blood-anything.json`, with their defaults:
+
+| Setting | Meaning |
+|---|---|
+| `domain` | limits per argument or `argument.field`: `min`, `max`, `max_len`, `finite` |
+| `floats` | `"exact"`: the same bits, `-0.0` differs from `0.0`, any NaN equals any NaN. Or `{"relative": 1e-12}` |
+| `min_speedup` 1.3 | how many times faster than the original the port must be, packing of the data included |
+| `cases` 300, `held_out` 2000 | recorded inputs, and fresh inputs in `gate` |
+| `max_refused` 0, `timeout_seconds` 10, `recursion_stack_kb` none | inputs the original may refuse; limit per answer; see above |
+
+Expected values in your tests are fine. `gate` counts recorded answers written in the port, tests included, and tolerates 3: test small round cases of your own.
 
 ## The line protocol of the original
 
@@ -1125,6 +1138,7 @@ test "helpers" {
 | `xs.map(f)`, `xs.filter(f)`, `xs.reduce(f, 0)` | `v.map { a => a + 1 }`, `v.filter { a => a > 1 }`, `v.fold(0u64) { sum, a => sum + a }` |
 | `xs.sort((a, b) => a - b)` | `fs.sort_by { a, b => a.cmp(b) }` |
 | `xs.sort()` | sorts as text: `let q = [ "$a" for a in v]; q.sort()` |
+| `xs[NaN]++`, `xs[-1] = a` | JavaScript changes no element; `std.f64.NAN.to_u64()` is 0, so test first: `if x >= 0.0 && x < 3.0 { v[x.to_u64()] += 1 }` |
 | `xs.indexOf(a)`, `xs.includes(a)` | `v.find_index { a => a == 2 }`, `v.contains(2)` |
 | `obj[k]`, `Map` | `m.get(s) ?? 0`; removal: `m.shift_remove(s)` |
 
@@ -1465,6 +1479,7 @@ Some messages have no code:
 | expected a value, found `()`: a path without a value | `fn f(q: u64) -> u64 { if q > 0 { return 1 } }` | `fn f(q: u64) -> u64 { if q > 0 { return 1 }; 0 }` | `type_mismatch` |
 | `?` on a call that cannot fail | `fn f(q: str) -> u64 { show(q)? }` | `fn f(q: str) -> u64 { show(q) }` | `type_mismatch` |
 | `?` on an option in a function without one | `fn f(q: Option<u64>) -> u64 { q? }` | `fn f(q: Option<u64>) -> u64 { q ?? 0 }` | `type_mismatch` |
+| expected `Vec<T>`, found `[T]`: a new list returned as a slice | `fn f(q: [u64]) -> [u64] { [a + 1 for a in q] }` | `fn f(q: [u64]) -> Vec<u64> { [a + 1 for a in q] }` | `type_mismatch` |
 | branches differ | `if b { 1.0 } else { 0u64 }` | `if b { 1.0f64 } else { 0.0 }` | `type_mismatch` |
 | cannot prove the refined type | `t.push_char('x')` ; `let q: u32 = 65; t.push_char(q)` | `t.push_scalar(65)`, `t.push_char(std.text.Char('x'))` | `type_mismatch` |
 
@@ -1490,6 +1505,7 @@ No trap, the process ends: stack overflow by deep recursion. No end at all: an e
 | It says | Do |
 |---|---|
 | `the port has no current build` | `build` |
+| `port/.blood/... is not text` | a cache from `blood map` or `blood show` run inside `port/`: delete `port/.blood` |
 | `the port does not build` | the lines above it; or a failing test |
 | `port/package.blood differs from the one init writes` | restore it: `name "port"`, `src "src"`, `caps []` |
 | `contains ...` under `sources` | the port may not use services, C or raw memory |
