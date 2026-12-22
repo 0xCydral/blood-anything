@@ -32,6 +32,9 @@ How         The official Linux release compiled this source to Windows code. Cla
             They were linked on Windows, and the resulting compiler built its own standard library.
 blood.exe   SHA-256 $exe
 
+Checked     A compiler rebuilt from this source on Linux wrote the same Windows code as the official release, 279 of 279 files.
+Not tested  That this compiler reproduces itself on Windows.
+
 Not signed: Windows may warn about it. Blood is early pre-alpha, and its cryptography and TLS are unaudited.
 
 Needs       Windows 10 or 11, a CPU with AVX2, the Visual C++ runtime. To build programs also Clang 16 or newer with
