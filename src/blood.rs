@@ -39,7 +39,9 @@ impl Compiler {
                 .and_then(|p| std::env::split_paths(&p).map(|d| d.join(format!("blood{}", std::env::consts::EXE_SUFFIX))).find(|p| p.is_file()))
                 .ok_or_else(|| none("No Blood compiler: `blood` is not on PATH and BLOOD is not set.".into()))?,
         };
-        let path = path.canonicalize().map_err(|e| none(format!("No Blood compiler at {}: {e}.", path.display())))?;
+        // Absolute, because the compiler is started from other folders; not canonical, because Windows then writes `\\?\` in front.
+        std::fs::metadata(&path).map_err(|e| none(format!("No Blood compiler at {}: {e}.", path.display())))?;
+        let path = std::path::absolute(&path).map_err(|e| failed(e.to_string()))?;
         let out = Command::new(&path).arg("--version").stdin(Stdio::null()).output();
         let out = out.map_err(|e| none(format!("{} does not start: {e}.", path.display())))?;
         let version = String::from_utf8_lossy(&out.stdout).trim().to_string();
@@ -193,7 +195,7 @@ fn run(program: &Path, dir: &Path, name: &'static str, args: &[&str], log: &Path
     if !ok {
         check.log.remove(0);
         let (code, place) = hints::read(&text);
-        check.fix = code.as_deref().and_then(hints::fix).or_else(|| test_hint(name, &text));
+        check.fix = code.as_deref().and_then(hints::fix).or_else(|| test_hint(name, &text)).or_else(|| long_path_hint(&text));
         check.cause = code;
         check.at = place;
     }
@@ -207,6 +209,11 @@ fn test_hint(step: &str, text: &str) -> Option<String> {
         _ => return None,
     };
     Some(fix.into())
+}
+
+/// A `blood.exe` linked without the long-path manifest says only `rejected emit: I/O errno 2`.
+fn long_path_hint(text: &str) -> Option<String> {
+    (cfg!(windows) && text.contains("I/O errno 2")).then(|| "The folder path is probably too long for this blood.exe: use a shorter folder, or link it with scripts/blood.manifest".into())
 }
 
 pub fn library_name() -> String {
@@ -232,7 +239,7 @@ pub fn build(p: &Project, c: &Compiler, windows: Option<&Path>) -> Res<Build> {
     let _ = std::fs::remove_file(&lib);
     let text = |p: PathBuf| p.to_string_lossy().into_owned();
     // The compiler runs inside the workspace, so every path it gets is absolute.
-    let work = work.canonicalize().map_err(|e| failed(e.to_string()))?;
+    let work = std::path::absolute(work).map_err(|e| failed(e.to_string()))?;
     let (lib_text, header, ir) = (text(work.join(library_name())), text(work.join("bridge.h")), work.join("windows-ir"));
     let own_ir = work.join("ir");
     let (ir_text, own_ir_text) = (text(ir.clone()), text(own_ir.clone()));
@@ -318,7 +325,7 @@ fn objects(ir: &Path, dir: &Path, mut bundle: Json, logs: &Path, steps: &mut Vec
         clear(dir)?;
     }
     std::fs::create_dir_all(dir).map_err(|e| failed(e.to_string()))?;
-    let dir = dir.canonicalize().map_err(|e| failed(e.to_string()))?;
+    let dir = std::path::absolute(dir).map_err(|e| failed(e.to_string()))?;
     let mut made = serde_json::Map::new();
     for ll in &shards {
         let obj = ll.replace(".ll", ".obj");

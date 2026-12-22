@@ -56,6 +56,10 @@ Some messages have no code:
 | `BorrowedWrite` | `let q: Vec<(str, u64)> = [("a", 1)]; for a in q { dbg(a.0) }` | `dbg` and other calls that keep the value need a copy: `let q: Vec<(str, u64)> = [("a", 1)]; for a in q { dbg(a.0.clone()) }` |
 | `unsupported construct: index_nominal` | `s[0]` | A byte is `s.byte(0)`, a part is `s[0..1]` |
 
+**`[lower] rejected emit: I/O errno 2` on Windows**, while `check` passes: a file path became longer than 260 characters. The compiler adds
+about 190 characters below the package folder. Move the project to a shorter folder, or use a `blood.exe` linked with `scripts/blood.manifest`,
+as `scripts/windows-compiler.ps1` does; Windows must also have `LongPathsEnabled` set to 1.
+
 ## `syntax_error`, by message
 
 <!-- check message=1 wrong=2 right=3 -->

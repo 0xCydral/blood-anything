@@ -664,9 +664,9 @@ pub fn next_step(dir: &Path) -> (String, Option<String>, Option<String>) {
         let line = String::from_utf8_lossy(b).lines().position(|l| l.trim_start().starts_with("TODO"))?;
         Some(format!("port/{path}:{}", line + 1))
     });
-    if port.is_empty() || unwritten.is_some() {
+    if unwritten.is_some() || place_of(&p, &p.name).is_none() {
         let place = unwritten.unwrap_or_else(|| "port/src/port.blood".into());
-        return ("the port is not written yet".into(), Some(format!("{place}: write it, following {}", p.files.join(", "))), cmd("build"));
+        return ("the port is not written yet".into(), Some(format!("{place}: write `pub fn {}`, following {}", p.name, p.files.join(", "))), cmd("build"));
     }
     let last: Option<Json> = std::fs::read(crate::report::details(&p, "gate")).ok().and_then(|b| serde_json::from_slice(&b).ok());
     let last = last.filter(|l| fingerprint(&p).is_ok_and(|f| l["data"]["fingerprint"] == f));

@@ -11,13 +11,13 @@ prints the same pages: `agents blood porting python javascript lua rust c go err
 | `docs/llm/blood.md` | 7.7k | always, first: the language, right and wrong side by side |
 | `docs/llm/porting.md` | 2.9k | always: steps, settings, how languages differ |
 | `docs/llm/from-python.md` | 1.7k | your source is Python; else `from-javascript.md` (also TypeScript), `from-lua.md`, `from-rust.md`, `from-c.md`, `from-go.md` |
-| `docs/llm/errors.md` | 4.4k | only when the compiler or `diff` complains: search the code |
+| `docs/llm/errors.md` | 4.5k | only when the compiler or `diff` complains: search the code |
 | `docs/llm/std.md` | 6.1k | when you need a std function: search the name |
 | `docs/llm/output.md` | 0.6k | when a program reads the tool's `--json` |
 | `docs/llm/example.md` | 1.8k | when you want to see a finished port |
 | `docs/llm/more.md` | 0.7k | views, SIMD, threads, files |
-| `docs/llm/embedding.md` | 1.9k | when you call a finished port from a program |
-| `docs/llm/windows.md` | 0.5k | when the program runs on Windows |
+| `docs/llm/embedding.md` | 2.0k | when you call a finished port from a program |
+| `docs/llm/windows.md` | 0.8k | when you work on Windows or the program runs there |
 
 ## The loop
 
@@ -45,7 +45,7 @@ Lost? `blood-anything -C DIR next` reads the project and names the one next step
 5. **Embed** as in `docs/llm/embedding.md`: load once, read the trap flag after every call, keep the original as the fallback behind a setting.
 
 - **Project on Linux:** everything runs there. The library is `blood/NAME/.work/libbridge.so`.
-- **Project on Windows:** Blood itself needs Linux (another machine; WSL2 should do but is untested). Build there, check on the PC: five commands in `docs/llm/windows.md`. The library is `.work\bridge.dll`.
+- **Project on Windows:** a native compiler, linked once, or building on Linux and checking on the PC: `docs/llm/windows.md`. The library is `.work\bridge.dll`.
 
 ## Ten rules that prevent most errors
 
@@ -1331,6 +1331,10 @@ Some messages have no code:
 | `BorrowedWrite` | `let q: Vec<(str, u64)> = [("a", 1)]; for a in q { dbg(a.0) }` | `dbg` and other calls that keep the value need a copy: `let q: Vec<(str, u64)> = [("a", 1)]; for a in q { dbg(a.0.clone()) }` |
 | `unsupported construct: index_nominal` | `s[0]` | A byte is `s.byte(0)`, a part is `s[0..1]` |
 
+**`[lower] rejected emit: I/O errno 2` on Windows**, while `check` passes: a file path became longer than 260 characters. The compiler adds
+about 190 characters below the package folder. Move the project to a shorter folder, or use a `blood.exe` linked with `scripts/blood.manifest`,
+as `scripts/windows-compiler.ps1` does; Windows must also have `LongPathsEnabled` set to 1.
+
 ## `syntax_error`, by message
 
 | Message contains | Wrong | Fix |
@@ -1750,7 +1754,7 @@ if unsafe { trap() } != 0 { return original(input) }
 
 ## Windows
 
-Blood 0.0.19 has no Windows release. Linux writes Windows code; the PC links it and needs neither Blood nor LLVM, only the Visual Studio C++ Build Tools and a Windows SDK.
+Two ways, in [windows.md](windows.md): a native compiler that you link once, or the one below. Linux writes Windows code; the PC links it and needs neither Blood nor LLVM, only the Visual Studio C++ Build Tools and a Windows SDK.
 
 ```text
 linux$    blood-anything -C DIR build --windows bundle
@@ -1777,8 +1781,37 @@ The DLL needs `VCRUNTIME140.dll` and the Universal C Runtime. Trap messages on W
 
 # A port for Windows
 
-Blood 0.0.19 has no Windows release. Build on any Linux x86-64 machine (a server, a cloud machine or WSL2), then check on Windows.
-The Windows PC needs the Visual Studio 2022 Build Tools with "Desktop development with C++". It needs neither Blood nor Clang.
+Blood 0.0.19 has no Windows release. Two ways, both measured on Windows 11:
+
+| | Needs on Windows | Choose it when |
+|---|---|---|
+| A. Native compiler | Visual Studio 2022 C++ Build Tools, LLVM 16 or newer | you work on Windows; needs a Linux machine once |
+| B. Build on Linux, check on Windows | Visual Studio 2022 C++ Build Tools | you have a Linux machine or CI anyway |
+
+## A. Native compiler
+
+Once. The Linux machine needs 16 GB of memory, Clang and the Blood release (`blood-anything doctor` there gives the command):
+
+```sh
+# on Linux, in this repository: writes target/win/compiler, 279 objects, 88 MB; about 5 minutes
+scripts/windows-compiler.sh
+# on Windows, in this repository, with that folder copied over; about 10 minutes
+powershell -ExecutionPolicy Bypass -File scripts\windows-compiler.ps1 -Llvm C:\LLVM -Work D:\blood-native
+```
+
+It installs into `%LOCALAPPDATA%\Programs\Blood` and does not change PATH. In every session after that:
+
+```powershell
+$env:BLOOD = "$env:LOCALAPPDATA\Programs\Blood\bin\blood.exe"; $env:BLOOD_CC = 'C:\LLVM\bin\clang.exe'
+blood-anything -C DIR gate        # and every other command, as on Linux
+```
+
+- `std-store` works only with the very `blood.exe` that built it. Never mix two builds.
+- Tested: `blood new check test build run`, the selftest and every example gate. **Not tested:** that this compiler, rebuilt by itself,
+  comes out the same (`-Rebuild`, needs about 9 GB of memory).
+- On Windows the port is not kept from opening files or starting programs while it is checked. On Linux x86-64 it is.
+
+## B. Build on Linux, check on Windows
 
 `DIR` is the port's folder, the one with `blood-anything.json`. It must be the same on both sides: same commit, LF line ends.
 
@@ -1795,8 +1828,9 @@ blood-anything -C DIR next                       # 5. says "done", or what to do
 
 - The DLL is `DIR/.work/bridge.dll` after step 4, its C header `DIR/.work/bridge.h` after step 2.
 - Any change to the port or the project file makes the bundle invalid: do steps 1 to 4 again.
-- `python3` often does not exist on Windows. Set `"windows_command": ["python", "original.py"]` in `"original"`.
 - The Windows report trusts the bundle that `blood check` and `blood test` passed on Linux, and says so.
+
+`python3` often does not exist on Windows. Set `"windows_command": ["python", "original.py"]` in `"original"`; `init` does.
 
 ## Rules for the program that loads the DLL
 

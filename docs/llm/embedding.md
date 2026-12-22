@@ -106,7 +106,7 @@ if unsafe { trap() } != 0 { return original(input) }
 
 ## Windows
 
-Blood 0.0.19 has no Windows release. Linux writes Windows code; the PC links it and needs neither Blood nor LLVM, only the Visual Studio C++ Build Tools and a Windows SDK.
+Two ways, in [windows.md](windows.md): a native compiler that you link once, or the one below. Linux writes Windows code; the PC links it and needs neither Blood nor LLVM, only the Visual Studio C++ Build Tools and a Windows SDK.
 
 ```text
 linux$    blood-anything -C DIR build --windows bundle

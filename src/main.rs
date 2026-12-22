@@ -97,7 +97,7 @@ fn doctor(dir: &Path) -> Res<Report> {
         Err(Stop::NoCompiler(e) | Stop::Failed(e) | Stop::Usage(e)) => {
             no_compiler = true;
             let fix = if cfg!(windows) {
-                "Blood 0.0.19 has no Windows release: build on Linux and check here, see `blood-anything guide windows`"
+                "Blood 0.0.19 has no Windows release: build a native compiler once, or build the port on Linux and check it here; `blood-anything guide windows` has both. If you have one, set BLOOD to its blood.exe and BLOOD_CC to clang.exe"
             } else if !host::LOCKED_DOWN || wanted != COMPILER {
                 "Install it and set BLOOD to the path of its `blood` binary"
             } else {
@@ -124,7 +124,11 @@ fn doctor(dir: &Path) -> Res<Report> {
     if !cfg!(windows) || !no_compiler {
         list.push(match std::process::Command::new(&cc).arg("--version").output() {
             Ok(o) if o.status.success() => Check::new("clang", true, String::from_utf8_lossy(&o.stdout).lines().next().unwrap_or("").into()),
-            _ => Check::new("clang", false, format!("`{cc}` does not run")).fix("Install Clang 16 or newer: `sudo apt-get install -y clang` on Debian and Ubuntu, or set BLOOD_CC"),
+            _ => Check::new("clang", false, format!("`{cc}` does not run")).fix(if cfg!(windows) {
+                "Install LLVM 16 or newer, or set BLOOD_CC to the path of its clang.exe; lld-link.exe must be beside it"
+            } else {
+                "Install Clang 16 or newer: `sudo apt-get install -y clang` on Debian and Ubuntu, or set BLOOD_CC"
+            }),
         });
     }
     match &project {
