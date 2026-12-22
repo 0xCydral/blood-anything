@@ -88,11 +88,16 @@ impl Bridge {
                 "let n = r.u32_le()?.to_u64()\n    let raw = r.take(n)?\n    let text = try { std.text.from_utf8_slice(raw)? } catch { std.Malformed { .. } => return .None }\n    .Some(text)".into(),
                 "w.push_u32_le(v.len().to_u32())\n    w.push_bytes(v)".into(),
             ),
+            // Bytes go over in one piece; one at a time, packing costs more than most ports.
+            Type::List(t) if **t == (Type::Int { bits: 8, signed: false }) => (
+                "let n = r.u32_le()?.to_u64()\n    let raw = r.take(n)?\n    .Some(raw.to_vec())".into(),
+                "w.push_u32_le(v.len().to_u32())\n    w.push_bytes(v)".into(),
+            ),
             Type::List(t) => {
                 let i = self.codec(t);
                 let t = t.blood_owned();
                 (
-                    format!("let n = r.u32_le()?.to_u64()\n    let v: Vec<{t}> = []\n    for i in 0..n {{\n        v.push(read_{i}(mut r)?)\n    }}\n    .Some(v)"),
+                    format!("let n = r.u32_le()?.to_u64()\n    let v: Vec<{t}> = Vec.with_capacity<{t}>(if n < r.remaining() {{ n }} else {{ r.remaining() }})\n    for i in 0..n {{\n        v.push(read_{i}(mut r)?)\n    }}\n    .Some(v)"),
                     format!("w.push_u32_le(v.len().to_u32())\n    for x in v {{\n        write_{i}(mut w, x)\n    }}"),
                 )
             }

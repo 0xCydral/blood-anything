@@ -150,6 +150,10 @@ impl Project {
             for entry in list {
                 let entry = entry.map_err(|e| failed(e.to_string()))?;
                 let path = format!("{prefix}{}", entry.file_name().to_string_lossy());
+                // The compiler's own cache, left by `blood map` and the like. It never enters the build either.
+                if path == ".blood" {
+                    continue;
+                }
                 let kind = entry.file_type().map_err(|e| failed(e.to_string()))?;
                 if kind.is_dir() {
                     walk(&entry.path(), &format!("{path}/"), out)?;

@@ -1,0 +1,129 @@
+# Calling a finished port from a program
+
+Answers: how to load Blood code from C, Rust, Python or any language with a C interface, on Linux and on Windows. Blood 0.0.19.
+
+**Seven rules:**
+
+1. **After every call read `blood_cdylib_last_trap()`, on the same thread.** After an overflow or a bad index the call returns 0, which looks like an answer. Non-zero means: throw the result away and use the original.
+2. The flag belongs to the thread, and the next good call clears it.
+3. **After a trap stop using the port.** The memory that call owned is lost each time (about 8 kB for an 8 kB list).
+4. **On Windows never unload the DLL** (`FreeLibrary`, dropping a Rust `Library`). Once a live thread has used Blood's heap, unloading ends the process with 0xC0000005. Load once, keep it for the life of the process.
+5. **Running out of stack ends the process** on both systems, without a flag. No recursion in the port, and call it on a thread whose stack size you chose.
+6. An endless loop never returns. `@budget(max_steps: N)` stops it with a trap, and made loops 3 to 3.5 times slower.
+7. Batch. A call costs 5 to 11 ns with the trap check. For tiny functions send hundreds of cases per call; send numbers rather than text and records with text.
+
+Keep the original in the program: use it when the library does not load, the CPU has no AVX2 (`x86-64-v3`), a start-up check with known answers fails, or a trap was seen.
+
+## Two ways in
+
+| | Use it when |
+|---|---|
+| `ba_call` in the library that `blood-anything build` leaves in `DIR/.work/` | the types hold text, lists or records. It takes packed little-endian bytes |
+| your own `@export` function | the data is plain numbers and flat structs: no packing, fastest |
+
+`uint64_t ba_call(uint64_t count, const uint8_t *in, size_t in_len, uint8_t *out, size_t out_len)` answers `count` cases, arguments one after the other: integers and floats in
+their size, `bool` one byte, text and lists a `u32` length and then the content, an optional value one byte 0 or 1 and then the value, a record its fields in order.
+It returns the bytes it needs; when that is more than `out_len`, nothing was written: call again with more room. `UINT64_MAX`: the input could not be read.
+
+## Your own export
+
+`examples/embed` has all of this, and `examples/embed/run.sh` runs it. `package.blood` must name the symbols:
+
+```text
+Package {
+    name: "embed"
+    src: "src"
+    caps: []
+    ffi: Ffi { symbols: ["embed_*"] }
+}
+```
+
+```blood file=examples/embed/src/embed.blood
+namespace embed
+
+@repr(C) @derive(Copy)
+pub struct Mod { pub value: f64, pub kind: u32, pub flags: u32 }
+
+/// One call answers many cases: `starts` says where each case begins in `mods`, `out` gets one number per case.
+@export("embed_totals")
+pub fn totals(mods: [Mod], starts: [u64], mut out: [f64]) -> u64 {
+    for i in 0..starts.len() {
+        let end = if i + 1 < starts.len() { starts[i + 1] } else { mods.len() }
+        let sum: f64 = 0.0
+        for m in mods[starts[i]..end] { if m.kind == 1 { sum += m.value } }
+        out[i] = 100.0 * (1.0 + sum / 100.0)
+    }
+    starts.len()
+}
+
+test "two cases in one call" {
+    let mods: Vec<Mod> = [Mod { value: 50.0, kind: 1, flags: 0 }, Mod { value: 9.0, kind: 2, flags: 0 }, Mod { value: 20.0, kind: 1, flags: 0 }]
+    let out: Vec<f64> = [0.0, 0.0]
+    assert totals(mods, [0, 2], mut out) == 2 && out[0] == 150.0 && out[1] == 120.0
+}
+```
+
+```sh
+blood build embed --emit cdylib --emit-header embed.h -o libembed.so
+clang -O2 call.c -o call ./libembed.so
+```
+
+```c
+#include <stdio.h>
+#include "embed.h"
+
+int main(void) {
+    embed_Mod mods[] = {{50.0, 1, 0}, {9.0, 2, 0}, {20.0, 1, 0}};
+    uint64_t starts[] = {0, 2}, bad[] = {9};
+    double out[2];
+    embed_totals(mods, 3, starts, 2, out, 2);
+    if (blood_cdylib_last_trap()) return 1;               /* after every call, on the same thread */
+    printf("%g %g\n", out[0], out[1]);
+    embed_totals(mods, 3, bad, 1, out, 2);                /* a range outside the list */
+    if (blood_cdylib_last_trap()) printf("trapped: %s\n", blood_last_trap_msg());
+    return 0;
+}
+```
+
+It prints `150 120` and `trapped: trap: bounds_check in embed:embed.totals at src/embed.blood:12`.
+
+- An exported function has no `fails`, no `needs` and no type parameters. `[T]` becomes pointer and length, `mut [T]` a writable pointer and length, `@repr(C) @derive(Copy)` structs pass as they are. It cannot return a list: write into `mut out: [T]`.
+- `mut` ranges must not overlap other arguments. `(NULL, 0)` is an empty list, `(NULL, n)` traps.
+- Threads your program started may call without preparation. 16 threads at once gave no wrong answer.
+- A gate PASS covers the port function, not a new export around it. Compare the export with the original on the recorded inputs as well.
+
+In Rust with `libloading`:
+
+```rust
+type Totals = unsafe extern "C" fn(*const Mod, usize, *const u64, usize, *mut f64, usize) -> u64;
+type Trap = unsafe extern "C" fn() -> i32;
+let lib: &'static Library = Box::leak(Box::new(unsafe { Library::new(path)? }));      // never unloaded
+let (totals, trap) = unsafe { (*lib.get::<Totals>(b"embed_totals")?, *lib.get::<Trap>(b"blood_cdylib_last_trap")?) };
+unsafe { totals(mods.as_ptr(), mods.len(), starts.as_ptr(), starts.len(), out.as_mut_ptr(), out.len()) };
+if unsafe { trap() } != 0 { return original(input) }
+```
+
+## Windows
+
+Blood 0.0.19 has no Windows release. Linux writes Windows code; the PC links it and needs neither Blood nor LLVM, only the Visual Studio C++ Build Tools and a Windows SDK.
+
+```text
+linux$    blood-anything -C DIR build --windows bundle
+windows>  blood-anything -C DIR gate --bundle bundle
+```
+
+For your own export, on Linux and then in a Windows prompt:
+
+```text
+blood build --emit-ir embed --cdylib --target x86_64-pc-windows-msvc -o ir
+clang -c -O2 -Wno-override-module -fms-runtime-lib=dll --target=x86_64-pc-windows-msvc ir/X.ll -o obj/X.obj      (each file in ir)
+
+link /NOLOGO /DLL /MACHINE:X64 /NODEFAULTLIB:libcmt /OUT:embed.dll obj\*.obj msvcrt.lib ucrt.lib vcruntime.lib ^
+     legacy_stdio_definitions.lib kernel32.lib synchronization.lib bcrypt.lib ws2_32.lib
+```
+
+The DLL needs `VCRUNTIME140.dll` and the Universal C Runtime. Trap messages on Windows carry no file and line: repeat the input on Linux to see them.
+
+## WebAssembly
+
+`blood build lib --target wasm32-unknown-unknown --emit cdylib -o lib.wasm` makes a module with the same exports [from Blood's guide, not tested here].

@@ -11,7 +11,13 @@ SRC=$HOME/blood-src
 cd "$SRC"
 git log -1 --format='source: %H'
 rm -rf "$HOME/ir-win"
-time "$BLOOD" load .
+# Checking the whole repository needs more than 8 GB of memory; recording the files is enough for one program.
+if [ "$(awk '/MemTotal/ {print int($2 / 1048576)}' /proc/meminfo)" -lt 15 ] && [ ! -e /swapfile-blood ]; then
+  sudo -n fallocate -l 16G /swapfile-blood && sudo -n chmod 600 /swapfile-blood && sudo -n mkswap -q /swapfile-blood && sudo -n swapon /swapfile-blood
+fi
+time "$BLOOD" load --stage-only .
+# Fewer workers use less memory.
+[ "$(nproc)" -gt 4 ] || export BLOOD_JOBS=2
 time "$BLOOD" build blood.drive.main --emit ir --target x86_64-pc-windows-msvc -o "$HOME/ir-win"
 rm -rf "$OUT"; mkdir -p "$OUT"
 ls "$HOME/ir-win" | wc -l

@@ -496,6 +496,7 @@ fn report(b: crate::blood::Build) -> Report {
     let mut r = Report::from_checks(b.steps);
     if let Some(lib) = b.lib {
         r.data.insert("library".into(), json!(lib.display().to_string()));
+        r.message = Some(format!("library: {}", lib.display()));
     }
     r
 }

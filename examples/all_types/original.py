@@ -6,7 +6,7 @@ import time
 SPECIAL = {"NaN": float("nan"), "Infinity": float("inf"), "-Infinity": float("-inf")}
 
 
-def summary(first, hits, tag, small, mid, ratio, on, big):
+def summary(first, hits, tag, small, mid, ratio, on, big, raw):
     total = 0.0
     best = None
     sizes = []
@@ -25,6 +25,7 @@ def summary(first, hits, tag, small, mid, ratio, on, big):
         "small": -1 - small,
         "ratio": ratio,
         "big": big ^ 255,
+        "raw": raw[::-1],
     }
 
 
@@ -39,9 +40,9 @@ def text(x):
 
 
 def read(args):
-    first, hits, tag, small, mid, ratio, on, big = args
+    first, hits, tag, small, mid, ratio, on, big, raw = args
     hit = lambda h: {**h, "power": number(h["power"])}
-    return hit(first), [hit(h) for h in hits], tag, small, mid, number(ratio), on, big
+    return hit(first), [hit(h) for h in hits], tag, small, mid, number(ratio), on, big, raw
 
 
 def write(r):

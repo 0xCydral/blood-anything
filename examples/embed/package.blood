@@ -1,0 +1,6 @@
+Package {
+    name: "embed"
+    src: "src"
+    caps: []
+    ffi: Ffi { symbols: ["embed_*"] }
+}

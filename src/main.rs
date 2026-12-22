@@ -79,7 +79,7 @@ fn init(dir: &Path, name: &str, signature: &str) -> Res<Report> {
     project::write(&dir.join("port/src/port.blood"), &port)?;
     project::write(&dir.join("port/src/port_tests.blood"), &format!("namespace port\n\ntest \"{name} works\" {{\n    TODO write one test; `blood test` refuses a port without any\n}}\n"))?;
     // The project may live in any repository. Its files are hashed, so Git must not change their line ends.
-    project::write(&dir.join(".gitignore"), ".work/\n__pycache__/\n")?;
+    project::write(&dir.join(".gitignore"), ".work/\n.blood/\n__pycache__/\n")?;
     project::write(&dir.join(".gitattributes"), "* text=auto eol=lf\n")?;
     let mut r = Report::new().say(format!("wrote {CONFIG} and port/ in {}; `blood-anything guide` explains the steps, `guide blood` the language", dir.display()));
     let step = checks::next_step(dir);

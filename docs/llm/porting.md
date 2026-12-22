@@ -49,7 +49,7 @@ pub fn best(items: [Item], limit: f64) -> Best {
 
 ## The line protocol of the original
 
-One JSON object per line in, one per line out, flushed. `{"args":[..]}` gives `{"ok":VALUE}` or `{"err":"why"}`. `{"bench":[[..],[..]],"reps":N}` gives `{"ns":T}`: the time for all cases N times, without JSON. NaN and infinities travel as `"NaN"`, `"Infinity"`, `"-Infinity"` in both directions. A complete Python original: `examples/basket/original.py`. In Node:
+One JSON object per line in, one per line out, flushed. `{"args":[..]}` gives `{"ok":VALUE}` or `{"err":"why"}`. `{"bench":[[..],[..]],"reps":N}` gives `{"ns":T}`: the time for all cases N times, without JSON. NaN and infinities travel as `"NaN"`, `"Infinity"`, `"-Infinity"` in both directions. A complete Python original: `examples/basket/original.py` (`blood-anything guide original_py`). In Node:
 
 ```js
 const num = x => typeof x === "string" ? Number(x) : x;           // an f64 argument

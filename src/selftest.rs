@@ -202,7 +202,8 @@ pub fn run(only: Option<&str>, keep: bool) -> Res<Report> {
         };
         let verb = if s.must.is_empty() { "passed:" } else { "refused by" };
         rows.push(match result {
-            Ok(why) => Check::new(s.name, true, format!("{verb} {why}")),
+            // One line each: the reason can carry a whole traceback.
+            Ok(why) => Check::new(s.name, true, format!("{verb} {}", why.lines().next().unwrap_or_default())),
             Err(why) => Check::new(s.name, false, why.replace('\n', "; ")).fix("Do not trust the gate until this is right: it is a fault in the tool or the machine, not in your port"),
         });
     }

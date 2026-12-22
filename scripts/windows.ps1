@@ -7,7 +7,7 @@ Set-Location (Split-Path $PSScriptRoot)
 $tool = Join-Path $Bin 'blood-anything.exe'
 $bad = 0
 
-foreach ($e in 'isqrt', 'weighted_mean', 'all_types') {
+foreach ($e in 'isqrt', 'weighted_mean', 'all_types', 'basket') {
   "== $e"
   & $tool -C "examples\$e" gate --bundle (Resolve-Path "$Bundles\$e").Path
   if ($LASTEXITCODE) { $bad++ }

@@ -3,6 +3,8 @@
 
 use crate::project::Project;
 use serde_json::{Map, Value as Json, json};
+use std::fmt::Write as _;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 /// Raised when a field changes its meaning or goes away. New fields can appear at any time.
@@ -81,13 +83,13 @@ impl Check {
         o
     }
 
-    fn print(&self) {
+    fn text(&self, out: &mut String) {
         let word = match self.state {
             State::Pass => "ok     ",
             State::Fail => "FAIL   ",
             State::NotRun => "NOT RUN",
         };
-        println!("{word} {:<10} {}", self.name, self.summary);
+        let _ = writeln!(out, "{word} {:<10} {}", self.name, self.summary);
         if self.state == State::Pass {
             return;
         }
@@ -95,15 +97,17 @@ impl Check {
             let c = shorten(c);
             let text = |k: &str| c[k].as_str().map_or_else(|| c[k].to_string(), String::from);
             let got = if c.get("error").is_some() { text("error") } else { format!("got {}", text("actual")) };
-            println!("        {} expected {}, {got}", text("args"), text("expected"));
+            let _ = writeln!(out, "        {} expected {}, {got}", text("args"), text("expected"));
         }
         if self.cases.len() > SHOWN {
-            println!("        and {} more", self.cases.len() - SHOWN);
+            let _ = writeln!(out, "        and {} more", self.cases.len() - SHOWN);
         }
-        self.log.iter().take(SHOWN).for_each(|l| println!("        {l}"));
+        for l in self.log.iter().take(SHOWN) {
+            let _ = writeln!(out, "        {l}");
+        }
         for (word, value) in [("cause", &self.cause), ("fix", &self.fix), ("at", &self.at)] {
             if let Some(v) = value {
-                println!("        {word}: {v}");
+                let _ = writeln!(out, "        {word}: {v}");
             }
         }
     }
@@ -190,31 +194,38 @@ impl Report {
     }
 
     pub fn show(&self, as_json: bool) {
-        if as_json {
-            println!("{}", self.json(SHOWN));
-            return;
-        }
-        self.checks.iter().for_each(Check::print);
+        let text = if as_json { format!("{}\n", self.json(SHOWN)) } else { self.text() };
+        // A reader that stops early, like `head`, is no reason to fail.
+        let _ = std::io::stdout().write_all(text.as_bytes());
+    }
+
+    fn text(&self) -> String {
+        let mut out = String::new();
+        self.checks.iter().for_each(|c| c.text(&mut out));
+        let mut line = |word: &str, value: &str| {
+            let _ = writeln!(out, "{word}{value}");
+        };
         if let Some(m) = &self.message {
-            println!("{m}");
+            line("", m);
         }
         if !self.not_tested.is_empty() {
-            println!("not tested: {}", self.not_tested.join("; "));
+            line("not tested: ", &self.not_tested.join("; "));
         }
         match self.verdict {
-            "pass" => println!("PASS"),
-            "fail" if self.command == "gate" => println!("NOT PASSED"),
+            "pass" => line("", "PASS"),
+            "fail" if self.command == "gate" => line("", "NOT PASSED"),
             _ => {}
         }
         if let Some(t) = &self.todo {
-            println!("todo: {t}");
+            line("todo: ", t);
         }
         if let Some(n) = &self.next {
-            println!("next: {n}");
+            line("next: ", n);
         }
         if let (Some(d), true) = (&self.details, self.exit != 0) {
-            println!("details: {d}");
+            line("details: ", d);
         }
+        out
     }
 }
 

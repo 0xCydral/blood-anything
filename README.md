@@ -1,35 +1,41 @@
 # blood-anything
 
-Move one pure function to [Blood](https://github.com/anomalyco/blood) and check it against the program it replaces.
+Move one slow, pure function to [Blood](https://github.com/anomalyco/blood) and prove that it still gives the same answers. You keep
+the original; the tool records its answers, builds the port with the real compiler and compares the two on recorded and fresh inputs.
 
-You keep the original. The tool records its answers, builds your Blood port with the real compiler, and compares the two
-on recorded and on fresh inputs. `gate` says PASS only when every check ran and succeeded. Without a Blood compiler it
-stops with exit code 3.
+**For people:** Blood is early pre-alpha, and this tool works with Blood 0.0.19 only. MIT licensed. The rest is written for coding agents.
 
-> **Blood is early pre-alpha.** This tool is tested with Blood 0.0.19 only and refuses other versions unless you name one.
+## Paste this into your coding agent
+
+```text
+Port the function FUNCTION in FILE to Blood with blood-anything, and prove it answers like the original.
+Get https://github.com/0xCydral/blood-anything, run `cargo install --path .` in it, and read its AGENTS.md, docs/llm/blood.md and
+docs/llm/porting.md completely before you write any code: Blood is newer than your training and is not Rust.
+Work in blood/FUNCTION/ of my project. Do not change the original or its recorded answers to make a check pass.
+You are done when `blood-anything -C blood/FUNCTION gate` says PASS. Then show me the report, including what it lists as not tested.
+```
+
+## For agents
+
+Start at [AGENTS.md](AGENTS.md). All pages in one file: [llms-full.txt](llms-full.txt). From the installed tool: `blood-anything guide`.
+To install the skill, copy `skills/blood-port/` to your skills folder; it needs only the installed tool.
 
 ## Example
 
 `examples/isqrt` replaces a Python function. On Linux, with `blood` on `PATH` (or `BLOOD` set) and Clang 16 or newer:
 
 ```text
-$ blood-anything -C examples/isqrt record
-recorded 212 different inputs, each asked twice; the original refused 0
-
 $ blood-anything -C examples/isqrt gate
-pass     recording  212 inputs, unchanged, and the original still gives the same answers; it refused 0
-pass     literals   1 recorded answers are written in the port (4294967295); 3 are tolerated
-pass     sources    3 files, no way out of the port
-pass     build      blood check, blood test and blood build all succeeded (blood 0.0.19 (...))
-pass     recorded   212 of 212 inputs give the same answer
-pass     held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed ...
-pass     speed      needs 1.30x, got 22.47x in at least 3 of 4 rounds (median 24.86x, 18.52x to 36.17x, 11 rounds)
-      original 1672.6 ns per case, by its own clock
-      port     70.2 ns per case, 212 cases per call, packing and unpacking in Rust included
-      port     107.8 ns per case, 1 case per call
-      a call that carries nothing: 22.6 ns
-pass     unchanged  the port, the original and the recording did not change during the run
-...
+ok      recording  212 inputs, unchanged, and the original still gives the same answers; it refused 0
+ok      literals   1 recorded answers are written in the port (4294967295); 3 are tolerated
+ok      sources    3 files, no way out of the port
+ok      build      blood check, test and build succeeded (blood 0.0.19 (...))
+ok      recursion  no function of the port calls itself, directly or in a circle
+ok      recorded   212 of 212 inputs give the same answer
+ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 259301206942169
+ok      speed      needs 1.30x, got 26.31x in at least 3 of 4 rounds; per case 91.8 ns in batches of 212, ...
+ok      unchanged  the port, the original and the recording did not change during the run
+not tested: inputs not counted above: this is testing, not a proof; whether the original itself is right; ...
 PASS
 ```
 
@@ -50,7 +56,7 @@ The full output is in `docs/linux-proof.txt`, `docs/linux-probe.txt` and `docs/w
 3. `record`, write the port in `port/src/port.blood` and at least one test beside it, then `build`, `diff`, `fuzz`, `bench` and `gate`.
 
 **Types:** `u8` to `u64`, `i8` to `i64`, `f32`, `f64`, `bool`, `str`, lists `[T]`, optional `T?`, and records named in
-`"records"`. `examples/all_types` uses all kinds.
+`"records"`. `examples/all_types` uses all kinds; it is there for the types, so its speed bar is low.
 
 **Settings** in `blood-anything.json`:
 
