@@ -106,3 +106,6 @@ On Linux x86-64 the port runs with files, network and starting programs blocked 
 
 The method follows [rust-anything](https://github.com/erkamyaman/rust-anything) and
 [rattle-anything](https://github.com/fatihuzuntas/rattle-anything), both MIT. No code was copied from them. MIT licensed.
+
+Not related to [agnogad/blood-anything](https://github.com/agnogad/blood-anything), an earlier demo of the same idea with a
+simulated build, or to the npm and crates.io packages of that name. This project is not affiliated with the makers of Blood.
