@@ -23,7 +23,7 @@ Names in table cells are those of [blood.md](blood.md): `x y: f64`, `n k: u64`, 
 
 **Do not** change the original or the recording, narrow the domain to hide a difference, set a tolerance to hide one you do not understand, or write recorded answers into the port. `gate` refuses most of these.
 
-**The port calls you:** `[T]` arrives as a slice, `T?` as `Option<T>`, a record as a struct you define with the same name and fields, all `pub`. Return `Vec<T>`, `Option<T>`, `str`, your struct. No `fails`, no `needs`.
+**The port calls you:** `[T]` arrives as a slice, `T?` as `Option<T>`, a record as a struct you define with the same name and fields, all `pub`. **A result `[T]` in the signature is a `Vec<T>` in Blood**, `T?` an `Option<T>`. No `fails`, no `needs`.
 
 ```blood
 pub struct Item { pub name: str, pub price: f64, pub tag: Option<str> }
@@ -46,6 +46,18 @@ pub fn best(items: [Item], limit: f64) -> Best {
     Best { index, names }
 }
 ```
+
+**Settings** in `blood-anything.json`, with their defaults:
+
+| Setting | Meaning |
+|---|---|
+| `domain` | limits per argument or `argument.field`: `min`, `max`, `max_len`, `finite` |
+| `floats` | `"exact"`: the same bits, `-0.0` differs from `0.0`, any NaN equals any NaN. Or `{"relative": 1e-12}` |
+| `min_speedup` 1.3 | how many times faster than the original the port must be, packing of the data included |
+| `cases` 300, `held_out` 2000 | recorded inputs, and fresh inputs in `gate` |
+| `max_refused` 0, `timeout_seconds` 10, `recursion_stack_kb` none | inputs the original may refuse; limit per answer; see above |
+
+Expected values in your tests are fine. `gate` counts recorded answers written in the port, tests included, and tolerates 3, some of them chance hits such as `5e-324`: test small round cases of your own. Each `fuzz` and `gate` picks a new seed and prints it; `--seed N` repeats one.
 
 ## The line protocol of the original
 
@@ -130,28 +142,19 @@ fn py_sum(xs: [f64]) -> f64 {
     if lost != 0.0 && lost.is_finite() { sum + lost } else { sum }
 }
 
-/// Python: s.strip(). `s.trim()` only removes space, tab, form feed and line ends.
-fn strip(s: str) -> str {
-    let from = s.len()
-    let to: u64 = 0
-    for q in s.char_indices() {
-        let c: u32 = q.1
-        if std.text.is_whitespace(q.1) || (c >= 28 && c <= 31) { continue }
-        if from == s.len() { from = q.0 }
-        to = q.0 + std.text.from_scalar(c).len()
-    }
-    if from < to { s[from..to].clone() } else { "" }
-}
-
 test "helpers" {
     assert floor_mod(-5.0, 3.0) == 1.0 && floor_mod(5.0, -3.0) == -1.0
     assert round_to(2.675, 2) == 2.67 && round_to(0.125, 2) == 0.12
     assert js_round(-2.5) == -2.0 && js_round(2.5) == 3.0
     assert to_int32(4294967295.0) == -1 && to_int32(1e20) == 1661992960
     let tenths: Vec<f64> = Vec.filled(10, 0.1)
-    assert py_sum(tenths) == 1.0 && strip(" \u{a0}a b\n") == "a b"
+    assert py_sum(tenths) == 1.0
 }
 ```
+
+**Text beyond ASCII:** copy `recipes/text_rules.blood` (`blood-anything guide text_rules`). It has `py_strip(s)`, `js_trim(s)`, `js_length(s)` and `js_cmp(a, b)`, the order that `<` and `sort()` use in JavaScript. `s.trim()` only removes space, tab, form feed and line ends. Python's `<`, Go's and Rust's agree with Blood's.
+
+**Regular expressions** do not exist in std: write a loop over `s.byte(i)`.
 
 **Floats as text:** copy `recipes/float_text.blood` into `port/src/` (`blood-anything guide float_text` prints it). It has `py_repr(x)`, `js_string(x)`, `c_g(x, 14)` for `%.14g`, `go_g(x)`, `rust_display(x)`. For a fixed number of decimals: `std.text.fmt_f64_fixed_ties_even(x, 2)` is Python, C, Lua, Rust and Go; `std.text.fmt_f64_fixed(x, 2)` rounds ties away as `toFixed` does. Both clamp at 18 decimals and write `NaN` and `inf`.
 
@@ -177,6 +180,7 @@ test "helpers" {
 | `d.get(k, 0)`, `d[k] = v`, `k in d` | `m.get(s) ?? 0`, `m.insert(s.clone(), 1)`, `m.contains(s)` |
 | `del d[k]`, `d.items()` | `m.shift_remove(s)`, `for (a, z) in m.entries() { show(a) }` |
 | `x is None`, `a or b` for a missing value | `o is .None`, `o ?? 0` |
+| `s.strip()` | `s.trim()` for ASCII, else `py_strip(s)` from the recipe |
 | `s.split(",")`, `s.split()` | `s.split(",")`, `s.split_whitespace()` (ASCII only) |
 | `",".join(xs)`, `s * 3`, `s.replace(a, b)` | `std.text.join(names, ",")`, `s.repeat(3)`, `s.replace("a", "b")` |
 | `s.upper()`, `s.lower()` | `s.upper()`, `s.lower()`; one letter to one letter, so `ß` stays `ß` |
@@ -209,10 +213,11 @@ test "helpers" {
 | `xs.map(f)`, `xs.filter(f)`, `xs.reduce(f, 0)` | `v.map { a => a + 1 }`, `v.filter { a => a > 1 }`, `v.fold(0u64) { sum, a => sum + a }` |
 | `xs.sort((a, b) => a - b)` | `fs.sort_by { a, b => a.cmp(b) }` |
 | `xs.sort()` | sorts as text: `let q = [ "$a" for a in v]; q.sort()` |
+| `xs[NaN]++`, `xs[-1] = a` | JavaScript changes no element; `std.f64.NAN.to_u64()` is 0, so test first: `if x >= 0.0 && x < 3.0 { v[x.to_u64()] += 1 }` |
 | `xs.indexOf(a)`, `xs.includes(a)` | `v.find_index { a => a == 2 }`, `v.contains(2)` |
 | `obj[k]`, `Map` | `m.get(s) ?? 0`; removal: `m.shift_remove(s)` |
 
-Object keys that look like whole numbers come first, in rising order; a `Map` has no such rule. `s.trim()` in JavaScript also removes `\v`, `\u00a0` and `\ufeff`. `Number("")` is 0.
+Object keys that look like whole numbers come first, in rising order; a `Map` has no such rule. `Number("")` is 0. Text with characters above U+FFFF: `a < b` and `sort()` need `js_cmp`, `trim()` needs `js_trim`. `toLowerCase()` is `s.lower()` except for `İ`; `toUpperCase()` turns `ß` into `SS`, Blood does not.
 
 ## Lua
 

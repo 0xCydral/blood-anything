@@ -45,7 +45,7 @@ Names in cells: `x y: f64`, `n k: u64`, `i j: i64`, `w: u32`, `s t: str`, `v: Ve
 | `unsupported_pattern` | This pattern is not allowed here, for example a float, or an error variant without its type | `risky(n) catch { .Empty => 1, _ => 0 }` | Name the error type: `risky(n) catch { Err.Empty => 1, _ => 0 }`. For floats use `if` |
 | `untyped_literal` | A number or list with nothing to take its type from | `let q = 5; q == 5` | Write the type: `let q: u64 = 5; q == 5` or `5u64` |
 | `use_after_move` | The value was given away before | `keep(move s); show(s)` | Give a copy: `keep(s.clone()); show(s)` |
-| `view_escapes` | A borrowed part is returned, or kept longer than its source | `fn f(q: [str]) -> str { q[0] }` | Return a copy: `fn f(q: [str]) -> str { q[0].clone() }` |
+| `view_escapes` | A borrowed part is returned, or kept longer than its source. **The line to change is the one marked `borrowed here`**, often a loop variable stored in a struct or list without `.clone()`; the first line is only where it leaves | `fn f(q: [str]) -> str { q[0] }` | Return a copy: `fn f(q: [str]) -> str { q[0].clone() }` |
 
 Some messages have no code:
 
@@ -90,6 +90,7 @@ Some messages have no code:
 | expected a value, found `()`: a path without a value | `fn f(q: u64) -> u64 { if q > 0 { return 1 } }` | `fn f(q: u64) -> u64 { if q > 0 { return 1 }; 0 }` | `type_mismatch` |
 | `?` on a call that cannot fail | `fn f(q: str) -> u64 { show(q)? }` | `fn f(q: str) -> u64 { show(q) }` | `type_mismatch` |
 | `?` on an option in a function without one | `fn f(q: Option<u64>) -> u64 { q? }` | `fn f(q: Option<u64>) -> u64 { q ?? 0 }` | `type_mismatch` |
+| expected `Vec<T>`, found `[T]`: a new list returned as a slice | `fn f(q: [u64]) -> [u64] { [a + 1 for a in q] }` | `fn f(q: [u64]) -> Vec<u64> { [a + 1 for a in q] }` | `type_mismatch` |
 | branches differ | `if b { 1.0 } else { 0u64 }` | `if b { 1.0f64 } else { 0.0 }` | `type_mismatch` |
 | cannot prove the refined type | `t.push_char('x')` ; `let q: u32 = 65; t.push_char(q)` | `t.push_scalar(65)`, `t.push_char(std.text.Char('x'))` | `type_mismatch` |
 
@@ -116,6 +117,7 @@ No trap, the process ends: stack overflow by deep recursion. No end at all: an e
 | It says | Do |
 |---|---|
 | `the port has no current build` | `build` |
+| `port/.blood/... is not text` | a cache from `blood map` or `blood show` run inside `port/`: delete `port/.blood` |
 | `the port does not build` | the lines above it; or a failing test |
 | `port/package.blood differs from the one init writes` | restore it: `name "port"`, `src "src"`, `caps []` |
 | `contains ...` under `sources` | the port may not use services, C or raw memory |
