@@ -26,8 +26,9 @@ blood-anything -C DIR gate        # and every other command, as on Linux
 ```
 
 - `std-store` works only with the very `blood.exe` that built it. Never mix two builds.
-- Tested: `blood new check test build run`, the selftest and every example gate. **Not tested:** that this compiler, rebuilt by itself,
-  comes out the same (`-Rebuild`, needs about 9 GB of memory).
+- Tested: `blood new check test build run`, the selftest and every example gate. A compiler rebuilt from the source on Linux wrote the same
+  Windows code as the release did, 279 of 279 files (`scripts/windows-compiler-check.sh`). **Not tested:** that `blood.exe`, running on
+  Windows, writes that code too (`-Rebuild`, needs about 9 GB of memory).
 - On Windows the port is not kept from opening files or starting programs while it is checked. On Linux x86-64 it is.
 
 ## B. Build on Linux, check on Windows

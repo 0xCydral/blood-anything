@@ -15,7 +15,7 @@ prints the same pages: `agents blood porting python javascript lua rust c go err
 | `docs/llm/example.md` | 1.8k | when you want to see a finished port |
 | `docs/llm/more.md` | 0.7k | views, SIMD, threads, files |
 | `docs/llm/embedding.md` | 2.0k | when you call a finished port from a program |
-| `docs/llm/windows.md` | 0.8k | when you work on Windows or the program runs there |
+| `docs/llm/windows.md` | 0.9k | when you work on Windows or the program runs there |
 
 ## The loop
 
