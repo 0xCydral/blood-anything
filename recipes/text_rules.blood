@@ -1,0 +1,51 @@
+// Copy into port/src when the original trims, measures or sorts text that may hold more than ASCII. Compared with Python and Node.js.
+namespace port
+
+/// The part between the first and the last character that `drop` does not take away.
+priv fn strip_by(s: str, drop: (u32) -> bool) -> str {
+    let from = s.len()
+    let to: u64 = 0
+    for (at, c) in s.char_indices() {
+        let code: u32 = c
+        if drop(code) { continue }
+        if from == s.len() { from = at }
+        to = at + std.text.from_scalar(code).len()
+    }
+    if from < to { s[from..to].clone() } else { "" }
+}
+
+/// Spaces that Python and JavaScript agree on.
+priv fn common_space(c: u32) -> bool {
+    (c >= 9 && c <= 13) || c == 32 || c == 0xa0 || c == 0x1680 || (c >= 0x2000 && c <= 0x200a) || c == 0x2028 || c == 0x2029 || c == 0x202f || c == 0x205f || c == 0x3000
+}
+
+/// Python: s.strip()
+pub fn py_strip(s: str) -> str { strip_by(s) { c => common_space(c) || (c >= 28 && c <= 31) || c == 0x85 } }
+
+/// JavaScript: s.trim()
+pub fn js_trim(s: str) -> str { strip_by(s) { c => common_space(c) || c == 0xfeff } }
+
+/// JavaScript: s.length
+pub fn js_length(s: str) -> u64 {
+    let n: u64 = 0
+    for c in s.chars() { n += if c > 0xffff { 2 } else { 1 } }
+    n
+}
+
+/// JavaScript: a < b and xs.sort() on text go by UTF-16 units. `js_cmp(a, b) is .Less` is `a < b`.
+pub fn js_cmp(a: str, b: str) -> Ordering {
+    let xs: Vec<u32> = [js_order(c) for c in a.chars()]
+    let ys: Vec<u32> = [js_order(c) for c in b.chars()]
+    for i in 0..std.num.min(xs.len(), ys.len()) { if xs[i] != ys[i] { return xs[i].cmp(ys[i]) } }
+    xs.len().cmp(ys.len())
+}
+
+/// Characters above U+FFFF are written with units from U+D800 on, so they come before U+E000 to U+FFFF.
+priv fn js_order(c: u32) -> u32 { if c >= 0xe000 && c <= 0xffff { c + 0x200000 } else { c } }
+
+test "text rules" {
+    assert py_strip(" \u{1c}a b\u{a0}\n") == "a b" && py_strip("\u{feff}a") == "\u{feff}a"
+    assert js_trim("\u{feff}a\u{3000}") == "a" && js_trim("a\u{85}") == "a\u{85}"
+    assert js_length("a\u{1f600}") == 3 && js_trim(" ") == ""
+    assert js_cmp("\u{1f600}", "\u{ffee}") is .Less && js_cmp("a", "ab") is .Less && js_cmp("b", "a") is .Greater
+}
