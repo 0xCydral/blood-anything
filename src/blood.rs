@@ -3,6 +3,8 @@
 
 use crate::project::{Project, read, sha, write};
 use crate::calls;
+use crate::hints;
+use crate::report::{Check, State};
 use crate::types::Type;
 use crate::{Res, Stop, failed};
 use serde_json::{Value as Json, json};
@@ -10,6 +12,9 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
+
+/// How to get the compiler on Linux x86-64, with the checksum of the release archive.
+pub const INSTALL: &str = "curl -fsSLO https://github.com/anomalyco/blood/releases/download/v0.0.19/blood-0.0.19-linux-x86_64.tar.gz && echo '1ed9c1a22f26a5de04901a0cd2ac4e5dc86fc74dc1151231d30cc01f88a1b9c8  blood-0.0.19-linux-x86_64.tar.gz' | sha256sum -c - && mkdir -p ~/blood-0.0.19 && tar xzf blood-0.0.19-linux-x86_64.tar.gz -C ~/blood-0.0.19 && export BLOOD=~/blood-0.0.19/blood";
 
 /// SHA-256 of the `blood` binary inside `blood-0.0.19-linux-x86_64.tar.gz`, the build this tool was tested with.
 const TESTED_BINARY: &str = "64eca06fd298496edcc7b99600f6f7dbee20939b64cfa46b2c255155e76c573d";
@@ -27,7 +32,7 @@ pub struct Compiler {
 impl Compiler {
     /// `$BLOOD`, else `blood` on `PATH`. A missing or different compiler stops the command: nothing is ever assumed.
     pub fn find(wanted: &str) -> Res<Compiler> {
-        let none = |why: String| Stop::NoCompiler(format!("{why}\nNothing was built and nothing was checked. Install Blood {wanted} or set BLOOD to its path."));
+        let none = |why: String| Stop::NoCompiler(format!("{why}\nNothing was built and nothing was checked. Install Blood {wanted} or set BLOOD to its path; `blood-anything doctor` gives the command."));
         let path = match std::env::var_os("BLOOD") {
             Some(p) => PathBuf::from(p),
             None => std::env::var_os("PATH")
@@ -45,9 +50,13 @@ impl Compiler {
         Ok(Compiler { path, version, sha })
     }
 
+    pub fn json(&self) -> Json {
+        json!({"version": self.version, "path": self.path.display().to_string(), "sha256": self.sha, "tested": self.sha == TESTED_BINARY})
+    }
+
     pub fn describe(&self) -> String {
-        let known = if self.sha == TESTED_BINARY { "the release binary this tool was tested with" } else { "NOT the binary this tool was tested with" };
-        format!("{} at {}, sha256 {}, {known}", self.version, self.path.display(), self.sha)
+        let known = if self.sha == TESTED_BINARY { "the binary this tool was tested with" } else { "NOT the binary this tool was tested with" };
+        format!("{} at {}, {known}", self.version, self.path.display())
     }
 }
 
@@ -134,29 +143,17 @@ pub fn bridge(p: &Project) -> String {
     )
 }
 
-pub struct Step {
-    pub name: &'static str,
-    pub ok: bool,
-    pub detail: String,
-}
-
 pub struct Build {
-    pub steps: Vec<Step>,
+    pub steps: Vec<Check>,
     /// Only set when every step really succeeded and the library is there.
     pub lib: Option<PathBuf>,
     /// Circles of calls in the port. `None` when they were not looked for or could not be.
     pub recursion: Option<Vec<String>>,
 }
 
-impl Build {
-    pub fn failure(&self) -> Option<&Step> {
-        self.steps.iter().find(|s| !s.ok)
-    }
-}
-
 const STEP_LIMIT: Duration = Duration::from_secs(900);
 
-fn run(program: &Path, dir: &Path, name: &'static str, args: &[&str], log: &Path) -> Res<Step> {
+fn run(program: &Path, dir: &Path, name: &'static str, args: &[&str], log: &Path) -> Res<Check> {
     let start = Instant::now();
     let file = std::fs::File::create(log).map_err(|e| failed(e.to_string()))?;
     let copy = file.try_clone().map_err(|e| failed(e.to_string()))?;
@@ -182,12 +179,29 @@ fn run(program: &Path, dir: &Path, name: &'static str, args: &[&str], log: &Path
     };
     let text = String::from_utf8_lossy(&read(log)?).trim().to_string();
     let how = status.map_or("stopped after 15 minutes".to_string(), |s| s.to_string());
-    let shown: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).take(12).collect();
-    let mut detail = format!("`{} {}` {how}, {:.1} s", program.file_stem().unwrap_or_default().to_string_lossy(), args.join(" "), start.elapsed().as_secs_f32());
-    for l in shown {
-        let _ = write!(detail, "\n      {l}");
+    let ok = status.is_some_and(|s| s.success());
+    let what: Vec<&str> = args.iter().copied().take_while(|a| !a.starts_with("-o") && !a.starts_with('/')).take(3).collect();
+    let line = format!("`{} {}` {how}, {:.1} s", program.file_stem().unwrap_or_default().to_string_lossy(), what.join(" "), start.elapsed().as_secs_f32());
+    let mut check = Check::new(name, ok, line);
+    // The exact call first, so that it can be repeated by hand.
+    check.log = std::iter::once(format!("{} {}", program.display(), args.join(" "))).chain(text.lines().filter(|l| !l.trim().is_empty()).map(String::from)).collect();
+    if !ok {
+        check.log.remove(0);
+        let (code, place) = hints::read(&text);
+        check.fix = code.as_deref().and_then(hints::fix).or_else(|| test_hint(name, &text));
+        check.cause = code;
+        check.at = place;
     }
-    Ok(Step { name, ok: status.is_some_and(|s| s.success()), detail })
+    Ok(check)
+}
+
+fn test_hint(step: &str, text: &str) -> Option<String> {
+    let fix = match step {
+        "test" if text.contains("no matching tests") => "Write at least one test in port/src/port_tests.blood",
+        "test" if text.contains("assert failed") => "The port's own test fails: correct the port, or the test if the original gives another answer",
+        _ => return None,
+    };
+    Some(fix.into())
 }
 
 pub fn library_name() -> String {
@@ -231,14 +245,14 @@ pub fn build(p: &Project, c: &Compiler, windows: Option<&Path>) -> Res<Build> {
     let mut steps = Vec::new();
     for (name, args) in plan {
         let step = run(&c.path, &ws, name, &args, &work.join(format!("{name}.txt")))?;
-        let ok = step.ok;
+        let ok = step.state == State::Pass;
         steps.push(step);
         if !ok {
             return Ok(Build { steps, lib: None, recursion: None });
         }
     }
     if !lib.is_file() {
-        steps.push(Step { name: "library", ok: false, detail: "the compiler reported success but wrote no library".into() });
+        steps.push(Check::new("library", false, "the compiler reported success but wrote no library".into()));
         return Ok(Build { steps, lib: None, recursion: None });
     }
     let mut code = String::new();
@@ -264,7 +278,7 @@ fn clear(dir: &Path) -> Res<()> {
     Ok(())
 }
 
-const STAMP: &str = "build.json";
+const STAMP: &str = "stamp.json";
 const WINDOWS: &str = "x86_64-pc-windows-msvc";
 const BUNDLE: &str = "bundle.json";
 
@@ -280,11 +294,11 @@ fn names(dir: &Path, ending: &str) -> Res<Vec<String>> {
 }
 
 /// Compiles the LLVM IR to Windows objects with Clang and writes down what they were made from.
-fn objects(ir: &Path, dir: &Path, mut bundle: Json, logs: &Path, steps: &mut Vec<Step>) -> Res<bool> {
+fn objects(ir: &Path, dir: &Path, mut bundle: Json, logs: &Path, steps: &mut Vec<Check>) -> Res<bool> {
     let clang = std::env::var("BLOOD_CC").unwrap_or_else(|_| "clang".into());
     let shards = names(ir, ".ll")?;
     if shards.is_empty() {
-        steps.push(Step { name: "windows-obj", ok: false, detail: "the compiler wrote no LLVM IR".into() });
+        steps.push(Check::new("windows-obj", false, "the compiler wrote no LLVM IR".into()));
         return Ok(false);
     }
     // Only this tool's own bundle is ever cleared.
@@ -299,13 +313,13 @@ fn objects(ir: &Path, dir: &Path, mut bundle: Json, logs: &Path, steps: &mut Vec
         let out = dir.join(&obj).to_string_lossy().into_owned();
         let target = format!("--target={WINDOWS}");
         let step = run(Path::new(&clang), ir, "windows-obj", &["-c", "-O2", "-Wno-override-module", "-fms-runtime-lib=dll", &target, ll, "-o", &out], &logs.join("windows-obj.txt"))?;
-        if !step.ok {
+        if step.state != State::Pass {
             steps.push(step);
             return Ok(false);
         }
         made.insert(obj, json!(sha(&read(Path::new(&out))?)));
     }
-    steps.push(Step { name: "windows-obj", ok: true, detail: format!("{clang} made {} objects in {}", made.len(), dir.display()) });
+    steps.push(Check::new("windows-obj", true, format!("{clang} made {} objects in {}", made.len(), dir.display())));
     bundle["objects"] = Json::Object(made);
     write(&dir.join(BUNDLE), &format!("{bundle:#}\n"))?;
     Ok(true)
@@ -317,7 +331,7 @@ const WINDOWS_LIBS: [&str; 8] = [
 ];
 
 /// `link.exe` and the library folders of the newest Visual Studio tools and Windows SDK.
-fn find_linker() -> Res<(PathBuf, Vec<String>)> {
+pub fn find_linker() -> Res<(PathBuf, Vec<String>)> {
     let newest = |base: PathBuf, probe: &str| -> Option<PathBuf> {
         let mut v: Vec<PathBuf> = std::fs::read_dir(base).ok()?.flatten().map(|e| e.path()).filter(|p| p.join(probe).is_file()).collect();
         v.sort();
@@ -334,7 +348,7 @@ fn find_linker() -> Res<(PathBuf, Vec<String>)> {
     }
     let sdk = newest("C:/Program Files (x86)/Windows Kits/10/Lib".into(), "um/x64/kernel32.lib");
     let (Some(tools), Some(sdk)) = (tools, sdk) else {
-        return Err(failed("no Visual Studio C++ Build Tools with a Windows SDK found, so nothing was linked".into()));
+        return Err(failed("no Visual Studio C++ Build Tools with a Windows SDK found".into()));
     };
     let libs = [tools.join("lib/x64"), sdk.join("ucrt/x64"), sdk.join("um/x64")];
     Ok((tools.join("bin/Hostx64/x64/link.exe"), libs.iter().map(|l| format!("/LIBPATH:{}", l.display())).collect()))
@@ -362,9 +376,9 @@ pub fn link(p: &Project, dir: &Path) -> Res<Build> {
             problem = Some(format!("{name} was changed after the bundle was built"));
         }
     }
-    let from = |ok, detail| Step { name: "bundle", ok, detail };
+    let from = |ok, detail| Check::new("bundle", ok, detail);
     if let Some(why) = problem {
-        return Ok(Build { steps: vec![from(false, why)], lib: None, recursion: None });
+        return Ok(Build { steps: vec![from(false, why).fix("Build it again on Linux with `build --windows DIR` and bring that folder here")], lib: None, recursion: None });
     }
     let mut steps = vec![from(true, format!("{} objects match the port; built elsewhere by {}", objects.len(), bundle["compiler"]["version"]))];
     let (linker, paths) = find_linker()?;
@@ -380,7 +394,7 @@ pub fn link(p: &Project, dir: &Path) -> Res<Build> {
     args.extend(WINDOWS_LIBS.map(String::from));
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let step = run(&linker, dir, "link", &args, &work.join("link.txt"))?;
-    let ok = step.ok && lib.is_file();
+    let ok = step.state == State::Pass && lib.is_file();
     steps.push(step);
     if ok {
         stamp(p, &port, &lib)?;

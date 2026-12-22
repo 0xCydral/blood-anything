@@ -329,7 +329,8 @@ impl Maker<'_> {
 
     fn float_edges(&self, path: &str) -> Vec<f64> {
         let (lo, hi, finite) = self.float_limits(path);
-        let mut v = vec![0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 1.5, 2.5, 0.1, 1.0 / 3.0, 100.0, 1e-300, 5e-324, f64::MIN_POSITIVE];
+        // 0.125 to 2.675 are ties, or look like one, when rounded to one or two decimals.
+        let mut v = vec![0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 1.5, 2.5, 0.125, 0.375, -0.125, 0.25, 0.75, 1.005, 2.675, 0.1, 1.0 / 3.0, 100.0, 1e-300, 5e-324, f64::MIN_POSITIVE];
         v.extend([1e16, 9007199254740993.0, 1e300, lo, hi, f64::NAN, f64::INFINITY, f64::NEG_INFINITY]);
         for x in &self.literals.floats {
             v.extend([*x, x.next_up(), x.next_down()]);
@@ -381,7 +382,9 @@ impl Maker<'_> {
             return self.rng.pick(&edges).copied().unwrap_or(lo);
         }
         let x = match kind {
-            1..=4 => (self.rng.unit() * 2e4).round() / 100.0,
+            1..=3 => (self.rng.unit() * 2e4).round() / 100.0,
+            // Eighths are exact ties at two decimals, which other random floats almost never are.
+            4 => (self.rng.unit() * 1600.0).round() / 8.0,
             5..=8 => self.rng.unit() * 100.0,
             _ => (self.rng.unit() * 2.0 - 1.0) * 10f64.powi(self.rng.below(24) as i32 - 8),
         };
