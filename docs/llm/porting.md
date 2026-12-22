@@ -268,6 +268,9 @@ Object keys that look like whole numbers come first, in rising order; a `Map` ha
 | `unsigned` arithmetic | `w.wrapping_mul(31).wrapping_add(7)`, or `@overflow(wrap)` on the function |
 | `(int)x` | `x.to_i32()`; C is undefined out of range |
 | `a << n`, `a >> n` | `w << 3`, `w >> 3`; Blood traps where C is undefined |
+| `(h << 13) \| (h >> 19)` | `w.rotate_left(13)`, or as written: `(w << 13) \| (w >> 19)` |
+| `(int8_t)c < 0`, `(int)c` for a byte | `c >= 128`, `c.to_i32()`; signed bytes: `c.to_i8().to_i32()` |
+| `h -= i` with `size_t i`, `uint32_t h` | `w = w.wrapping_sub(n.to_u32())`: only the low bits matter |
 | `round`, `rint`, `fmod`, `fmax` | `x.round()`, `x.round_ties_even()`, `x % y`, `x.max(y)` |
 | `~a`, `!a`, `a ? b : c` | `~w`, `w == 0`, `if b { x } else { y }` |
 | `(n & 1) == 0` | `n & 1 == 0`; without the parentheses C means something else |
@@ -295,6 +298,7 @@ Object keys that look like whole numbers come first, in rising order; a `Map` ha
 | `v, ok := m[k]`, `m[k]++` | `m.get_cloned(s) is .Some(_)`, `m.insert(s.clone(), (m.get(s) ?? 0) + 1)` |
 | `T, error` | `fails { E }` inside the port; a value of the signature at its edge |
 | `fmt.Sprint(x)`, `%.2f` | `go_g(x)` from the recipe, `std.text.fmt_f64_fixed_ties_even(x, 2)` |
+| `unicode.IsLetter(r)` | `std.text.is_alphabetic` also accepts some marks and number letters such as `Ⅳ`; the same for ASCII and common letters |
 | `strings.TrimSpace`, `strings.Fields` | `s.trim()`, `s.split_whitespace()` for ASCII |
 | `sort.Slice` | not stable, Blood's sort is; add a tie-breaker |
 
@@ -310,7 +314,7 @@ Object keys that look like whole numbers come first, in rising order; a `Map` ha
 | `-0.0` against `0.0` | `copysign`, `max`, a sum that starts at `0.0` |
 | `the original is not a pure function` | it uses time, chance, a cache or an unordered map |
 | `the port has no current build` | run `build` after every edit |
-| `speed` fails | fewer `.clone()`, `with_capacity`, slices instead of new text, one pass instead of two. If the original is already compiled code, 1.3x may be out of reach: say so |
+| `speed` fails | fewer `.clone()`, `with_capacity`, slices instead of new text, one pass instead of two. If the original is compiled (C, Rust, Go, a JIT), the packing of lists and text costs more than the function: 1.3x is then rarely reached here. Say so, and measure an own `@export` with plain slices (embedding.md) |
 
 ## A full port: `examples/basket`
 

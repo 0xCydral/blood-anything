@@ -7,7 +7,7 @@ prints the same pages: `agents blood porting errors std embedding float_text ori
 | File | Tokens | Open it |
 |---|---|---|
 | `docs/llm/blood.md` | 7.8k | always, first: the language, right and wrong side by side |
-| `docs/llm/porting.md` | 8.9k | always: steps, how languages differ, tables per language, a full example |
+| `docs/llm/porting.md` | 9.1k | always: steps, how languages differ, tables per language, a full example |
 | `docs/llm/errors.md` | 4.2k | when the compiler or `diff` complains: search the code |
 | `docs/llm/std.md` | 7.0k | when you need a std function |
 | `docs/llm/embedding.md` | 1.9k | when you call a finished port from a program |

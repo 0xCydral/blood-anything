@@ -5,5 +5,5 @@
   "domain": {"data": {"max_len": 600}},
   "cases": 400,
   "held_out": 5000,
-  "min_speedup": 0.3
+  "min_speedup": 0.1
 }
