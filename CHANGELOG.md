@@ -1,0 +1,32 @@
+# Changelog
+
+What changed for people and agents who use blood-anything. Newest first. The version is the one in `Cargo.toml`.
+
+## Not released yet
+
+There are no release packages so far: every version is built from source.
+
+### Added
+
+- Skill `blood`: write, build, test and debug anything new in Blood, a program or a library. It works without the tool.
+- Contributing guide, security and privacy pages, and forms for issues.
+
+### Changed
+
+- Generated text now holds letters that languages disagree about, such as `Ⅳ`. Two ports of the evaluation that had passed fail with it.
+- The README, its pictures and the recorded demo.
+
+### Fixed
+
+- `scripts/cloud.sh setup` could stop without a message, and the proof then ran an older build.
+
+## 0.2.0, 2026-12-22
+
+- `gate` refuses a port that calls itself, unless `recursion_stack_kb` allows it.
+- Every command takes `--json` and names the next step. `next`, `guide` and `doctor` are new.
+- Pages for coding agents in `docs/llm/`, checked with the compiler, and the skill `blood-port`.
+- Native use on Windows, with a compiler built once from parts made on Linux.
+
+## 0.1.0, 2026-12-22
+
+- `init`, `record`, `build`, `diff`, `fuzz`, `bench`, `gate` and `selftest` for ports of pure functions.

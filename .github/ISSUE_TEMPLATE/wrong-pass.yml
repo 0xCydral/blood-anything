@@ -1,0 +1,50 @@
+name: Wrong PASS
+description: gate says PASS, and the port answers differently from the original.
+title: "Wrong PASS: "
+labels: ["wrong-pass"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The most useful report there is. One input is enough. Share only code that may be public.
+  - type: textarea
+    id: input
+    attributes:
+      label: "The input, and both answers"
+      description: "The arguments as one JSON list, what the original answers and what the port answers."
+      render: json
+      placeholder: "{\"args\": [2.5, 1], \"original\": 2.0, \"port\": 3.0}"
+    validations:
+      required: true
+  - type: textarea
+    id: project
+    attributes:
+      label: "The project"
+      description: "A link to the project folder, or the content of `blood-anything.json`, the original and `port/src/port.blood`."
+    validations:
+      required: true
+  - type: textarea
+    id: gate
+    attributes:
+      label: "Output of gate"
+      description: "Everything `blood-anything -C DIR gate` printed."
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: "System and versions"
+      description: "Your OS, `git rev-parse --short HEAD` in your checkout, and `blood --version`."
+      placeholder: "Ubuntu 24.04, 404252e, blood 0.0.19"
+    validations:
+      required: true
+  - type: dropdown
+    id: intent
+    attributes:
+      label: "Was the port made to deceive the tool?"
+      options:
+        - "No, the difference was found by accident"
+        - "Yes, it is a new cheat"
+    validations:
+      required: true

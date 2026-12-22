@@ -235,13 +235,13 @@ Neither. It is not affiliated with the makers of Blood. It is also not related t
 
 ## Contributing
 
-The most useful help is a port that passes although it is wrong, or an honest port that is refused. [Open an issue](https://github.com/0xCydral/blood-anything/issues) with the project folder or a small example. Mistakes in the pages for agents are just as welcome: say what the agent wrote, and what the compiler answered.
+The most useful help is a port that passes although it is wrong, or an honest port that is refused. [Open an issue](https://github.com/0xCydral/blood-anything/issues/new/choose) with the project folder or a small example. Mistakes in the pages for agents are just as welcome: say what the agent wrote, and what the compiler answered.
 
-For code changes, keep a pull request to one change and run the [tests](#tests).
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to change the code and the pages. Something that harms people who run the tool goes through [SECURITY.md](SECURITY.md), not into an issue.
 
 ## Legal
 
-blood-anything runs the original you name, the port and the Blood compiler with your rights. Read a project from someone else before you run it.
+blood-anything runs the original you name, the port and the Blood compiler with your rights. Read a project from someone else before you run it. The tool itself sends nothing: see the [privacy policy](PRIVACY.md).
 
 It is licensed under the MIT license. See [LICENSE](LICENSE) and the [third-party notices](THIRD-PARTY-NOTICES.md). Blood is a separate project under its own license, and this project is not affiliated with it.
 

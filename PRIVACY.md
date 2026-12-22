@@ -1,0 +1,23 @@
+# Privacy policy
+
+blood-anything runs on your own machine.
+
+## What it reads
+
+The project folder you name with `-C`, the files listed under `"original"` in its `blood-anything.json`, and the Blood compiler and Clang that it finds or that `BLOOD` and `BLOOD_CC` name.
+
+## What it writes
+
+Files in the project folder: the recording, the build in `.work/` and `.blood/`, and a report. `build --windows DIR` writes to the folder you give. `selftest` uses a temporary folder and removes it.
+
+## What it collects or sends
+
+Nothing. The tool has no telemetry, no accounts and no network code. `doctor` prints a download command and does not run it.
+
+It starts three programs that are not part of it: the original you name, the Blood compiler and Clang. What they do is up to them. If a coding agent runs the tool, that agent sees the output, and its own privacy policy applies.
+
+## Contact
+
+Questions about this policy: open an issue at https://github.com/0xCydral/blood-anything/issues.
+
+Last updated: 2026-12-22.

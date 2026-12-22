@@ -1,0 +1,45 @@
+name: Mistake in a page
+description: A page or a skill for agents is wrong, or an agent went wrong because of it.
+title: "Page: "
+labels: ["page"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For `AGENTS.md`, everything in `docs/llm/` and `skills/`, and the README.
+  - type: input
+    id: page
+    attributes:
+      label: "Page and place"
+      placeholder: "docs/llm/blood.md, Lists and maps"
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: "What was written"
+      description: "The Blood code, as small as possible. For an agent: what it wrote after reading the page."
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: answer
+    attributes:
+      label: "What the compiler or the program said"
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "What the page should say"
+      description: "If you know it."
+    validations:
+      required: false
+  - type: input
+    id: environment
+    attributes:
+      label: "Blood version, and the model if an agent was involved"
+      placeholder: "blood 0.0.19, claude-haiku-5-5"
+    validations:
+      required: true

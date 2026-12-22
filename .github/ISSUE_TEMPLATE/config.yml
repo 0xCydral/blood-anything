@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting and FAQ
+    url: https://github.com/0xCydral/blood-anything#troubleshooting-and-faq
+    about: Exit code 3, a port that is right but too slow, an original that is not pure, and Windows are covered there.
+  - name: Report a vulnerability
+    url: https://github.com/0xCydral/blood-anything/security/advisories/new
+    about: For problems that harm people who run the tool. Only the maintainer sees it.
+  - name: The Blood compiler
+    url: https://github.com/anomalyco/blood/issues
+    about: Mistakes of the compiler itself belong to its own project. This project is not affiliated with it.
