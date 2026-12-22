@@ -10,7 +10,7 @@ export BLOOD=$HOME_DIR/blood
 BA=target/release/blood-anything
 
 setup() {
-  uname -m; grep -m1 'model name' /proc/cpuinfo; ldd --version | head -1
+  uname -m; grep -m1 'model name' /proc/cpuinfo; ldd --version | sed -n 1p
   grep -qw avx2 /proc/cpuinfo && grep -qw bmi2 /proc/cpuinfo || { echo "no AVX2/BMI2 here"; exit 1; }
   if [ ! -x "$BLOOD" ]; then
     mkdir -p "$HOME/blood-dl"; cd "$HOME/blood-dl"
@@ -29,7 +29,7 @@ setup() {
   if ! command -v clang > /dev/null; then
     (sudo -n apt-get update -qq && sudo -n apt-get install -y -qq clang lld) > /tmp/apt.log 2>&1 || { tail -5 /tmp/apt.log; exit 1; }
   fi
-  clang --version | head -1
+  clang --version | sed -n 1p
   cargo build --release --bins --examples 2>&1 | tail -3
 }
 
