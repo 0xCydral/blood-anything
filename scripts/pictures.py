@@ -1,4 +1,4 @@
-"""Draws the pictures of the README: docs/assets/banner*.svg and docs/how-it-works*.svg.
+"""Draws docs/how-it-works*.svg, and the layouts of the moving banner: scripts/banner/wide.svg and phone.svg.
 
     pip install fonttools
     python3 scripts/pictures.py FONTS        (FONTS is a folder with the two files below)
@@ -98,55 +98,38 @@ def words(p, x, y, size, parts):
         else: x = p.text(x, y, part, size, INK, "b")
 
 
-def bleed(p, mid, y0, y1, wide):
-    """Blood runs from the original into the port: one broad run, thin runs beside it, and drips that stop half way."""
-    r, px, d = p.rnd, 4, []
-    snap = lambda v: round(v / px) * px
-    def run(x, w, a, b, wobble):
-        off = 0
-        for y in range(int(a), int(b), px):
-            if r.random() < wobble: off = r.choice((-px, 0, 0, px))
-            d.append(f"M{x + off:g} {y}h{w}v{px}h-{w}z")
-    left, gap = mid - wide / 2, y1 - y0
-    d.append(f"M{left:g} {y0 - 2}h{wide}v6h-{wide}z")
-    run(snap(mid - wide * .2), snap(wide * .4), y0, y1, .25)
-    slots = [.06, .17, .77, .89]; r.shuffle(slots)
-    run(snap(left + wide * slots[0]), 8, y0, y1, .06)
-    for k, far in zip(slots[1:], (r.uniform(.55, .8), r.uniform(.3, .5), r.uniform(.12, .28))):
-        x, end = snap(left + wide * k), snap(gap * far)
-        d.append(f"M{x:g} {y0}h4v{end}h-4zM{x - 2:g} {y0 + end - 8}h8v10h-8z")
-    p.add(f'<path fill="{RED}" d="{"".join(d)}"/>')
+REELS = [["idea"], ["python", "js", "c"], ["go", "c", "js"], ["lua", "python", "go"]]  # what a box on top shows in turn
 
 
-def answers(p, first, w, gap, rows, h, size, eq):
-    top, low = rows
-    for i, a in enumerate(("3", "4", "100", "256")):  # real answers of examples/isqrt
-        x = first + i * (w + gap); mid = x + w / 2; base = h / 2 + size * .365
-        p.hatch(x, top, w, h); p.add(f'<rect x="{x + 1:g}" y="{top + 1}" width="{w - 2}" height="{h - 2}" fill="none" stroke="{SOFT}" stroke-width="2"/>')
-        tw = len(a) * size * .6 + size * .6
-        p.add(f'<rect x="{mid - tw / 2:g}" y="{top + h / 2 - size * .62:g}" width="{tw:g}" height="{size * 1.24:g}" fill="{BG}"/>')
-        p.text(mid, top + base, a, size, INK, "b", "middle")
-        bleed(p, mid, top + h, low, w)
-        p.dither(x, low, w, h, 4, lambda u, v: 1.1 - .75 * max(0, v - .45) / .55 * (1 if v > .8 or abs(u - .5) > .36 else 0))
-        p.text(mid, low + base, a, size, BG, "b", "middle")
-        m, bw = (top + h + low) / 2, eq
-        p.add(f'<rect x="{mid - bw:g}" y="{m - bw:g}" width="{2 * bw}" height="{2 * bw}" fill="{BG}" stroke="{RED}" stroke-width="3"/>'
-              f'<path d="M{mid - bw * .5:g} {m - bw * .26:g}h{bw}M{mid - bw * .5:g} {m + bw * .26:g}h{bw}" stroke="{INK}" stroke-width="{bw * .24:.1f}"/>')
+def columns(p, first, w, gap, top, low, h, size, sign):
+    """Sources on top, boxes of blood below. The scene moves what is in the groups, so each group says where it stands."""
+    for i, reel in enumerate(REELS):
+        x = first + i * (w + gap); mid = x + w / 2; page = i == 0; y = top + h / 2; cw = size * .6
+        if not page: p.hatch(x, top, w, h)
+        p.add(f'<rect x="{x + 1:g}" y="{top + 1}" width="{w - 2}" height="{h - 2}" fill="none" stroke="{INK if page else SOFT}" stroke-width="2"' + (' stroke-dasharray="8 6"' if page else "") + "/>")
+        p.add(f'<g class="column" data-x="{x:g}" data-w="{w}" data-top="{top}" data-low="{low}" data-h="{h}" data-sign="{sign}"/>')
+        for text in reel:
+            tw = len(text) * cw; left = mid - tw / 2 - (size * .35 if page else 0)
+            p.add(f'<g class="source" data-col="{i}" data-left="{left:.1f}" data-step="{cw:.2f}" data-n="{len(text)}" data-top="{y - size * .5:.1f}" data-size="{size}">')
+            if not page: p.add(f'<rect x="{mid - tw / 2 - size * .3:.1f}" y="{y - size * .62:.1f}" width="{tw + size * .6:.1f}" height="{size * 1.24:.1f}" fill="{BG}"/>')
+            p.text(left, y + size * .33, text, size, INK, "b"); p.add("</g>")
+        size2 = size * 1.12
+        p.add(f'<g class="result" data-top="{low + h / 2 - size2 * .4:.1f}">'); p.text(mid, low + h / 2 + size2 * .35, ".blood", size2, BG, "b", "middle"); p.add("</g>")
 
 
-D = "Two rows of answers. Blood runs from each answer of the original into the same answer of the port, and an equals sign marks each pair."
+# The banner moves: scripts/banner/render.py makes it from these two layouts.
+PROMISE = [("WRITE",), " anything new, ", ("PORT",), " anything old,"], [("CHECKED",), " either way."]
+D = "The layout of the moving banner. All its boxes and words, without the blood."
 p = Pic(1600, 400, "blood-anything", D, 7)
-p.text(60, 198, "BLOOD-ANYTHING", 176, RED, "t")
-words(p, 64, 284, 33, ["move a ", ("SLOW FUNCTION",), " to Blood,"]); words(p, 64, 336, 33, ["and check for the ", ("SAME ANSWERS",), "."])
-p.text(946, 104, "original", 26, SOFT, "b"); p.text(946, 316, "port", 26, HOT, "b")
-answers(p, 1096, 98, 16, (58, 270), 72, 34, 17)
-p.save("assets/banner.svg")
-p = Pic(720, 400, "blood-anything", D, 11)
-p.text(32, 122, "BLOOD-ANYTHING", 136, RED, "t")
-words(p, 34, 172, 28, [("SAME ANSWERS",), ", checked."])
-p.text(34, 247, "original", 27, SOFT, "b"); p.text(34, 357, "port", 27, HOT, "b")
-answers(p, 188, 112, 15, (208, 318), 60, 32, 13)
-p.save("assets/banner-mobile.svg")
+p.add('<g class="title">'); p.text(60, 198, "BLOOD-ANYTHING", 176, RED, "t"); p.add("</g>")
+for y, line in zip((284, 337), PROMISE): words(p, 64, y, 34, line)
+columns(p, 976, 128, 16, 58, 270, 72, 28, 18)
+p.save("../scripts/banner/wide.svg")
+p = Pic(720, 540, "blood-anything", D, 11)
+p.add('<g class="title">'); p.text(32, 126, "BLOOD-ANYTHING", 138, RED, "t"); p.add("</g>")
+for y, line in zip((186, 230), PROMISE): words(p, 34, y, 27, line)
+columns(p, 34, 151, 16, 264, 414, 68, 32, 19)
+p.save("../scripts/banner/phone.svg")
 
 DESC = "The original answers many inputs and the answers are recorded. The port is written in Blood and built with the real compiler. The comparison gives both the same recorded and fresh inputs. When every check agrees, gate says PASS. A wrong answer goes back to the port, with the input that caused it."
 
