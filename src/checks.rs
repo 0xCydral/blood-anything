@@ -1,10 +1,10 @@
 //! The recording and every check the gate runs. Each check says how many inputs it really tried.
 
-use crate::blood::{TEST_FILE, Compiler, PORT_MANIFEST, build, built, link, read_bundle};
+use crate::blood::{TEST_FILE, Compiler, manifest, build, built, link, read_bundle};
 use crate::host::{Fault, LOCKED_DOWN, Op, Port, decode};
 use crate::inputs::{Literals, Maker, Rng};
 use crate::original::{Answer, Original, args_json};
-use crate::project::{CONFIG, Project, read, sha, write};
+use crate::project::{CONFIG, Kind, Project, read, sha, write};
 use crate::types::{FloatRule, Value};
 use crate::report::{Check, Report, State, command};
 use crate::diagnose::{Wrong, advise};
@@ -29,7 +29,7 @@ fn key(p: &Project, args: &[Value]) -> String {
     args_json(p, args).to_string()
 }
 
-fn parse_args(p: &Project, j: &Json) -> Result<Vec<Value>, String> {
+pub fn parse_args(p: &Project, j: &Json) -> Result<Vec<Value>, String> {
     let a = j.as_array().filter(|a| a.len() == p.sig.args.len()).ok_or_else(|| format!("{j} is not a list of {} arguments", p.sig.args.len()))?;
     a.iter().zip(&p.sig.args).map(|(x, (_, t))| Value::from_json(x, t)).collect()
 }
@@ -167,27 +167,29 @@ const BANNED: [&str; 14] = [
     "std.sys", "std.os", "std.unsafe", "std.ffi", "std.perf", "std.tasks", "std.time", "std.rand", "externservice", "@export", "@c_", "@intrinsic", "ffi:", "service",
 ];
 
-fn check_sources(p: &Project) -> Res<Check> {
+pub fn check_sources(p: &Project) -> Res<Check> {
     let files = p.port_files()?;
     let mut problems = Vec::new();
-    if files.get("package.blood").map(Vec::as_slice) != Some(PORT_MANIFEST.as_bytes()) {
-        problems.push("port/package.blood differs from the one `init` writes (no capabilities, no dependencies)".to_string());
+    // A program reads files and writes output. What it is given and what it leaves is all checked.
+    let allowed: &[&str] = if p.kind == Kind::Program { &["std.sys", "std.os", "std.tasks", "service"] } else { &[] };
+    if files.get("package.blood").map(Vec::as_slice) != Some(manifest(p.kind, &p.package).as_bytes()) {
+        problems.push(format!("{} differs from the one `{}` writes", p.shown("package.blood"), if p.kind == Kind::Port { "init" } else { "new" }));
     }
     for (path, bytes) in &files {
         if path == "package.blood" {
             continue;
         }
         if !(path.starts_with("src/") && path.ends_with(".blood")) {
-            problems.push(format!("port/{path} is not a Blood source file"));
+            problems.push(format!("{} is not a Blood source file", p.shown(path)));
             continue;
         }
         // Without spaces, because `std . sys` is the same name to the compiler.
         let text: String = String::from_utf8_lossy(bytes).to_lowercase().split_whitespace().collect();
-        problems.extend(BANNED.iter().filter(|w| text.contains(*w)).map(|w| format!("port/{path} contains `{w}`")));
+        problems.extend(BANNED.iter().filter(|w| !allowed.contains(w) && text.contains(*w)).map(|w| format!("{} contains `{w}`", p.shown(path))));
     }
     let ok = problems.is_empty();
-    let check = Check::new("sources", ok, if ok { format!("{} files, no way out of the port", files.len()) } else { problems.join("; ") });
-    Ok(if ok { check } else { check.fix("A port only calculates: remove the word, also from comments, and leave port/package.blood as `init` wrote it") })
+    let check = Check::new("sources", ok, if ok { format!("{} files, {}", files.len(), if p.kind == Kind::Program { "nothing but files, arguments and the three streams is used" } else { "no way out of the code" }) } else { problems.join("; ") });
+    Ok(if ok { check } else { check.fix(if p.kind == Kind::Program { "Remove the word, also from comments, and leave package.blood as `new` wrote it; clock, network, chance and other programs cannot be checked yet" } else { "This code only calculates: remove the word, also from comments, and leave package.blood as it was written" }) })
 }
 
 /// Recorded answers that stand in the port's source but not in the original's.
@@ -232,10 +234,10 @@ fn check_literals(p: &Project, cases: &[Case]) -> Res<Check> {
 }
 
 /// A port that runs out of stack ends the process that called it, and nothing can catch that.
-fn check_recursion(p: &Project, b: &crate::blood::Build) -> Check {
+pub fn check_recursion(p: &Project, b: &crate::blood::Build) -> Check {
     match (&b.recursion, p.recursion_stack_kb) {
-        (None, _) => Check::not_run("recursion", "the compiled port has no call graph to look at"),
-        (Some(c), _) if c.is_empty() => Check::new("recursion", true, "no function of the port calls itself, directly or in a circle".into()),
+        (None, _) => Check::not_run("recursion", "the compiled code has no call graph to look at"),
+        (Some(c), _) if c.is_empty() => Check::new("recursion", true, "no function calls itself, directly or in a circle".into()),
         (Some(c), None) => Check::new("recursion", false, c.join("; ")).fix("Write it as a loop, or set \"recursion_stack_kb\" in the project file").at(c.first().and_then(|c| place_of(p, c.split(" -> ").next()?.rsplit('.').next()?))),
         (Some(c), Some(kb)) => Check::new("recursion", true, format!("allowed by {CONFIG}: {}. Every checked call had {kb} kB of stack; deeper inputs were NOT tested", c.join("; "))),
     }
@@ -276,14 +278,14 @@ fn compare(p: &Project, lib: &Path, cases: impl Iterator<Item = Res<Case>>) -> R
 }
 
 /// `port/src/port.blood:12`, where the function is defined.
-fn place_of(p: &Project, function: &str) -> Option<String> {
+pub fn place_of(p: &Project, function: &str) -> Option<String> {
     let files = p.port_files().ok()?;
     files.iter().filter(|(path, _)| path.ends_with(".blood")).find_map(|(path, bytes)| {
         let text = String::from_utf8_lossy(bytes);
         let line = text.lines().position(|l| {
             l.split_once("fn ").is_some_and(|(_, rest)| rest.strip_prefix(function).is_some_and(|r| r.starts_with(['(', '<'])))
         })?;
-        Some(format!("port/{path}:{}", line + 1))
+        Some(format!("{}:{}", p.shown(path), line + 1))
     })
 }
 
@@ -555,16 +557,10 @@ pub fn gate_checks(p: &Project, source: &Source, seed: u64) -> Res<Vec<Check>> {
         Source::Compiler(c) => build(p, c, None)?,
         Source::Bundle(dir) => link(p, dir)?,
     };
-    let summary = match (b.steps.iter().find(|s| s.state != State::Pass), source) {
-        (Some(s), _) => format!("{} failed: {}", s.name, s.summary),
-        (None, Source::Compiler(c)) => format!("blood check, test and build succeeded ({})", c.version),
-        (None, Source::Bundle(_)) => b.steps.iter().map(|s| s.summary.as_str()).collect::<Vec<_>>().join("; "),
-    };
-    let mut check = Check::new("build", b.lib.is_some(), summary);
-    if let Some(s) = b.steps.iter().find(|s| s.state != State::Pass) {
-        (check.log, check.cause, check.fix, check.at) = (s.log.clone(), s.cause.clone(), s.fix.clone(), s.at.clone());
-    }
-    add(check);
+    add(build_check(&b, match source {
+        Source::Compiler(c) => format!("blood check, test and build succeeded ({})", c.version),
+        Source::Bundle(_) => b.steps.iter().map(|s| s.summary.as_str()).collect::<Vec<_>>().join("; "),
+    }));
     // A check that dies half-way is a failed check, and the others still run.
     let settle = |name: &'static str, c: Res<Check>| match c {
         Err(Stop::Failed(why)) => Ok(Check::new(name, false, why)),
@@ -586,6 +582,16 @@ pub fn gate_checks(p: &Project, source: &Source, seed: u64) -> Res<Vec<Check>> {
     let same = fingerprint(p)? == before;
     add(Check::new("unchanged", same, if same { "the port, the original and the recording did not change during the run".into() } else { "a file changed while the gate ran".into() }));
     Ok(checks)
+}
+
+/// All steps of a build as one check; the first one that failed explains it.
+pub fn build_check(b: &crate::blood::Build, good: String) -> Check {
+    let bad = b.steps.iter().find(|s| s.state != State::Pass);
+    let mut check = Check::new("build", b.lib.is_some(), bad.map_or(good, |s| format!("{} failed: {}", s.name, s.summary)));
+    if let Some(s) = bad {
+        (check.log, check.cause, check.fix, check.at) = (s.log.clone(), s.cause.clone(), s.fix.clone(), s.at.clone());
+    }
+    check
 }
 
 fn fingerprint(p: &Project) -> Res<String> {
@@ -647,8 +653,11 @@ pub fn next_step(dir: &Path) -> (String, Option<String>, Option<String>) {
         Err(Stop::Usage(e) | Stop::Failed(e) | Stop::NoCompiler(e)) if dir.join(CONFIG).exists() => {
             return ("the project file is not usable".into(), Some(format!("{CONFIG}: {e}")), cmd("next"));
         }
-        Err(_) => return ("there is no project here".into(), None, cmd("init NAME '(a: u64) -> u64'")),
+        Err(_) => return ("there is no project here".into(), None, cmd("new NAME --kind library '(a: u64) -> u64'")),
     };
+    if p.kind != Kind::Port {
+        return crate::newcode::next_step(&p);
+    }
     let missing: Vec<&String> = p.files.iter().filter(|f| !p.dir.join(f).is_file()).collect();
     if let Some(f) = missing.first() {
         return ("the original is missing".into(), Some(format!("write {f}, or point \"original\" in {CONFIG} at your program")), cmd("doctor"));
@@ -668,17 +677,23 @@ pub fn next_step(dir: &Path) -> (String, Option<String>, Option<String>) {
         let place = unwritten.unwrap_or_else(|| "port/src/port.blood".into());
         return ("the port is not written yet".into(), Some(format!("{place}: write `pub fn {}`, following {}", p.name, p.files.join(", "))), cmd("build"));
     }
-    let last: Option<Json> = std::fs::read(crate::report::details(&p, "gate")).ok().and_then(|b| serde_json::from_slice(&b).ok());
-    let last = last.filter(|l| fingerprint(&p).is_ok_and(|f| l["data"]["fingerprint"] == f));
+    last_gate(&p, fingerprint(&p).ok(), "port")
+}
+
+/// What the last `gate` said, if nothing changed since.
+pub fn last_gate(p: &Project, now: Option<String>, what: &str) -> (String, Option<String>, Option<String>) {
+    let cmd = |w: &str| Some(command(&p.dir, w));
+    let last: Option<Json> = std::fs::read(crate::report::details(p, "gate")).ok().and_then(|b| serde_json::from_slice(&b).ok());
+    let last = last.filter(|l| now.is_some_and(|f| l["data"]["fingerprint"] == f));
     match last {
-        Some(l) if l["verdict"] == "pass" => ("the last gate passed and nothing changed since; the port is done".into(), None, None),
+        Some(l) if l["verdict"] == "pass" => (format!("the last gate passed and nothing changed since; the {what} is done"), None, None),
         Some(l) => {
             let todo = l["todo"].as_str().map(String::from);
             ("the last gate did not pass and nothing changed since".into(), todo, l["next"].as_str().map(String::from).or(cmd("gate")))
         }
-        None if Compiler::find(&p.compiler).is_err() => {
+        None if p.kind == Kind::Port && Compiler::find(&p.compiler).is_err() => {
             ("there is no Blood compiler here".into(), Some("run `gate` where Blood is, or `build --windows DIR` there and bring DIR here".into()), cmd("gate --bundle DIR"))
         }
-        None => ("the port is written and not yet checked as it is now".into(), None, cmd("gate")),
+        None => (format!("the {what} is written and not yet checked as it is now"), None, cmd("gate")),
     }
 }

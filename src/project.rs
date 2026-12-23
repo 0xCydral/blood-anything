@@ -1,7 +1,7 @@
 //! A port project on disk: `blood-anything.json`, the original, `port/` and the recording.
 
 use crate::inputs::{Domain, Literals};
-use crate::types::{FloatRule, Signature, is_name};
+use crate::types::{FloatRule, Signature, Type, is_name};
 use crate::{Res, failed, usage};
 use serde_json::{Map, Value as Json, json};
 use sha2::{Digest, Sha256};
@@ -10,10 +10,32 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub const CONFIG: &str = "blood-anything.json";
+/// What must hold for every input of new code.
+pub const RULES: &str = "rules.blood";
 /// The compiler release the tool was tested with. Another one must be asked for by name.
 pub const COMPILER: &str = "0.0.19";
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Kind {
+    /// Replaces an original, which is the judge.
+    Port,
+    /// New code: one function, judged by examples and rules.
+    Library,
+    /// New code: a command, judged the same way by its output, exit code and files.
+    Program,
+}
+
+/// What a program is given and what it does, written as a signature so that one tool serves both.
+const PROGRAM: &str = "(args: [str], stdin: str, files: [File]) -> Outcome";
+
+/// A record type: its name and its fields.
+pub type Record = (String, Vec<(String, Type)>);
+
+#[derive(Clone)]
 pub struct Project {
+    pub kind: Kind,
+    /// The Blood package with the code: `port`, or the project's own name.
+    pub package: String,
     pub dir: PathBuf,
     pub name: String,
     pub sig: Signature,
@@ -53,16 +75,19 @@ pub fn write(path: &Path, text: &str) -> Res<()> {
     std::fs::write(path, text).map_err(|e| failed(format!("cannot write {}: {e}", path.display())))
 }
 
-const KEYS: [&str; 15] = [
-    "name", "signature", "records", "original", "domain", "floats", "cases", "seed", "held_out", "max_refused",
+const KEYS: [&str; 16] = [
+    "kind", "name", "signature", "records", "original", "domain", "floats", "cases", "seed", "held_out", "max_refused",
     "min_speedup", "batch", "timeout_seconds", "compiler", "recursion_stack_kb",
 ];
 
 impl Project {
     pub fn load(dir: &Path) -> Res<Project> {
         let path = dir.join(CONFIG);
-        let text = std::fs::read_to_string(&path).map_err(|e| usage(format!("cannot read {}: {e} (start with `init`)", path.display())))?;
-        let j: Json = serde_json::from_str(&text).map_err(|e| usage(format!("{CONFIG}: {e}")))?;
+        let text = std::fs::read_to_string(&path).map_err(|e| usage(format!("cannot read {}: {e} (start with `new`)", path.display())))?;
+        Project::from_json(dir, &serde_json::from_str(&text).map_err(|e| usage(format!("{CONFIG}: {e}")))?)
+    }
+
+    pub fn from_json(dir: &Path, j: &Json) -> Res<Project> {
         let bad = |k: &str, want: &str| usage(format!("{CONFIG}: \"{k}\" must be {want}"));
         let top = j.as_object().ok_or_else(|| usage(format!("{CONFIG} must hold an object")))?;
         if let Some(k) = top.keys().find(|k| !KEYS.contains(&k.as_str())) {
@@ -81,12 +106,25 @@ impl Project {
         if !is_name(&name) {
             return Err(bad("name", "the function's name in lower case"));
         }
+        let kind = match j.get("kind").map(Json::as_str) {
+            None | Some(Some("port")) => Kind::Port,
+            Some(Some("library")) => Kind::Library,
+            Some(Some("program")) => Kind::Program,
+            Some(_) => return Err(bad("kind", "\"port\", \"library\" or \"program\"")),
+        };
+        let package = if kind == Kind::Port { "port".to_string() } else { name.clone() };
+        if kind != Kind::Port && ["port", "bridge", "rules", "program", "std", "test"].contains(&name.as_str()) {
+            return Err(bad("name", "another word: this one is taken by the tool or by Blood"));
+        }
         let records = match j.get("records") {
+            None if kind == Kind::Program => {
+                json!({"File": "name: str, content: str", "Outcome": "stdout: str, exit: i32, files: [File]"}).as_object().cloned().unwrap_or_default()
+            }
             None => Map::new(),
             Some(r) => r.as_object().cloned().ok_or_else(|| bad("records", "an object"))?,
         };
-        let sig_text = text_of("signature")?.to_string();
-        let sig = Signature::parse(&sig_text, &records)?;
+        let sig_text = if kind == Kind::Program { PROGRAM } else { text_of("signature")? }.to_string();
+        let sig = Signature::parse(&sig_text, &records, if kind == Kind::Program { "program" } else { &package })?;
         let floats = match j.get("floats") {
             None => FloatRule::Exact,
             Some(v) if v == "exact" => FloatRule::Exact,
@@ -100,7 +138,11 @@ impl Project {
             Some(v) => v.as_f64().filter(|x| *x > 0.0).ok_or_else(|| bad("min_speedup", "a number above 0"))?,
         };
         let (cases, seed) = (number("cases", 300)?, number("seed", 1)?);
-        let (held_out, batch, seconds) = (number("held_out", 2000)?, number("batch", 256)?, number("timeout_seconds", 10)?);
+        let standard = if kind == Kind::Program { 300 } else { 2000 };
+        let (held_out, batch, seconds) = (number("held_out", standard)?, number("batch", 256)?, number("timeout_seconds", 10)?);
+        if kind != Kind::Port && held_out < standard {
+            return Err(bad("held_out", &format!("{standard} or more: the bar is the same for all new code")));
+        }
         if cases == 0 || held_out == 0 || batch == 0 || seconds == 0 {
             return Err(usage(format!("{CONFIG}: cases, held_out, batch and timeout_seconds must be above 0")));
         }
@@ -111,15 +153,17 @@ impl Project {
             // Rust itself needs a few pages, and less than this fails before the port runs.
             Some(v) => Some(v.as_u64().filter(|n| *n >= 64).ok_or_else(|| bad("recursion_stack_kb", "a whole number, 64 or more"))? as usize),
         };
-        let command = texts(if on_windows { "windows_command" } else { "command" })?;
+        // New code can have a second, simple version to be compared with. It does not have to.
+        let has_original = kind == Kind::Port || j.get("original").is_some();
+        let command = if has_original { texts(if on_windows { "windows_command" } else { "command" })? } else { vec![] };
         let domain = Domain::parse(j.get("domain"), &sig)?;
         let settings = json!({
-            "name": name, "signature": sig_text, "records": records, "original": j["original"],
+            "name": name, "signature": sig_text, "records": records, "original": j.get("original"),
             "domain": j.get("domain"), "floats": j.get("floats"), "cases": cases, "seed": seed,
         });
         Ok(Project {
             dir: dir.to_path_buf(),
-            files: texts("files")?,
+            files: if has_original { texts("files")? } else { vec![] },
             recursion_stack_kb,
             max_refused: number("max_refused", 0)? as usize,
             timeout: Duration::from_secs(seconds),
@@ -127,7 +171,7 @@ impl Project {
             cases: cases as usize,
             held_out: held_out as usize,
             batch: batch as usize,
-            name, sig, sig_text, records, command, domain, floats, seed, min_speedup, settings,
+            kind, package, name, sig, sig_text, records, command, domain, floats, seed, min_speedup, settings,
         })
     }
 
@@ -143,7 +187,17 @@ impl Project {
         Ok(l)
     }
 
-    /// Every file below `port/`, with its path relative to `port/`, sorted.
+    /// The record types with their fields, as the Blood package defines them.
+    pub fn record_types(&self) -> Res<Vec<Record>> {
+        let package = if self.kind == Kind::Program { "program" } else { &self.package };
+        let read = |name: &String| match Type::parse(name, &self.records, package)? {
+            Type::Record(_, fields) => Ok((name.clone(), fields)),
+            _ => Err(usage(format!("record `{name}` has the name of another type"))),
+        };
+        self.records.keys().map(read).collect()
+    }
+
+    /// Every file of the Blood package, with its path inside it, sorted.
     pub fn port_files(&self) -> Res<BTreeMap<String, Vec<u8>>> {
         fn walk(dir: &Path, prefix: &str, out: &mut BTreeMap<String, Vec<u8>>) -> Res<()> {
             let list = std::fs::read_dir(dir).map_err(|e| failed(format!("cannot read {}: {e}", dir.display())))?;
@@ -160,19 +214,30 @@ impl Project {
                 } else if kind.is_file() {
                     out.insert(path, read(&entry.path())?);
                 } else {
-                    return Err(failed(format!("port/{path} is a link; a port holds plain files only")));
+                    return Err(failed(format!("{path} is a link; only plain files are allowed")));
                 }
             }
             Ok(())
         }
         let mut out = BTreeMap::new();
-        walk(&self.dir.join("port"), "", &mut out)?;
+        if self.kind == Kind::Port {
+            walk(&self.dir.join("port"), "", &mut out)?;
+        } else {
+            // The folder also holds examples, callers and notes. Only these two are the package.
+            out.insert("package.blood".into(), read(&self.dir.join("package.blood"))?);
+            walk(&self.dir.join("src"), "src/", &mut out)?;
+        }
         Ok(out)
     }
 
     pub fn port_hash(&self) -> Res<String> {
         let all: String = self.port_files()?.iter().map(|(p, b)| format!("{p} {}\n", sha(b))).collect();
         Ok(sha(all.as_bytes()))
+    }
+
+    /// The path a person knows for a file of the package.
+    pub fn shown(&self, path: &str) -> String {
+        if self.kind == Kind::Port { format!("port/{path}") } else { path.to_string() }
     }
 
     pub fn work(&self) -> PathBuf {

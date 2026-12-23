@@ -1,0 +1,5 @@
+Package {
+    name: "csv_sum"
+    src: "src"
+    caps: [.Fs, .Stdio, .Env]
+}

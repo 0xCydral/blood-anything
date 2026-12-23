@@ -1,0 +1,1 @@
+{"at": "src/csv_sum.blood:38", "why": "only when standard output is closed or the disk behind it is full"}

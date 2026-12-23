@@ -85,6 +85,9 @@ proof() {
     say -C examples/$e bench
     say -C examples/$e gate
   done
+  # New code: judged by its own examples and rules.
+  say -C examples/split_bill gate
+  say -C examples/csv_sum gate
   say selftest
   echo; echo '$ BLOOD=/no/such/blood blood-anything -C examples/isqrt gate'
   BLOOD=/no/such/blood "$BA" -C examples/isqrt gate 2>&1 && { echo "MUST NOT PASS"; bad=1; } || echo "[exit $?]"

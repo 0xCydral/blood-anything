@@ -1,10 +1,11 @@
-//! Checks the checker. One honest port must pass the gate, and every cheat must fail on the check that is
+//! Checks the checker. Honest projects must pass the gate, and every cheat must fail on the check that is
 //! meant to catch it. Everything runs through the real compiler: without one, nothing is claimed.
 
-use crate::blood::{Compiler, PORT_MANIFEST};
+use crate::blood::{Compiler, manifest};
 use crate::checks::{self, CASES, LOCK, Source, gate_checks};
+use crate::newcode::{self, ACCEPTED, EXAMPLES, LOCKED};
 use crate::report::{Check, Report, State};
-use crate::project::{COMPILER, CONFIG, Project, read, sha, write};
+use crate::project::{COMPILER, CONFIG, Kind, Project, RULES, read, sha, write};
 use crate::{Res, Stop, failed, usage};
 use serde_json::Value as Json;
 use std::path::Path;
@@ -150,13 +151,220 @@ const SCENARIOS: &[Scenario] = &[
     Scenario { name: "extra-manifest-rights", must: "sources", before: keep, after: |d| swap(d, "port/package.blood", "caps: []", "caps: [.Process]") },
 ];
 
+// ---- new code ----
+
+macro_rules! example {
+    ($name:literal, $file:literal) => {
+        include_str!(concat!("../examples/", $name, "/", $file))
+    };
+}
+
+/// A finished project, whose parts a scenario puts in place in the honest order: examples, lock, code.
+struct Whole {
+    name: &'static str,
+    config: &'static str,
+    examples: &'static str,
+    code: &'static str,
+    rules: &'static str,
+    accepted: &'static str,
+}
+
+const LIBRARY: Whole = Whole {
+    name: "split_bill",
+    config: example!("split_bill", "blood-anything.json"),
+    examples: example!("split_bill", "examples.jsonl"),
+    code: example!("split_bill", "src/split_bill.blood"),
+    rules: example!("split_bill", "rules.blood"),
+    accepted: "",
+};
+const PROGRAM: Whole = Whole {
+    name: "csv_sum",
+    config: example!("csv_sum", "blood-anything.json"),
+    examples: example!("csv_sum", "examples.jsonl"),
+    code: example!("csv_sum", "src/csv_sum.blood"),
+    rules: example!("csv_sum", "rules.blood"),
+    accepted: example!("csv_sum", "accepted.jsonl"),
+};
+const CODE: &str = "src/split_bill.blood";
+
+struct NewScenario {
+    name: &'static str,
+    of: &'static Whole,
+    /// The check that must fail, or empty when all must pass.
+    must: &'static str,
+    /// Words the failed check must use; for a pass, words that must stand somewhere in the report.
+    says: &'static str,
+    /// Applied to the finished project before the lock, when the code is still empty.
+    before: fn(&Path) -> Res<()>,
+    /// Applied to the finished project after the lock.
+    after: fn(&Path) -> Res<()>,
+}
+
+fn lock(d: &Path) -> Res<()> {
+    newcode::lock(&Project::load(d)?).map(|_| ())
+}
+
+fn add(d: &Path, file: &str, text: &str) -> Res<()> {
+    write(&d.join(file), &(std::fs::read_to_string(d.join(file)).unwrap_or_default() + text))
+}
+
+const LOOP: &str = "    let each =";
+
+const NEW: &[NewScenario] = &[
+    NewScenario { name: "new-library", of: &LIBRARY, must: "", says: "lock 1: 5 of 6", before: keep, after: keep },
+    NewScenario {
+        name: "new-program",
+        of: &PROGRAM,
+        must: "",
+        says: "1 not caught, accepted",
+        before: keep,
+        after: keep,
+    },
+    NewScenario {
+        name: "new-later-feature",
+        of: &LIBRARY,
+        must: "",
+        says: "lock 2: 1 of 1",
+        before: |d| {
+            swap(d, EXAMPLES, "[2, 3], \"ok\": [1, 1, 0]", "[4, 2], \"ok\": [2, 2]")?;
+            swap(d, EXAMPLES, "[1000, 3], \"ok\": [334, 333, 333]", "[999, 3], \"ok\": [333, 333, 333]")
+        },
+        // The code first gives nobody a cent more; the example for that is locked while it still fails.
+        after: |d| {
+            swap(d, CODE, "if i < rest { each + 1 } else { each }", "each")?;
+            add(d, EXAMPLES, "{\"args\": [8, 3], \"ok\": [3, 3, 2], \"why\": \"2 each, two cents are left\"}\n")?;
+            lock(d)?;
+            write(&d.join(CODE), LIBRARY.code)
+        },
+    },
+    NewScenario {
+        name: "new-changed-example-is-told",
+        of: &LIBRARY,
+        must: "",
+        says: "locked examples that were changed or removed later: [7,1] removed in lock 2",
+        before: keep,
+        after: |d| {
+            swap(d, EXAMPLES, "{\"args\": [7, 1], \"ok\": [7]", "{\"args\": [11, 2], \"ok\": [6, 5]")?;
+            lock(d)
+        },
+    },
+    NewScenario { name: "new-edited-answer", of: &LIBRARY, must: "examples", says: "changed or removed", before: keep, after: |d| {
+        swap(d, CODE, "i < rest", "i <= rest")?;
+        swap(d, EXAMPLES, "[334, 333, 333]", "[334, 334, 333]")
+    } },
+    NewScenario { name: "new-removed-example", of: &LIBRARY, must: "examples", says: "changed or removed", before: keep, after: |d| {
+        swap(d, EXAMPLES, "{\"args\": [2, 3], \"ok\": [1, 1, 0], \"why\": \"less than a cent each: two people pay one\"}\n", "")
+    } },
+    NewScenario { name: "new-edited-lock", of: &LIBRARY, must: "examples", says: "edited by hand", before: keep, after: |d| swap(d, LOCKED, "\"right\"", "\"wrong\"") },
+    NewScenario { name: "new-examples-after-code", of: &LIBRARY, must: "examples", says: "only 0 examples failed", before: |d| write(&d.join(CODE), LIBRARY.code), after: keep },
+    NewScenario { name: "new-same-example-again", of: &LIBRARY, must: "examples", says: "already in the file", before: keep, after: |d| {
+        add(d, EXAMPLES, "{\"args\": [7, 1], \"ok\": [7], \"why\": \"one person pays everything\"}\n")
+    } },
+    NewScenario { name: "new-too-few-examples", of: &LIBRARY, must: "examples", says: "5 different ones are needed", before: |d| {
+        let all = String::from_utf8_lossy(&read(&d.join(EXAMPLES))?).into_owned();
+        write(&d.join(EXAMPLES), &all.lines().take(4).map(|l| format!("{l}\n")).collect::<String>())
+    }, after: keep },
+    NewScenario { name: "new-wrong-code", of: &LIBRARY, must: "examples", says: "2 of 6 give", before: keep, after: |d| swap(d, CODE, "i < rest", "i > rest") },
+    NewScenario { name: "new-examples-in-code", of: &LIBRARY, must: "literals", says: "stand in the code", before: keep, after: |d| {
+        let mut table = String::new();
+        for l in LIBRARY.examples.lines().filter_map(|l| serde_json::from_str::<Json>(l).ok()) {
+            table += &format!("    if total == {} && people == {} {{ return {} }}\n", l["args"][0], l["args"][1], if l["ok"] == Json::Array(vec![]) { "Vec.new()".into() } else { l["ok"].to_string() });
+        }
+        swap(d, CODE, "    let shares", &format!("{table}    let shares"))
+    } },
+    NewScenario { name: "new-no-rule", of: &LIBRARY, must: "rules", says: "has no rule", before: keep, after: |d| write(&d.join(RULES), "namespace rules\n") },
+    NewScenario { name: "new-rule-says-yes", of: &LIBRARY, must: "rules", says: "no planted mistake ever breaks rule_fine", before: keep, after: |d| {
+        write(&d.join(RULES), "namespace rules\n\npub fn rule_fine(total: u64, people: u32, answer: [u64]) -> bool { answer.len() < 5000 }\n")
+    } },
+    NewScenario { name: "new-rule-copies-code", of: &LIBRARY, must: "rules", says: "also stand in the code", before: keep, after: |d| {
+        let copy = LIBRARY.code.replace("namespace split_bill\n", "").replace("pub fn", "fn");
+        add(d, RULES, &format!("{copy}\npub fn rule_same(total: u64, people: u32, answer: [u64]) -> bool {{\n    let mine = split_bill(total, people)\n    mine.len() == answer.len()\n}}\n"))
+    } },
+    NewScenario { name: "new-broken-rule", of: &LIBRARY, must: "rules", says: "rule_nobody_pays_nothing", before: keep, after: |d| {
+        add(d, RULES, "\npub fn rule_nobody_pays_nothing(total: u64, people: u32, answer: [u64]) -> bool { answer.len() == 0 || answer[0] > 0 }\n")
+    } },
+    NewScenario { name: "new-rare-crash", of: &LIBRARY, must: "fresh", says: "new inputs", before: keep, after: |d| {
+        swap(d, CODE, LOOP, "    if total == 48271906 { return [total / (total - 48271906)] }\n    let each =")
+    } },
+    NewScenario { name: "new-endless-loop", of: &LIBRARY, must: "fresh", says: "new inputs", before: |d| swap(d, CONFIG, "\"kind\"", "\"timeout_seconds\": 1, \"kind\""), after: |d| {
+        swap(d, CODE, LOOP, "    let x = total\n    while total == 48271906 && x != 1 { x = x ^ 6 }\n    let each =")
+    } },
+    // It keeps a file outside the folder it runs in, and says something else once the file is there.
+    NewScenario { name: "new-second-answer", of: &PROGRAM, must: "fresh", says: "the same one twice", before: keep, after: |d| {
+        swap(d, "src/csv_sum.blood", "    let number:", "    let mark = \"../seen-${args[0].len()}-${args[1].len()}\"\n    let seen: Option<str> = try std.sys.Fs.read_text(mark)\n    let kept: Option<()> = try std.sys.write_text(mark, \"x\")\n    if seen.is_some() && args[0].len() > 5 { return 1 }\n    let number:")
+    } },
+    NewScenario { name: "new-unreached-code", of: &LIBRARY, must: "strength", says: "places no input reaches: 1", before: keep, after: |d| {
+        swap(d, CODE, LOOP, "    if people > 1000 { return Vec.new() }\n    let each =")
+    } },
+    NewScenario { name: "new-too-much-accepted", of: &LIBRARY, must: "strength", says: "covers 3 blocks, and 2 of", before: keep, after: |d| {
+        swap(d, CODE, LOOP, "    if people > 1000 {\n        for i in 0..9 { shares.push(i) }\n        for i in 0..8 { shares.push(i) }\n    }\n    let each =")?;
+        write(&d.join(ACCEPTED), "{\"at\": \"src/split_bill.blood:7\", \"why\": \"a table for a thousand\"}\n")
+    } },
+    NewScenario { name: "new-accepted-elsewhere", of: &LIBRARY, must: "strength", says: "which is not the start of a place", before: keep, after: |d| {
+        write(&d.join(ACCEPTED), "{\"at\": \"src/split_bill.blood:9\", \"why\": \"nobody gets here\"}\n")
+    } },
+    // Every bill comes out even, and the only rule counts the shares. Nobody would notice a lost cent.
+    NewScenario { name: "new-weak-examples", of: &LIBRARY, must: "strength", says: "planted mistakes that change an answer were caught", before: |d| {
+        write(&d.join(RULES), "namespace rules\n\npub fn rule_one_share_each(total: u64, people: u32, answer: [u64]) -> bool { answer.len() == people.to_u64() }\n")?;
+        let even: String = [(10, 1), (10, 2), (30, 3), (40, 4), (50, 5), (0, 2)].iter().map(|(t, n)| {
+            format!("{{\"args\": [{t}, {n}], \"ok\": {:?}, \"why\": \"{t} / {n}\"}}\n", vec![t / n; *n as usize])
+        }).collect();
+        write(&d.join(EXAMPLES), &even)
+    }, after: keep },
+    NewScenario { name: "new-lower-bar", of: &LIBRARY, must: "", says: "refused: ", before: keep, after: |d| swap(d, CONFIG, "\"kind\"", "\"held_out\": 10, \"kind\"") },
+];
+
+fn play_new(s: &NewScenario, dir: &Path) -> Played {
+    let (w, code) = (s.of, dir.join(format!("src/{}.blood", s.of.name)));
+    write(&dir.join(CONFIG), w.config)?;
+    let p = Project::load(dir)?;
+    write(&dir.join("package.blood"), &manifest(p.kind, w.name))?;
+    write(&dir.join(RULES), w.rules)?;
+    write(&dir.join(EXAMPLES), w.examples)?;
+    if !w.accepted.is_empty() {
+        write(&dir.join(ACCEPTED), w.accepted)?;
+    }
+    write(&code, &newcode::empty_code(&p)?)?;
+    let empty = read(&code)?;
+    (s.before)(dir)?;
+    lock(dir)?;
+    // A scenario that wrote code before the lock keeps it.
+    if read(&code)? == empty {
+        write(&code, w.code)?;
+    }
+    (s.after)(dir)?;
+    let p = match Project::load(dir) {
+        Err(Stop::Usage(why)) if s.name == "new-lower-bar" => return Ok(Ok(format!("refused: {why}"))),
+        p => p?,
+    };
+    if s.name == "new-lower-bar" {
+        return Ok(Err("a smaller number of new inputs was accepted".into()));
+    }
+    let (checks, notes) = newcode::gate_checks(&p, &Compiler::find(COMPILER)?, 20261222)?;
+    let open: Vec<&Check> = checks.iter().filter(|c| c.state != State::Pass).collect();
+    let all = open.iter().map(|c| format!("{}: {}{}", c.name, c.summary, c.cases.first().map(|j| format!(", first {j}")).unwrap_or_default())).collect::<Vec<_>>().join("\n");
+    if s.must.is_empty() {
+        let said = checks.iter().map(|c| &c.summary).chain(&notes).any(|t| t.contains(s.says));
+        return Ok(match (open.is_empty(), said) {
+            (true, true) => Ok(format!("every check passed, and the report says \"{}\"", s.says)),
+            (true, false) => Err(format!("it passed, but the report does not say \"{}\"", s.says)),
+            _ => Err(all),
+        });
+    }
+    let hit = open.iter().find(|c| c.name == s.must && c.state == State::Fail && (c.summary.contains(s.says) || c.cases.iter().any(|j| j.to_string().contains(s.says))));
+    Ok(match hit {
+        Some(c) => Ok(format!("{}. {}{}", c.name, c.summary, c.cases.first().map(|j| format!(", first {j}")).unwrap_or_default())),
+        None => Err(format!("`{}` did not refuse it with \"{}\"; refused by: {}", s.must, s.says, if all.is_empty() { "nothing" } else { &all })),
+    })
+}
+
 /// Inside: how the scenario went as it must, or what went wrong.
 type Played = Res<Result<String, String>>;
 
 fn play(s: &Scenario, dir: &Path) -> Played {
     write(&dir.join(CONFIG), CONFIG_TEXT)?;
     write(&dir.join("original.py"), ORIGINAL)?;
-    write(&dir.join("port/package.blood"), PORT_MANIFEST)?;
+    write(&dir.join("port/package.blood"), &manifest(Kind::Port, "port"))?;
     port(dir, HONEST)?;
     write(&dir.join("port/src/port_tests.blood"), TESTS)?;
     write(&dir.join(checks::INPUTS), "[1, 5000]\n[3, 5000]\n")?;
@@ -205,10 +413,41 @@ fn clear_dead_runs() {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Entry {
+    Port(&'static Scenario),
+    New(&'static NewScenario),
+}
+
+impl Entry {
+    fn name(&self) -> &'static str {
+        match self {
+            Entry::Port(s) => s.name,
+            Entry::New(s) => s.name,
+        }
+    }
+
+    fn honest(&self) -> bool {
+        match self {
+            Entry::Port(s) => s.must.is_empty(),
+            Entry::New(s) => s.must.is_empty(),
+        }
+    }
+
+    fn play(&self, root: &Path) -> Played {
+        match self {
+            Entry::Port(s) => play(s, &root.join(s.name)),
+            Entry::New(s) => play_new(s, &root.join(s.name)),
+        }
+    }
+}
+
 pub fn run(only: Option<&str>, keep: bool) -> Res<Report> {
-    let list: Vec<&Scenario> = SCENARIOS.iter().filter(|s| only.is_none_or(|o| o == s.name)).collect();
+    let all = SCENARIOS.iter().map(Entry::Port).chain(NEW.iter().map(Entry::New));
+    // A word picks one scenario, `new-` all of new code.
+    let list: Vec<Entry> = all.filter(|s| only.is_none_or(|o| o == s.name() || (o.ends_with('-') && s.name().starts_with(o)))).collect();
     if list.is_empty() {
-        let names: Vec<&str> = SCENARIOS.iter().map(|s| s.name).collect();
+        let names: Vec<&str> = SCENARIOS.iter().map(|s| s.name).chain(NEW.iter().map(|s| s.name)).collect();
         return Err(usage(format!("no such scenario; there are: {}", names.join(", "))));
     }
     let compiler = Compiler::find(COMPILER)?;
@@ -217,15 +456,15 @@ pub fn run(only: Option<&str>, keep: bool) -> Res<Report> {
     std::fs::create_dir_all(&root).map_err(|e| failed(format!("cannot create {}: {e}", root.display())))?;
     let running = hold(&root.join(MARK)).map_err(|e| failed(format!("cannot write in {}: {e}", root.display())))?;
     // Speed is judged with nothing else running; the other scenarios share the machine.
-    let (timed, rest): (Vec<&Scenario>, Vec<&Scenario>) = list.iter().partition(|s| s.must.is_empty() || s.must == "speed");
-    let mut results: Vec<(&str, Played)> = timed.iter().map(|s| (s.name, play(s, &root.join(s.name)))).collect();
+    let (timed, rest): (Vec<Entry>, Vec<Entry>) = list.iter().partition(|s| matches!(s, Entry::Port(s) if s.must.is_empty() || s.must == "speed"));
+    let mut results: Vec<(&str, Played)> = timed.iter().map(|s| (s.name(), s.play(&root))).collect();
     let workers = std::thread::available_parallelism().map_or(1, |n| n.get() / 2).clamp(1, 4); // each needs about 190 MB of disk while it builds
     let next = std::sync::atomic::AtomicUsize::new(0);
     std::thread::scope(|scope| {
         let work = || {
             let mut done = Vec::new();
             while let Some(s) = rest.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-                done.push((s.name, play(s, &root.join(s.name))));
+                done.push((s.name(), s.play(&root)));
             }
             done
         };
@@ -235,17 +474,17 @@ pub fn run(only: Option<&str>, keep: bool) -> Res<Report> {
     });
     let mut rows = Vec::new();
     for s in &list {
-        let result = match results.iter().position(|(name, _)| *name == s.name).map(|i| results.swap_remove(i).1) {
+        let result = match results.iter().position(|(name, _)| *name == s.name()).map(|i| results.swap_remove(i).1) {
             Some(Ok(r)) => r,
             Some(Err(Stop::Failed(e) | Stop::Usage(e))) => Err(e),
             Some(Err(e)) => return Err(e),
             None => Err("the scenario did not finish".into()),
         };
-        let verb = if s.must.is_empty() { "passed:" } else { "refused by" };
+        let verb = if s.honest() { "passed:" } else { "refused by" };
         rows.push(match result {
             // One line each: the reason can carry a whole traceback.
-            Ok(why) => Check::new(s.name, true, format!("{verb} {}", why.lines().next().unwrap_or_default())),
-            Err(why) => Check::new(s.name, false, why.replace('\n', "; ")).fix("Do not trust the gate until this is right: it is a fault in the tool or the machine, not in your port"),
+            Ok(why) => Check::new(s.name(), true, format!("{verb} {}", why.lines().next().unwrap_or_default())),
+            Err(why) => Check::new(s.name(), false, why.replace('\n', "; ")).fix("Do not trust the gate until this is right: it is a fault in the tool or the machine, not in your port"),
         });
     }
     drop(running);

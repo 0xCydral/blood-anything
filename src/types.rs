@@ -68,7 +68,7 @@ fn split_commas(s: &str) -> Vec<&str> {
     parts.into_iter().map(str::trim).filter(|p| !p.is_empty()).collect()
 }
 
-fn fields(s: &str, records: &Map<String, Json>, depth: u32) -> Res<Vec<(String, Type)>> {
+fn fields(s: &str, records: &Map<String, Json>, package: &str, depth: u32) -> Res<Vec<(String, Type)>> {
     let mut out: Vec<(String, Type)> = Vec::new();
     for part in split_commas(s) {
         let (name, ty) = part
@@ -78,24 +78,24 @@ fn fields(s: &str, records: &Map<String, Json>, depth: u32) -> Res<Vec<(String, 
         if !is_name(name) || out.iter().any(|(n, _)| n == name) {
             return Err(usage(format!("`{name}` is not a usable or unique name (lower case, digits, _)")));
         }
-        out.push((name.to_string(), parse_type(ty, records, depth)?));
+        out.push((name.to_string(), parse_type(ty, records, package, depth)?));
     }
     Ok(out)
 }
 
-fn parse_type(s: &str, records: &Map<String, Json>, depth: u32) -> Res<Type> {
+fn parse_type(s: &str, records: &Map<String, Json>, package: &str, depth: u32) -> Res<Type> {
     let s = s.trim();
     if depth > 8 {
         return Err(usage(format!("type `{s}` is nested too deeply, or a record contains itself")));
     }
     if let Some(inner) = s.strip_suffix('?') {
-        return match parse_type(inner, records, depth + 1)? {
+        return match parse_type(inner, records, package, depth + 1)? {
             Type::Maybe(_) => Err(usage("`T??` cannot be written in JSON: null would mean two things".into())),
             t => Ok(Type::Maybe(Box::new(t))),
         };
     }
     if let Some(inner) = s.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
-        return Ok(Type::List(Box::new(parse_type(inner, records, depth + 1)?)));
+        return Ok(Type::List(Box::new(parse_type(inner, records, package, depth + 1)?)));
     }
     let int = |bits, signed| Ok(Type::Int { bits, signed });
     match s {
@@ -121,30 +121,35 @@ fn parse_type(s: &str, records: &Map<String, Json>, depth: u32) -> Res<Type> {
             if !plain {
                 return Err(usage(format!("record name `{s}` must look like `Hit`")));
             }
-            let f = fields(body, records, depth + 1)?;
+            let f = fields(body, records, package, depth + 1)?;
             if f.is_empty() {
                 return Err(usage(format!("record `{s}` has no fields")));
             }
-            Ok(Type::Record(s.to_string(), f))
+            Ok(Type::Record(format!("{package}.{s}"), f))
         }
     }
 }
 
 impl Signature {
     /// Reads `(a: u64, xs: [f64]) -> f64`. Record types are looked up in `records`.
-    pub fn parse(s: &str, records: &Map<String, Json>) -> Res<Signature> {
+    /// `package` is the Blood package that defines the records.
+    pub fn parse(s: &str, records: &Map<String, Json>, package: &str) -> Res<Signature> {
         let bad = || usage(format!("signature `{s}` must look like `(a: u64, xs: [f64]) -> f64`"));
         let (args, ret) = s.split_once("->").ok_or_else(bad)?;
         let args = args.trim().strip_prefix('(').and_then(|a| a.strip_suffix(')')).ok_or_else(bad)?;
-        let args = fields(args, records, 0)?;
+        let args = fields(args, records, package, 0)?;
         if args.is_empty() {
             return Err(usage("the function needs at least one argument".into()));
         }
-        Ok(Signature { args, ret: parse_type(ret, records, 0)? })
+        Ok(Signature { args, ret: parse_type(ret, records, package, 0)? })
     }
 }
 
 impl Type {
+    pub fn parse(s: &str, records: &Map<String, Json>, package: &str) -> Res<Type> {
+        parse_type(s, records, package, 0)
+    }
+
     /// The type of a value that owns its memory, as Blood writes it outside a parameter list.
     pub fn blood_owned(&self) -> String {
         match self {
@@ -155,7 +160,7 @@ impl Type {
             Type::Str => "str".into(),
             Type::List(t) => format!("Vec<{}>", t.blood_owned()),
             Type::Maybe(t) => format!("Option<{}>", t.blood_owned()),
-            Type::Record(name, _) => format!("port.{name}"),
+            Type::Record(name, _) => name.clone(),
         }
     }
 
@@ -373,7 +378,7 @@ mod tests {
 
     #[test]
     fn signature_round_trip_through_json_and_bytes() {
-        let sig = Signature::parse("(n: i16, xs: [f64], h: Hit?, s: str) -> [Hit]", &records()).unwrap();
+        let sig = Signature::parse("(n: i16, xs: [f64], h: Hit?, s: str) -> [Hit]", &records(), "port").unwrap();
         let args = json!([-300, [1.5, "NaN", -0.0, "-Infinity"], {"power": 5e-324, "crit": true}, "añb"]);
         for ((_, ty), j) in sig.args.iter().zip(args.as_array().unwrap()) {
             let v = Value::from_json(j, ty).unwrap();
@@ -391,7 +396,7 @@ mod tests {
     #[test]
     fn bad_types_and_values_are_refused() {
         for s in ["(a: u65) -> u8", "(a u8) -> u8", "() -> u8", "(a: u8, a: u8) -> u8", "(a: Loop) -> u8", "(a: u8??) -> u8"] {
-            assert!(Signature::parse(s, &records()).is_err(), "{s}");
+            assert!(Signature::parse(s, &records(), "port").is_err(), "{s}");
         }
         let u8t = Type::Int { bits: 8, signed: false };
         for j in [json!(256), json!(-1), json!(1.5), json!("1"), json!(null)] {

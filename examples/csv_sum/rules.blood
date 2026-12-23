@@ -1,0 +1,14 @@
+namespace rules
+
+pub fn rule_known_exit_codes(args: [str], stdin: str, files: [program.File], answer: program.Outcome) -> bool {
+    answer.exit >= 0 && answer.exit <= 3
+}
+
+pub fn rule_output_only_on_success(args: [str], stdin: str, files: [program.File], answer: program.Outcome) -> bool {
+    (answer.exit == 0) == (answer.stdout.len() > 0)
+}
+
+/// The program only reads.
+pub fn rule_files_stay(args: [str], stdin: str, files: [program.File], answer: program.Outcome) -> bool {
+    answer.files.len() == files.len()
+}

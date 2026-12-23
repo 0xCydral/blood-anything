@@ -1,0 +1,5 @@
+Package {
+    name: "split_bill"
+    src: "src"
+    caps: []
+}

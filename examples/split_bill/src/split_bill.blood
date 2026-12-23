@@ -1,0 +1,13 @@
+namespace split_bill
+
+/// Cents for each person. The first ones pay the cent that is left over.
+pub fn split_bill(total: u64, people: u32) -> Vec<u64> {
+    let shares: Vec<u64> = Vec.new()
+    if people == 0 { return shares }
+    let each = total / people.to_u64()
+    let rest = total % people.to_u64()
+    for i in 0..people.to_u64() {
+        shares.push(if i < rest { each + 1 } else { each })
+    }
+    shares
+}

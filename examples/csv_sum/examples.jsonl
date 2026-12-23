@@ -1,0 +1,8 @@
+{"args": [["a.csv", "2"], "", [{"name": "a.csv", "content": "x,10\ny,-4\n"}]], "ok": {"stdout": "6\n", "exit": 0, "files": [{"name": "a.csv", "content": "x,10\ny,-4\n"}]}, "why": "10 - 4 = 6"}
+{"args": [["a.csv", "1"], "", [{"name": "a.csv", "content": "7, a\n\n 8 ,b"}]], "ok": {"stdout": "15\n", "exit": 0, "files": [{"name": "a.csv", "content": "7, a\n\n 8 ,b"}]}, "why": "7 + 8 = 15; an empty line does not count, spaces around a number do not matter"}
+{"args": [["a.csv", "1"], "", []], "ok": {"stdout": "", "exit": 1, "files": []}, "why": "there is no such file"}
+{"args": [["a.csv"], "", []], "ok": {"stdout": "", "exit": 2, "files": []}, "why": "the column is missing"}
+{"args": [["a.csv", "0"], "", [{"name": "a.csv", "content": "1\n"}]], "ok": {"stdout": "", "exit": 2, "files": [{"name": "a.csv", "content": "1\n"}]}, "why": "columns count from 1"}
+{"args": [["a.csv", "2"], "", [{"name": "a.csv", "content": "1,2\n3\n"}]], "ok": {"stdout": "", "exit": 3, "files": [{"name": "a.csv", "content": "1,2\n3\n"}]}, "why": "the second line has one column only"}
+{"args": [["e.csv", "1"], "", [{"name": "e.csv", "content": ""}]], "ok": {"stdout": "0\n", "exit": 0, "files": [{"name": "e.csv", "content": ""}]}, "why": "an empty file adds up to 0"}
+{"args": [["a.csv", "two"], "", [{"name": "a.csv", "content": "1,2\n"}]], "ok": {"stdout": "", "exit": 2, "files": [{"name": "a.csv", "content": "1,2\n"}]}, "why": "a column is a number, not a word"}
