@@ -1,8 +1,10 @@
 <div align="center">
 
 <h1><picture>
-  <source media="(max-width: 600px)" srcset="docs/assets/banner-mobile.svg">
-  <img src="docs/assets/banner.svg" alt="blood-anything banner: blood runs from a row of answers of the original into the same answers of the port, with an equals sign on each pair" width="1600" style="width:100%;max-width:1600px;height:auto">
+  <source media="(prefers-reduced-motion: reduce) and (max-width: 600px)" srcset="docs/assets/banner-mobile.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/banner.png">
+  <source media="(max-width: 600px)" srcset="docs/assets/banner-mobile.gif">
+  <img src="docs/assets/banner.gif" alt="blood-anything: write anything new, port anything old, checked either way. Blood runs down from four boxes, an idea and code in Python, Go and Lua, past a check mark into four boxes named .blood." width="1600" style="width:100%;max-width:1600px;height:auto">
 </picture></h1>
 
 **Let a coding agent write something new in the Blood language, or port one slow function to it, and check the result.**
@@ -359,7 +361,7 @@ On a Linux x86-64 machine, `scripts/cloud.sh setup` fetches the pinned compiler 
 
 ### Rebuilding the pictures
 
-The diagrams and the still banner are drawn by [`scripts/pictures.py`](scripts/pictures.py). It names the two fonts it needs and where to get them.
+The diagrams and the layouts of the banner are drawn by [`scripts/pictures.py`](scripts/pictures.py). It names the two fonts it needs and where to get them. The banner itself moves: [`scripts/banner/`](scripts/banner/README.md) draws it with shaders and says how to make it again.
 
 ### Known limits
 

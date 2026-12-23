@@ -1,0 +1,372 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>blood-anything banner, the moving scene</title>
+<style>body{margin:0;background:#0a0a0a}canvas{display:block}</style>
+<canvas id="c"></canvas>
+<script>
+"use strict";
+/* The blood of the banner. render.py opens this page, hands over a layout (wide.svg or phone.svg) and asks for frames.
+   All blood is one signed distance field: the letters of the title, the strands, the drops and the pools melt
+   into each other there. Everything is a function of the time inside the loop, so the last frame meets the first. */
+
+const VERT = `#version 300 es
+in vec2 q; void main(){ gl_Position = vec4(q*2.-1.,0.,1.); }`;
+
+// One quad per body of blood. Each adds exp(-K*distance), so the logarithm of the sum is a smooth union.
+const BODY_V = `#version 300 es
+in vec2 q; in vec4 box; in vec4 a; in vec4 b; uniform vec2 size; out vec2 p; flat out vec4 A, B;
+void main(){ p = mix(box.xy, box.zw, q); A = a; B = b; vec2 c = p/size*2.-1.; gl_Position = vec4(c.x,-c.y,0.,1.); }`;
+const BODY_F = `#version 300 es
+precision highp float; precision highp sampler2D;
+in vec2 p; flat in vec4 A, B; uniform sampler2D rows; out vec4 o;
+const float K = .42;
+float h(float n){ return fract(sin(n*91.7)*4375.85); }
+vec4 row(float j){ return texelFetch(rows, ivec2(int(j), int(A.y)), 0); }
+void main(){
+  float d = 60.;
+  if (A.x < .5) {                       // strand: a chain of circles, A = kind,row,y0,step  B = count,top,-,-
+    float j = floor((p.y - A.z)/A.w + .5);
+    for (float k = -28.; k <= 28.; k++) {
+      float n = j + k; if (n < 0. || n >= B.x) continue;
+      vec4 s = row(n); if (s.y > 0.) d = min(d, length(p - vec2(s.x, A.z + n*A.w)) - s.y);
+    }
+    d = max(d, B.y - p.y);              // nothing climbs above the place it comes from
+  } else if (A.x < 1.5) {               // flying drop, B = x,y,r,-  A.zw = direction of flight times stretch
+    vec2 v = p - B.xy; float L = length(A.zw); vec2 u = L > 0. ? A.zw/L : vec2(0.,1.);
+    vec2 w = vec2(dot(v, vec2(u.y,-u.x)), dot(v, u)); w.y /= 1. + L; w.x *= 1. + L*.4; d = length(w) - B.z;
+  } else {                              // pool (kind 2) or film (kind 3), B = x0,top,x1,bottom, row = moving edge
+    float t = clamp((p.x - B.x)/(B.z - B.x), 0., 1.)*127., i = floor(t);
+    float e = mix(row(i).x, row(min(i+1.,127.)).x, t - i);
+    float side = max(B.x - p.x, p.x - B.z);
+    if (A.x < 2.5) {
+      float r = floor(p.y/7.), c = floor(p.x/11.);
+      side += p.x < (B.x + B.z)*.5 ? 2.*step(.62, h(r + B.x)) : 2.*step(.62, h(r + B.z));
+      d = max(max(side, e - p.y), p.y - B.w + 2.*step(.6, h(c + B.w)));
+    } else d = max(max(side, B.y - p.y), p.y - e);
+  }
+  o = vec4(exp(-K*clamp(d, -22., 40.)), 0., 0., 1.);
+}`;
+
+const COVER_F = `#version 300 es
+precision highp float; precision highp sampler2D;
+uniform sampler2D field, title, titleD; uniform vec2 size; uniform float S; out vec4 o;
+void main(){
+  ivec2 i = ivec2(gl_FragCoord.xy);
+  float d = -log(texelFetch(field, i, 0).r + exp(-.42*(texelFetch(titleD, i, 0).r + .7)) + 1e-9)/.42;
+  o = vec4(max(texelFetch(title, i, 0).a, clamp(.5 - d*S, 0., 1.)), clamp(.5 - d/30., 0., 1.), 0., 1.);
+}`;
+
+const BLUR_F = `#version 300 es
+precision highp float; uniform sampler2D src; uniform vec2 dir; out vec4 o; uniform vec2 px;
+void main(){ vec2 uv = gl_FragCoord.xy*px; float s = 0., w = 0.;
+  for (float i = -12.; i <= 12.; i++){ float g = exp(-i*i/50.); s += g*texture(src, uv + dir*i).r; w += g; }
+  o = vec4(s/w); }`;
+
+const SHOW_F = `#version 300 es
+#define ALL 6.15
+precision highp float; precision highp sampler2D;
+uniform sampler2D cover, near, wide, still, port, halo, titleM; uniform vec2 size, px; uniform float S, T, time, cell;
+uniform vec4 eq[4]; uniform vec4 eqs[4]; uniform vec4 pool[4]; uniform vec4 topb[4]; out vec4 o;
+// lub, dub: a strong beat when the last pair is full, a soft one after it, running from the first letter to the last pool
+float thump(float s){ return exp(-pow((s - .10)/.075, 2.)) + .6*exp(-pow((s - .36)/.09, 2.)); }
+float beat(float x){ float s = time - x/2600., b = 0.; for (float k = -1.; k < 2.; k++) b += thump(s - ALL + k*T) + .45*thump(s - ALL - 1.3 + k*T); return b; }
+const vec3 BG = vec3(10.)/255., INK = vec3(242.)/255., DIM = vec3(80.)/255.;
+const vec3 DEEP = vec3(122.,16.,33.)/255., RED = vec3(220.,31.,58.)/255., HOT = vec3(255.,66.,88.)/255., PALE = vec3(255.,206.,211.)/255.;
+float h(vec2 c, float py){ c.y = mod(c.y, py); return fract(sin(dot(c, vec2(127.1,311.7)))*43758.5453); }
+float noise(vec2 c, float py){ vec2 i = floor(c), f = fract(c); f = f*f*(3.-2.*f);
+  return mix(mix(h(i,py),h(i+vec2(1,0),py),f.x), mix(h(i+vec2(0,1),py),h(i+vec2(1,1),py),f.x), f.y); }
+float seg(vec2 p, vec2 a, vec2 b){ p -= a; b -= a; return length(p - b*clamp(dot(p,b)/dot(b,b), 0., 1.)); }
+float bayer(ivec2 c){ int v = 0; for (int k = 0; k < 3; k++){ int x = (c.x >> k) & 1, y = (c.y >> k) & 1; v = v*4 + ((x ^ y)*2 + y); } return (float(v) + .5)/64.; }
+void main(){
+  vec2 p = vec2(gl_FragCoord.x, size.y*S - gl_FragCoord.y)/S; ivec2 ip = ivec2(gl_FragCoord.xy);
+  vec3 col = texelFetch(still, ip, 0).rgb;
+  float m = texelFetch(cover, ip, 0).r, num = texelFetch(port, ip, 0).a;
+  for (int i = 0; i < 4; i++) {                       // empty port boxes, and the frame of an answer that has just matched
+    vec4 b = pool[i]; vec2 q = abs(p - (b.xy + b.zw)*.5) - (b.zw - b.xy)*.5;
+    float d = max(q.x, q.y); if (d < 0. && d > -2.) col = DEEP;
+    b = topb[i]; q = abs(p - (b.xy + b.zw)*.5) - (b.zw - b.xy)*.5; d = max(q.x, q.y);
+    if (eqs[i].y > .25 && d < 0. && d > -3.) col = INK;
+  }
+  col = mix(col, PALE, num);
+  // light: the blurred cover is a height, its slope the surface, shown in four inks through an ordered dither
+  vec2 g = (floor(p/cell) + .5)*cell, uv = vec2(g.x, size.y - g.y)/size, e = vec2(2.)/size;
+  float inTitle = texture(titleM, uv).a;
+  #define H(o) (texture(near, uv + o).r*.75 + texture(wide, uv + o).r*mix(.55, .2, inTitle))
+  vec2 sl = vec2(H(vec2(e.x,0.)) - H(vec2(-e.x,0.)), H(vec2(0.,-e.y)) - H(vec2(0.,e.y)));
+  vec3 n = normalize(vec3(-sl*3.4, 1.));
+  float lit = dot(n, normalize(vec3(-.42,-.62,.66)));
+  float drift = time/T;
+  vec2 w = g/vec2(46.,30.); w.x += .7*noise(g/vec2(60.,40.) - vec2(0., drift*8.), 8.);
+  float flow = noise(w - vec2(0., drift*12.), 12.)*.65 + noise(w*2. - vec2(5., drift*24.), 24.)*.35;
+  float v = 1. + (lit - .70)*1.5 + (flow - .5)*1.5 + beat(g.x)*.85;
+  v += smoothstep(.90, .995, lit)*1.5;
+  if (v < 1.) v = mix(1., v, smoothstep(.12, .55, texture(wide, uv).r));   // thin blood stays bright
+  for (int i = 0; i < 4; i++) if (p.x > pool[i].x + 9. && p.x < pool[i].z - 9. && p.y > pool[i].y + 9. && p.y < pool[i].w - 9.) v = max(v, 1.);   // no dark dots behind the word
+  v = clamp(v, 0., 3.);
+  // most of it stays one flat ink; only the ends of the scale break into dots
+  v = v < 1. ? 1. - smoothstep(.12, 1., 1. - v) : 1. + smoothstep(.15, 1., v - 1.) + max(v - 2., 0.);
+  float th = bayer(ivec2(floor(p/cell))), k = floor(v), up = step(th, v - k); k += up;
+  vec3 ink = k < .5 ? DEEP : k < 1.5 ? RED : k < 2.5 ? HOT : PALE;
+  // the word in a box is light with a dark rim while blood moves behind it, and black once the pool covers all of it
+  bool sunk = false; for (int i = 0; i < 4; i++) if (p.x > pool[i].x && p.x < pool[i].z) sunk = eqs[i].z > .5;
+  ink = sunk ? mix(ink, BG, num) : mix(mix(ink, BG, texelFetch(halo, ip, 0).a), PALE, num);
+  col = mix(col, ink, floor(m*4. + .5)/4.);
+  for (int i = 0; i < 4; i++) {                       // the check marks
+    vec2 q = abs(p - eq[i].xy); float s = eq[i].z*(1. + .16*eqs[i].y), d = max(q.x, q.y) - s;
+    if (d < 1.5) {
+      bool on = eqs[i].x > .5, fl = eqs[i].y > .45;
+      col = d > -1.5 ? (fl ? HOT : on ? RED : DIM) : fl ? HOT : BG;
+      vec2 c = (p - eq[i].xy)/s;                        // the check mark: a short stroke and a long one
+      if (min(seg(c, vec2(-.48,.04), vec2(-.12,.40)), seg(c, vec2(-.12,.40), vec2(.50,-.38))) < .12) col = fl ? BG : on ? INK : DIM;
+    }
+  }
+  o = vec4(col, 1.);
+}`;
+
+const STOP = [.6, 1.8, 1.25, 2.8], ALL = 6.15;   // when each stream runs dry, and when all four are full (also in SHOW_F)
+const T = 8, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
+const ease = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const wrap = t => ((t % T) + T) % T;
+const rand = n => { const x = Math.sin(n * 127.1 + 11.3) * 43758.5453; return x - Math.floor(x); };
+let gl, P = {}, tex = {}, fbo = {}, W, H, S, cols = [], drips = [], boxes = [], CELL, words;
+
+/* ---------- the layout, taken apart ---------- */
+const picture = async (svg, els) => {
+  const s = svg.cloneNode(false); s.setAttribute("width", W * S); s.setAttribute("height", H * S);
+  s.append(svg.querySelector("defs").cloneNode(true), ...els.map(e => e.cloneNode(true)));
+  const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(s));
+  await img.decode();
+  const c = new OffscreenCanvas(W * S, H * S), x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0);
+  return x.getImageData(0, 0, W * S, H * S);
+};
+function distance(data, w, h) {               // exact distance to the letters, negative inside (Felzenszwalb)
+  const line = (f, n) => { const d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1); let k = 0; z[0] = -1e20; z[1] = 1e20;
+    for (let q = 1; q < n; q++) { let s; while ((s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k])) <= z[k]) k--; v[++k] = q; z[k] = s; z[k + 1] = 1e20; }
+    k = 0; for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; d[q] = (q - v[k]) ** 2 + f[v[k]]; } return d; };
+  const field = inside => { const g = new Float64Array(w * h); for (let i = 0; i < w * h; i++) g[i] = (data[i * 4 + 3] > 127) === inside ? 0 : 1e9;
+    for (let x = 0; x < w; x++) { const c = new Float64Array(h); for (let y = 0; y < h; y++) c[y] = g[y * w + x]; const d = line(c, h); for (let y = 0; y < h; y++) g[y * w + x] = d[y]; }
+    for (let y = 0; y < h; y++) g.set(line(g.slice(y * w, y * w + w), w), y * w); return g; };
+  const out = field(true), inn = field(false), r = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; r[(h - 1 - y) * w + x] = (Math.sqrt(out[i]) - Math.sqrt(inn[i])) / S; }
+  return r;
+}
+
+/* ---------- GL ---------- */
+function program(vs, fs) {
+  const p = gl.createProgram();
+  for (const [k, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(k); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s);
+  }
+  gl.bindAttribLocation(p, 0, "q"); gl.bindAttribLocation(p, 1, "box"); gl.bindAttribLocation(p, 2, "a"); gl.bindAttribLocation(p, 3, "b");
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i).name; u[a.replace("[0]", "")] = gl.getUniformLocation(p, a); }
+  return { p, u };
+}
+function texture(name, w, h, inner, fmt, type, data, filter = gl.NEAREST, target = false) {
+  const t = tex[name] = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, !!(data && data.data));
+  if (data && data.data) gl.texImage2D(gl.TEXTURE_2D, 0, inner, fmt, type, data); else gl.texImage2D(gl.TEXTURE_2D, 0, inner, w, h, 0, fmt, type, data);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  if (target) { fbo[name] = gl.createFramebuffer(); fbo[name].size = [w, h]; gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[name]); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); }
+}
+function pass(prog, target, inputs, uniforms) {
+  const { p, u } = P[prog]; gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, target ? fbo[target] : null);
+  gl.viewport(0, 0, ...(target ? fbo[target].size : [W * S, H * S])); let i = 0;
+  for (const [k, name] of Object.entries(inputs)) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[name]); gl.uniform1i(u[k], i++); }
+  for (const [k, v] of Object.entries(uniforms)) if (u[k]) typeof v === "number" ? gl.uniform1f(u[k], v) : v.length === 2 ? gl.uniform2fv(u[k], v) : gl.uniform4fv(u[k], v);
+}
+
+/* ---------- start ---------- */
+async function begin(text, scale, cell) {
+  const svg = new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+  W = +svg.getAttribute("width"); H = +svg.getAttribute("height"); S = scale; CELL = cell;
+  const parts = c => [...svg.querySelectorAll("." + c)], data = (e, ...ks) => ks.map(k => +e.getAttribute("data-" + k));
+  const [title] = parts("title"), port = parts("result"), moving = [title, ...port, ...parts("source"), ...parts("column")];
+  const still = [...svg.children].filter(e => !["title", "desc", "defs"].includes(e.tagName) && !moving.includes(e));
+  parts("column").forEach((e, i) => { const [x, w, top, low, h, sign] = data(e, "x", "w", "top", "low", "h", "sign");
+    cols.push({ i, x, w, h, top, low, mid: x + w / 2, eq: (top + h + low) / 2, half: sign, word: data(port[i], "top")[0] }); });
+  for (const e of still) if (e.tagName === "path") { const n = e.getAttribute("d").match(/[\d.]+/g).map(Number), X = n.filter((_, i) => !(i % 2)), Y = n.filter((_, i) => i % 2); boxes.push([Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]); }
+
+  const canvas = document.getElementById("c"); canvas.width = W * S; canvas.height = H * S;
+  gl = canvas.getContext("webgl2", { antialias: false, preserveDrawingBuffer: true, alpha: false });
+  if (!gl || !gl.getExtension("EXT_color_buffer_float")) throw Error("WebGL2 with float targets is needed");
+  P = { body: program(BODY_V, BODY_F), cover: program(VERT, COVER_F), blur: program(VERT, BLUR_F), show: program(VERT, SHOW_F) };
+  const w = W * S, h = H * S, letters = await picture(svg, [title]);
+  texture("titleM", 0, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, letters, gl.LINEAR);
+  texture("titleD", w, h, gl.R32F, gl.RED, gl.FLOAT, distance(letters.data, w, h));
+  const sheet = d => { const c = new OffscreenCanvas(w, h); c.getContext("2d").putImageData(d, 0, 0); return c; };
+  words = { base: sheet(await picture(svg, still)), out: new OffscreenCanvas(w, h), reels: [[], [], [], []] };
+  for (const e of parts("source")) { const [col, left, step, n, top, size] = data(e, "col", "left", "step", "n", "top", "size");
+    words.reels[col].push({ pic: sheet(await picture(svg, [e])), left, step, n, top, size }); }
+  texture("still", w, h, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  texture("port", 0, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, await picture(svg, port));
+  const rim = port.map(e => { const c = e.cloneNode(true); c.setAttribute("stroke", "#000"); c.setAttribute("stroke-width", 7 / +e.firstElementChild.getAttribute("transform").match(/scale\(([\d.]+)/)[1]); c.setAttribute("stroke-linejoin", "round"); return c; });
+  texture("halo", 0, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, await picture(svg, rim));
+  texture("field", w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, null, gl.NEAREST, true);
+  texture("cover", w, h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.LINEAR, true);
+  for (const n of ["b1", "b2", "near", "wide"]) texture(n, W / 2, H / 2, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, null, gl.LINEAR, true);
+  texture("rows", 256, 64, gl.RGBA32F, gl.RGBA, gl.FLOAT, null);
+  const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  for (let k = 1; k < 4; k++) { gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 48, (k - 1) * 16); gl.vertexAttribDivisor(k, 1); }
+  gl.blendFunc(gl.ONE, gl.ONE);
+
+  // where the title can bleed: the middles of the feet of its letters
+  const base = Math.round(+title.firstElementChild.getAttribute("transform").match(/translate\([\d.]+ ([\d.]+)/)[1]), y = Math.round((base - 3) * S), feet = [];
+  for (let x = 0, from = -1; x <= w; x++) { const on = x < w && letters.data[(y * w + x) * 4 + 3] > 127; if (on && from < 0) from = x; if (!on && from >= 0) { feet.push([from / S, x / S]); from = -1; } }
+  feet.forEach(([a, b], k) => { if (b - a < 9) return;
+    const n = b - a > 40 ? 2 : 1;
+    for (let j = 0; j < n; j++) { const id = k * 3 + j; if (rand(id + 5) < .22) continue;
+      const x = mix(a, b, n > 1 ? .22 + .56 * j : .35 + .3 * rand(id)), box = boxes.find(q => x > q[0] + 6 && x < q[2] - 6 && q[1] - base < 70);
+      drips.push({ x, base, at: rand(id + 40) * T, r: (3 + 2.6 * rand(id + 60)) * Math.min(1, H / 400), len: box ? box[1] - base - 14 : Math.min(12 + 20 * rand(id + 80), Math.min(...boxes.map(q => q[1])) - base - 12), to: box && box[1], id }); } });
+  // one drop a loop runs on: along the torn box it lands on, and down to the next box if there is one below its corner
+  const over = drips.filter(d => d.to).sort((a, b) => a.x - b.x), run = over.filter(d => d.x < boxes[0][2] - 50).pop() || over.pop();
+  if (run) { const b = boxes[0], next = boxes.find(q => q !== b && q[1] > b[3] && b[2] + 4 > q[0] && b[2] + 4 < q[2]); run.path = [[run.x, b[1] + 1], [b[2] + (next ? 3 : -8), b[1] + 1], ...(next ? [[b[2] + 3, next[1] + 1], [b[2] + 60, next[1] + 1]] : [])]; }
+  return { feet: feet.length, drips: drips.length, boxes };
+}
+
+/* ---------- the blood at one moment ---------- */
+function bodies(t) {
+  const inst = [], rows = new Float32Array(256 * 64 * 4); let nrow = 0;
+  const strand = (y0, y1, xAt, top = y0) => {            // returns a pen: circles of radius r along y
+    const step = 1.5, n = Math.min(256, Math.ceil((y1 - y0) / step) + 1), at = nrow++ * 1024; let lo = 1e9, hi = -1e9;
+    for (let j = 0; j < n; j++) { const x = xAt(y0 + j * step); rows[at + j * 4] = x; lo = Math.min(lo, x); hi = Math.max(hi, x); }
+    inst.push([lo - 56, y0 - 40, hi + 56, y0 + n * step + 40, 0, at / 1024, y0, step, n, top, 0, 0]);
+    return { put(y, r) { const j = Math.round((y - y0) / step); if (j >= 0 && j < n) rows[at + j * 4 + 1] = Math.max(rows[at + j * 4 + 1], r); },
+             fill(f) { for (let j = 0; j < n; j++) { const r = f(y0 + j * step); if (r > rows[at + j * 4 + 1]) rows[at + j * 4 + 1] = r; } } };
+  };
+  const drop = (x, y, r, vx = 0, vy = 0) => { if (r > .4) inst.push([x - 40, y - 60, x + 40, y + 60, 1, 0, vx, vy, x, y, r, 0]); };
+  const edge = (kind, b, f) => { const at = nrow++; for (let j = 0; j < 128; j++) rows[at * 1024 + j * 4] = f(j / 127); inst.push([b[0] - 24, b[1] - 40, b[2] + 24, b[3] + 24, kind, at, 0, 0, ...b]); };
+  const thump = s => Math.exp(-(((s - .1) / .075) ** 2)) + .6 * Math.exp(-(((s - .36) / .09) ** 2));   // lub, dub
+  const heart = (x, y) => { let b = 0; for (const [at, power] of [[ALL, 1], [ALL + 1.3, .45]]) { const s = wrap(t - at - x / 2600 - y / 420); b += power * thump(s > T / 2 ? s - T : s); } return b; };
+  const signs = [], states = [], thinner = clamp((cols[0].low - cols[0].top - cols[0].h) / 95, .5, 1);
+
+  for (const c of cols) {
+    const i = c.i, k = Math.min(c.w / 98, 1.3), yT = c.top + c.h, yB = c.low, gap = yB - yT, u = wrap(t - STOP[i]);
+    // local clock: 0 the supply stops, then the pool drains, a new drop swells, lets go, arrives, fills, matches
+    const go = [1.7, 1.5, 1.4, 1.55][i], fall = [.66, 1.15, .82, .5][i] * Math.sqrt(gap / 140), hit = go + fall, match = hit + [1.55, 1.2, 1.9, 1.05][i];
+    const sway = y => 2.6 * k * Math.sin(y / 23 + i * 2.1) + 1.4 * k * Math.sin(y / 9.5 + i);
+    const mx = c.mid + [-3, 2, -1, 4][i] * k, X = y => mx + sway(y) * clamp((y - yT) / 30);
+    const pulse = y => heart(c.mid, y - yT);
+
+    // the film under the original's box, always wet
+    const swell = ease(.8, go, u) * (1 - ease(go, go + .5, u));
+    edge(3, [c.x, yT - 2, c.x + c.w, yT + 40], q => { const x = q * c.w; let y = 3.4 + 1.1 * Math.sin(q * 17 + i * 3) + .8 * Math.sin(q * 41 + i);
+      for (let j = 0; j < 4; j++) y += (2.2 + 2 * Math.sin(2 * Math.PI * t / T + j * 2 + i)) * Math.exp(-(((x - c.w * [.1, .3, .72, .91][j]) / 5) ** 2));
+      return yT + y + swell * 9 * k * Math.exp(-(((x - mx + c.x) / (17 * k)) ** 2)); });
+
+    // the pool in the port's box
+    const full = u >= hit ? ease(-.35, 1, (u - hit) / (match - hit)) * 1.0 : 1 - ease(.35, 1.5, u) * 1.06;
+    const lvl = u >= hit ? clamp((full - ease(-.35, 1, 0)) / (1 - ease(-.35, 1, 0))) : full, slosh = (s, amp) => q => { if (s < 0) return 0; let z = 0;
+      for (let m = 1; m < 6; m++) z += Math.cos(m * Math.PI * q) * Math.cos(m * Math.PI * (mx - c.x) / c.w + (m & 1) * .9) * Math.sin(s * 9.5 * Math.sqrt(m) + m) * Math.exp(-s * (1.1 + .35 * m)) / m; return z * amp * Math.min(1, s * 12); };
+    const w1 = slosh(u - hit, 9 * k), w2 = slosh(u - match + .15, 5 * k), w3 = slosh(u, 6 * k), room = Math.min(1, lvl * 5), floor = c.low + c.h * (1 - lvl);
+
+    // the main stream, down to the pool
+    const M = strand(yT, yB + c.h, X), wide = [18.5, 13, 21, 16][i] * k * clamp(gap / 95, .72, 1), end = Math.min(floor + 9 * k, yB + c.h - 7 * k), deep = end - yT;
+    if (u >= .8 && u < go) { const g = ease(.8, go, u), y = yT + 2 + 15 * k * g * g + 1.2 * Math.sin(u * 13) * g; M.fill(v => v < y ? mix(14, 9, (v - yT) / (y - yT + 1)) * k * g : 0); M.put(y, 12.5 * k * g); }
+    if (u >= go) {
+      const s = u - go, y = yT + 17 * k + (deep - 17 * k) * Math.pow(clamp(s / fall), 1.9), grown = v => ease(0, .85, s - .34 - (v - yT) / 300);
+      M.fill(v => { if (v > y) return 0; const thin = mix(8, 3.4, ease(0, 60, y - v) * ease(0, .25, s)) * k, near = clamp(1 - (y - v) / (26 * k));
+        const full = wide * (1 + .085 * Math.sin(v / 15 - t * Math.PI * 4) + .05 * Math.sin(v / 7 - t * Math.PI * 6 + i)) + 3.4 * k * pulse(v) + 9 * k * thinner * Math.exp(-(v - yT) / 7) + 6 * k * thinner * Math.exp(Math.min(0, v - floor) / 7);
+        return Math.max(mix(thin, full, grown(v)), 11.5 * k * near ** 1.5 + 9 * k * Math.exp(-(v - yT) / 6) * (1 - near)); });
+      if (s < fall) M.put(y, 12.5 * k);
+    } else if (u < .8) {                       // the supply stops: it thins, waists grow, it breaks into drops and falls
+      const thin = mix(1, .55, ease(0, .45, u)), a = 1.9 * ease(.05, .5, u) ** 1.4, off = 620 * Math.max(0, u - .2) ** 2, lam = [52, 44, 60, 48][i] * k;
+      M.fill(v => { const y = v - off, q = (1 + a * Math.cos(2 * Math.PI * (y - yT + lam * .45) / lam)) / (1 + a); if (y < yT - 2 || v > floor + 8 * k) return 0;
+        const r = wide * thin * (q > 0 ? Math.sqrt(q) : 0) * (1 + .07 * Math.sin(v / 15 - t * Math.PI * 4)); return r + (u < .3 ? 9 * k * Math.exp(-(v - yT) / 7) * (1 - u / .3) : 0); });
+    }
+
+    // thin runs beside it: one reaches the port, three hang half way and fall when the supply stops
+    const slots = [[.07, .9, .19, .8], [.9, .08, .8, .2], [.18, .81, .93, .07], [.8, .2, .07, .92]][i];
+    for (let j = 0; j < 4; j++) {
+      const x = c.x + c.w * slots[j], far = j ? gap * [[0, .68, .42, .2], [0, .8, .3, .55], [0, .35, .62, .18], [0, .5, .78, .3]][i][j] : gap, from = go + [.25, .05, .5, .15][i] + [.32, .5, .2, .38][i] * j + .15 * rand(i * 7 + j), r = (j ? 2.2 : 3.4) * k, R = (j ? 5.6 - .6 * j : 5.4) * k;
+      const s = u - from, L = strand(yT, yB + 10, y => x + 1.1 * Math.sin(y / 17 + j * 2 + i));
+      if (s > 0) {
+        const slip = j ? .55 * ease(0, .9, s) + .33 * ease(1.1, 1.7, s) + .12 * ease(2.0, 4.2, s) : (clamp(s / 1.0) ** 1.6), y = yT + 4 + (far - 4) * slip;
+        L.fill(v => v < y ? r * (1 + .22 * Math.sin(v / 8 - t * Math.PI * 3 + j)) + 5 * k * Math.exp(-(v - yT) / 4) + clamp(1 - (y - v) / 15) ** 2 * (R - r) * .8 : 0);
+        if (j || s < 1.0) L.put(y, R * ease(0, .3, s) * (1 + .08 * Math.sin(t * Math.PI * 2 + j)));
+        for (let b = 0; !j && b < 3; b++) { const q = wrap(t * 1 + b * .9 + i * .4) % 1.6 / 1.6; if (s > 1.2) L.put(yT + gap * q, 4.9 * k); }
+      } else if (u < 1.3) {
+        const cut = .1 * j, q = Math.max(0, u - cut), y = yT + 4 + (far - 4) + 460 * q * q, back = yT + far * (1 - ease(0, .42, q));
+        L.fill(v => v < back ? r * (1 - ease(.1, .45, q)) + 5 * k * Math.exp(-(v - yT) / 4) * (1 - ease(.2, .8, q)) : 0);
+        if (j && y < yB + 8) { L.put(y, R); L.fill(v => v < y && v > y - 13 * k ? R * (1 - (y - v) / (13 * k)) ** .8 : 0); }
+      }
+    }
+
+    if (lvl > .001) edge(2, [c.x, c.low, c.x + c.w, c.low + c.h], q => { const calm = lvl > .985 ? .35 : 1, into = u > hit && u < match ? 4.5 * k * Math.exp(-(((q - .5) * c.w / (13 * k)) ** 2)) * Math.sin(t * Math.PI * 8) : 0;
+      return c.low + c.h * (1 - lvl) + (w1(q) + w2(q) + w3(q) * (u < 2 ? 1 : 0) + into) * room * calm - 1.4 * pulse(yB) * (lvl > .98 ? 1 : 0); });
+
+    // splashes where the first drop lands
+    for (const [t0, n, pow] of [[hit, 11, 1], [match - .55, 5, .55]]) for (let j = 0; j < n; j++) { const id = i * 50 + j + n, s = u - t0; if (s < 0 || s > 1.2) continue;
+      const a = (j / (n - 1) - .5) * 2 + (rand(id) - .5) * .3, vx = a * 92 * k, vy = -(150 + 130 * rand(id + 9) * (1 - Math.abs(a) * .5)) * pow * Math.sqrt(k), g = 620, x = c.mid + a * 14 + vx * s, y = c.low + c.h * (1 - Math.max(.1, lvl)) - 4 + vy * s + g * s * s / 2;
+      if (y < floor + 4 && x > c.x - 9 && x < c.x + c.w + 9) { const sp = (vy + g * s) / 900; drop(x, y, (1.6 + 2.4 * rand(id + 3)) * k * (1 - s * .4), vx / 900, sp); } }
+
+    // the drain: the pool runs out through the floor of the box and off the picture
+    const D = u - .28; if (D > 0 && D < 2.1) for (let j = 0; j < 3; j++) { const x = c.x + c.w * [.27, .55, .8][(j + i) % 3], y0 = c.low + c.h - 3, s = D - .12 * j; if (s < 0) continue;
+      const head = y0 + 230 * s * s + 14 * s, end = 1.05 + .1 * j, tail = s > end ? y0 + 330 * (s - end) ** 2 : y0 - 4, R = [7.5, 5.5, 6.5][j] * k, L = strand(y0 - 2, H + 14, y => x + Math.sin(y / 14 + j));
+      const a = 1.7 * ease(end - .5, end + .15, s); L.fill(v => { if (v > head || v < tail) return 0; const q = (1 + a * Math.cos((v - tail) / (6.2 * k) + 2.5)) / (1 + a); return R * .62 * (q > 0 ? Math.sqrt(q) : 0) + (s < end ? 7 * k * Math.exp(-(v - y0) / 5) : 0); });
+      if (head < H + 12) L.put(head, R); }
+
+    const lit = u >= match || u < .28 + .05 * i, fl = Math.exp(-Math.max(0, u - match) * 5) * (u >= match ? 1 : 0);
+    signs.push(c.mid, c.eq, c.half, 0); states.push(lit ? 1 : 0, fl, floor < c.word - 5 ? 1 : 0, 0);
+  }
+
+  // the title bleeds at its feet and heals again
+  for (const d of drips) {
+    const u = wrap(t - d.at), L = strand(d.base - 8, d.base + Math.max(d.len, 34) + (d.to ? 30 : 8), y => d.x + .8 * Math.sin(y / 11 + d.id), d.base - 5), grow = ease(0, 3.6, u) ** 1.7, rel = 3.9;
+    const heal = d.to ? 0 : ease(rel, rel + 1.7, u), s = u - rel, wob = s > 0 ? Math.exp(-s * 3) * Math.sin(s * 17) : 0;
+    if (u < rel || !d.to) { const len = (d.len * grow) * (1 - heal) + (heal && wob * 3), y = d.base + len, R = d.r * (.35 + .65 * ease(0, 3, u)) * (1 - .9 * heal);
+      if (u < rel + 1.7) { L.fill(v => v < y ? mix(d.r * .55, d.r * .85, clamp(1 - (y - v) / 14)) * (1 - heal * .6) * Math.min(1, u * 2) + 4.5 * Math.exp(-Math.max(0, v - d.base) / 4) * Math.min(1, len / 8) : 0); L.put(y, R * 1.15 * Math.min(1, u * 2)); }
+    } else if (d.to) {
+      const y = d.base + d.len + 380 * s * s + 8 * s, back = d.base + d.len * .8 * Math.exp(-s * 6) + wob * 3;
+      L.fill(v => v < back ? d.r * .55 * Math.exp(-s * 2.5) + 4 * Math.exp(-Math.max(0, v - d.base) / 4) * Math.exp(-s * 2.5) : 0);
+      if (y < d.to + 5) { L.put(y, d.r * 1.2); L.fill(v => v < y && v > y - 13 ? d.r * 1.2 * (1 - (y - v) / 13) : 0); }
+      if (d.path && y >= d.to) {
+        const q = s - Math.sqrt((d.to - d.base - d.len) / 380), go = 26 * q + 26 * q * q; let all = 0; const legs = d.path.slice(1).map((e, k) => { const L = Math.hypot(e[0] - d.path[k][0], e[1] - d.path[k][1]); all += L; return L; });
+        const at = g => { for (let k = 0; k < legs.length; k++) { if (g <= legs[k]) return d.path[k].map((v, n) => mix(v, d.path[k + 1][n], Math.max(0, g) / legs[k])); g -= legs[k]; } };
+        if (go < all) for (let k = 0; k < 7; k++) { const c = at(go - k * 4.5); if (go - k * 4.5 > -3) drop(c[0], c[1], (4.6 - .55 * k) * ease(0, .12, q) * (1 - ease(all - 55, all, go))); }
+      }
+      if (y >= d.to + 5) { const h = Math.sqrt(Math.max(0, (d.to + 5 - d.base - d.len) / 380)), q = s - h; if (q < .6) for (const [vx, vy, r] of [[-62, 105, 2.4], [48, 130, 2.8], [-24, 150, 2], [88, 80, 2.1]]) drop(d.x + vx * q, d.to + 1 - vy * q + 460 * q * q, r * (1 - q), 0, 0); }
+    }
+  }
+  return { inst, rows, signs, states };
+}
+
+/* While its box is empty, a source on top changes: the idea is deleted and typed again, code turns into other code. */
+function sources(t) {
+  const x = words.out.getContext("2d"); x.drawImage(words.base, 0, 0);
+  words.reels.forEach((reel, i) => {
+    const u = wrap(t - STOP[i]), one = reel.length < 2, r = one ? reel[0] : reel[u < .4 || u > 1.3 ? 0 : u < .85 ? 1 : 2];
+    if (!one) return x.drawImage(r.pic, 0, 0);
+    const n = u < .3 || u > 1.5 ? r.n : u < .6 ? Math.ceil(r.n * (1 - (u - .3) / .3)) : Math.floor(r.n * clamp((u - .8) / .6)), end = (r.left + n * r.step) * S;
+    x.save(); x.beginPath(); x.rect(0, 0, end, H * S); x.clip(); x.drawImage(r.pic, 0, 0); x.restore();
+    if (u < 1.7 || wrap(t - .1) % 1 < .55) { x.fillStyle = "#ff4258"; x.fillRect(Math.round(end + 3 * S), Math.round(r.top * S), Math.round(r.size * .5 * S), Math.round(r.size * S)); }
+  });
+  gl.bindTexture(gl.TEXTURE_2D, tex.still); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, words.out); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+}
+
+function draw(t) {
+  sources(wrap(t));
+  const b = bodies(wrap(t)), data = new Float32Array(b.inst.flat());
+  gl.bindTexture(gl.TEXTURE_2D, tex.rows); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 64, gl.RGBA, gl.FLOAT, b.rows);
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+  for (let k = 1; k < 4; k++) gl.enableVertexAttribArray(k);
+  pass("body", "field", { rows: "rows" }, { size: [W, H] });
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, b.inst.length); gl.disable(gl.BLEND);
+  for (let k = 1; k < 4; k++) gl.disableVertexAttribArray(k);
+  const quad = () => gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4), px = [2 / W, 2 / H];
+  pass("cover", "cover", { field: "field", title: "titleM", titleD: "titleD" }, { size: [W, H], S }); quad();
+  for (const [out, tmp, r] of [["near", "b1", .36], ["wide", "b2", 1.3]]) {
+    pass("blur", tmp, { src: "cover" }, { dir: [r / W, 0], px }); quad(); pass("blur", out, { src: tmp }, { dir: [0, r / H], px }); quad(); }
+  pass("show", null, { cover: "cover", near: "near", wide: "wide", still: "still", port: "port", halo: "halo", titleM: "titleM" },
+    { size: [W, H], S, T, time: wrap(t), cell: CELL, eq: b.signs, eqs: b.states, pool: cols.flatMap(c => [c.x, c.low, c.x + c.w, c.low + c.h]), topb: cols.flatMap(c => [c.x, c.top, c.x + c.w, c.top + c.h]) }); quad();
+  if (gl.getError()) throw Error("GL error");
+}
+function frame(t) { draw(t); return document.getElementById("c").toDataURL("image/png").slice(22); }
+</script>
