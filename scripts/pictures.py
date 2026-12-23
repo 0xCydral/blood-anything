@@ -131,11 +131,11 @@ for y, line in zip((186, 230), PROMISE): words(p, 34, y, 27, line)
 columns(p, 34, 151, 16, 264, 414, 68, 32, 19)
 p.save("../scripts/banner/phone.svg")
 
-DESC = "The original answers many inputs and the answers are recorded. The port is written in Blood and built with the real compiler. The comparison gives both the same recorded and fresh inputs. When every check agrees, gate says PASS. A wrong answer goes back to the port, with the input that caused it."
+DESC = "Two ways in. Something new starts with an idea: examples and rules are written before the code. Something old starts with the original function: its answers are recorded and locked. Your agent writes the code in Blood. The check builds it with the real compiler and compares it on known and on fresh inputs. When every check agrees, it says PASS and lists what it did not test. A wrong answer goes back to the code, with the input that caused it."
 
 
 def box(p, x, y, w, h, title, lines, kind, size, sub):
-    step, col = sub * 1.45, {"grey": SOFT, "red": RED, "both": RED, "pass": RED}[kind]
+    step, col = sub * 1.45, {"plain": INK, "grey": SOFT, "red": RED, "both": RED, "pass": RED}[kind]
     if kind == "grey": p.hatch(x, y, w, h)
     if kind == "both": p.hatch(x, y, w / 2, h); p.dither(x + w / 2, y, w / 2, h, 4, lambda u, v: .30 + .25 * u)
     if kind == "red": p.dither(x, y, w, h, 4, lambda u, v: .42)
@@ -155,25 +155,29 @@ def wire(p, pts, col, dash=False):
           f'<path d="M{x} {y}L{x - dx * t - dy * 6} {y - dy * t - dx * 6}L{x - dx * t + dy * 6} {y - dy * t + dx * 6}Z" fill="{col}"/>')
 
 
-p = Pic(960, 408, "How blood-anything checks a port", DESC, 3)
-p.text(24, 36, "YOUR PROGRAM", 14, SOFT, "b"); p.text(24, 228, "BLOOD", 14, HOT, "b")
-box(p, 24, 52, 186, 100, "ORIGINAL", ["stays as it is", "Python, C, Go ..."], "grey", 18, 14)
-box(p, 246, 52, 194, 100, "RECORDING", ["cases.jsonl", "answers, locked"], "grey", 18, 14)
-box(p, 24, 244, 186, 100, "PORT", ["port.blood", "by your agent"], "red", 18, 14)
-box(p, 246, 244, 194, 100, "BUILD", ["real compiler", "and tests"], "red", 18, 14)
-box(p, 484, 132, 258, 132, "COMPARISON", ["recorded + fresh inputs", "same answers? faster?", "nothing copied?"], "both", 18, 14)
-box(p, 786, 142, 150, 112, "PASS", ["and a list of", "what it did", "not test"], "pass", 26, 14)
-wire(p, [(210, 102), (246, 102)], SOFT); wire(p, [(440, 102), (548, 102), (548, 132)], SOFT)
-wire(p, [(210, 294), (246, 294)], RED); wire(p, [(440, 294), (548, 294), (548, 264)], RED); wire(p, [(742, 198), (784, 198)], RED)
-wire(p, [(678, 264), (678, 372), (117, 372), (117, 344)], HOT, True)
-p.text(397, 394, "a wrong answer goes back, with the input that caused it", 14, INK, "r", "middle")
+p = Pic(960, 372, "How blood-anything checks code", DESC, 3)
+p.text(24, 36, "WRITE SOMETHING NEW", 14, INK, "b"); p.text(24, 228, "PORT SOMETHING OLD", 14, SOFT, "b")
+box(p, 24, 52, 160, 100, "IDEA", ["what it must do"], "plain", 18, 14)
+box(p, 212, 52, 160, 100, "EXAMPLES", ["and rules, before", "the code"], "plain", 18, 14)
+box(p, 24, 244, 160, 100, "ORIGINAL", ["stays as it is"], "grey", 18, 14)
+box(p, 212, 244, 160, 100, "RECORDING", ["its answers,", "locked"], "grey", 18, 14)
+box(p, 400, 144, 160, 108, "CODE", ["in Blood,", "by your agent"], "red", 18, 14)
+box(p, 588, 132, 160, 132, "CHECK", ["real compiler,", "known answers,", "fresh inputs"], "both", 18, 14)
+box(p, 782, 142, 154, 112, "PASS", ["and a list of", "what it did", "not test"], "pass", 26, 14)
+wire(p, [(184, 102), (212, 102)], INK); wire(p, [(372, 102), (450, 102), (450, 144)], INK)
+wire(p, [(184, 294), (212, 294)], SOFT); wire(p, [(372, 294), (430, 294), (430, 252)], SOFT)
+wire(p, [(560, 198), (588, 198)], RED); wire(p, [(748, 198), (780, 198)], RED)
+wire(p, [(668, 264), (668, 312), (510, 312), (510, 252)], HOT, True)
+p.text(640, 340, "a wrong answer goes back, with the input that caused it", 14, INK, "r", "middle")
 p.save("how-it-works.svg")
 
-p = Pic(480, 740, "How blood-anything checks a port", DESC, 5)
-box(p, 20, 20, 206, 112, "ORIGINAL", ["stays as it is"], "grey", 23, 19); box(p, 20, 172, 206, 116, "RECORDING", ["its answers,", "locked"], "grey", 23, 19)
-box(p, 254, 20, 206, 112, "PORT", ["in Blood"], "red", 23, 19); box(p, 254, 172, 206, 116, "BUILD", ["compiler,", "and tests"], "red", 23, 19)
-box(p, 60, 350, 360, 158, "COMPARISON", ["recorded + fresh inputs", "same answers? faster?", "nothing copied?"], "both", 23, 19)
-box(p, 60, 566, 360, 128, "PASS", ["and a list of", "what it did not test"], "pass", 34, 19)
-wire(p, [(123, 132), (123, 172)], SOFT); wire(p, [(123, 288), (123, 350)], SOFT); wire(p, [(324, 132), (324, 172)], RED); wire(p, [(324, 288), (324, 350)], RED)
-wire(p, [(240, 508), (240, 564)], RED)
+p = Pic(480, 870, "How blood-anything checks code", DESC, 5)
+p.text(20, 34, "WRITE NEW", 19, INK, "b"); p.text(254, 34, "PORT OLD", 19, SOFT, "b")
+box(p, 20, 50, 206, 100, "IDEA", ["what it must do"], "plain", 23, 19); box(p, 20, 186, 206, 116, "EXAMPLES", ["and rules,", "before the code"], "plain", 23, 19)
+box(p, 254, 50, 206, 100, "ORIGINAL", ["stays as it is"], "grey", 23, 19); box(p, 254, 186, 206, 116, "RECORDING", ["its answers,", "locked"], "grey", 23, 19)
+box(p, 60, 354, 360, 104, "CODE", ["in Blood, by your agent"], "red", 23, 19)
+box(p, 60, 502, 360, 150, "CHECK", ["real compiler,", "known answers, fresh inputs"], "both", 23, 19)
+box(p, 60, 710, 360, 128, "PASS", ["and a list of", "what it did not test"], "pass", 34, 19)
+wire(p, [(123, 150), (123, 186)], INK); wire(p, [(123, 302), (123, 354)], INK); wire(p, [(357, 150), (357, 186)], SOFT); wire(p, [(357, 302), (357, 354)], SOFT)
+wire(p, [(240, 458), (240, 502)], RED); wire(p, [(240, 652), (240, 708)], RED)
 p.save("how-it-works-mobile.svg")
