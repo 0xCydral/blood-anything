@@ -18,7 +18,7 @@ Not affiliated with the makers of Blood.
 
 </div>
 
-**Users:** [What this is](#what-this-is) · [Paste this into your coding agent](#paste-this-into-your-coding-agent) · [See it run](#see-it-run) · [Status](#status) · [How it works](#how-it-works) · [What you need](#what-you-need) · [Install](#install) · [Run it](#run-it) · [Use it from an AI agent](#use-it-from-an-ai-agent) · [Troubleshooting and FAQ](#troubleshooting-and-faq) · [Contributing](#contributing) · [Legal](#legal)
+**Users:** [What this is](#what-this-is) · [The idea in 30 seconds](#the-idea-in-30-seconds) · [Paste this into your coding agent](#paste-this-into-your-coding-agent) · [Status](#status) · [How it works](#how-it-works) · [What you need](#what-you-need) · [Install](#install) · [Run it](#run-it) · [Use it from an AI agent](#use-it-from-an-ai-agent) · [Troubleshooting and FAQ](#troubleshooting-and-faq) · [Contributing](#contributing) · [Legal](#legal)
 
 **Developers:** [For developers](#for-developers) · [AGENTS.md](AGENTS.md) for coding agents
 
@@ -33,6 +33,13 @@ Either way it prints `PASS` only when every check ran and succeeded, and it list
 
 > [!IMPORTANT]
 > Blood is at an early pre-alpha stage, and this tool works with one version of it, 0.0.19. A `PASS` is a careful test, not a proof. See [what a PASS does not prove](#what-a-pass-does-not-prove).
+
+## The idea in 30 seconds
+
+1. **You say what you want:** something new, or an old function that is too slow.
+2. **What is right gets written down first:** examples worked out by hand for new code, the recorded answers of the original for a port.
+3. **Your agent writes the Blood code.** This repository teaches it how.
+4. **The code is checked** against what was written down. A wrong answer goes back to the agent, with the input that caused it.
 
 ## Paste this into your coding agent
 
@@ -63,18 +70,6 @@ Then show me the report, including what it lists as not tested.
 
 If you already have a copy of this repository, name its folder instead of the address.
 
-## See it run
-
-<p align="center"><a href="docs/assets/demo.gif"><picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo-poster.png">
-  <img src="docs/assets/demo.gif" alt="Terminal recording: the gate command prints nine checks and then PASS for the basket example. Then its rounding rule is changed, the port still builds and passes its own test, and the diff command says FAIL, 497 of 509 inputs give the same answer, with two of the wrong answers." width="1040">
-</picture></a></p>
-
-<!-- OPEN: a second part for new code, recorded with the finished commands. -->
-The recording checks a port, [`examples/basket`](examples/basket), a small Python function that prices a shopping basket. `gate` says `PASS`. Then one rule is changed on purpose: 0.625 becomes 0.63, where Python writes 0.62. The new version still builds and passes its own test, and `diff` finds the mistake and shows the inputs that expose it.
-
-It is a [vhs](https://github.com/charmbracelet/vhs) recording of the real tool, made with `vhs docs/demo.tape`. Nothing in it is scripted output. Your times will differ, because they depend on your machine.
-
 ## Status
 
 Version 0.2.0. The tool runs end to end on Linux and on Windows. There is no release package yet, so you build it from source. Every push is [checked on Linux](https://github.com/0xCydral/blood-anything/actions/workflows/ci.yml): the tests, every code example in the pages, the gate on every ported example and the self-test. On Windows the push runs the tool's own tests only, and the rest is run by hand. The transcripts are in the repository.
@@ -101,6 +96,8 @@ Version 0.2.0. The tool runs end to end on Linux and on Windows. There is no rel
 3. **Write.** Your agent writes the code in Blood, with tests.
 4. **Build and compare.** The real compiler checks the types, runs the tests and builds. Without a compiler the tool stops. The code then answers the known inputs and thousands of fresh ones. A wrong answer is shown with the input that caused it.
 5. **Decide.** `gate` repeats all of this from a clean build and looks for ways to cheat, such as a copied answer table. For a port it also measures the speed. For new code it plants mistakes and asks for more examples when nothing notices them. Then it says `PASS` or what is wrong.
+
+For example, [`examples/basket`](examples/basket) prices a shopping basket, and Python writes 0.625 there as 0.62. When one rule of the port is changed so that it writes 0.63, the port still builds and passes its own test, but the comparison fails with 497 of 509 answers right and shows the inputs that expose the mistake.
 
 ## What you need
 
@@ -269,7 +266,7 @@ The tool has no network code. It runs your original and the Blood compiler. It w
 <details>
 <summary><b>Is this the official Blood tool, or the other project with this name?</b></summary>
 
-Neither. It is not affiliated with the makers of Blood. It is also not related to [agnogad/blood-anything](https://github.com/agnogad/blood-anything), an earlier demo of the same idea with a simulated build, or to the npm and crates.io packages of that name.
+Neither. It is not affiliated with the makers of Blood. It is also not related to [agnogad/blood-anything](https://github.com/agnogad/blood-anything), an earlier project with the same idea and a simulated build, or to the npm and crates.io packages of that name.
 
 </details>
 
@@ -370,7 +367,7 @@ int32_t  blood_cdylib_last_trap(void);
 | `luajit/` | The same work in LuaJIT, Blood and Rust, and [what came out](luajit/README.md). |
 | `scripts/` | The Linux proof, the Windows compiler build, the page checks, the release packer and the pictures of this page. |
 | `docs/*.txt` | Full transcripts from Linux and Windows. |
-| `docs/assets/`, `docs/how-it-works*.svg`, `docs/demo.tape` | The pictures of this page, and the script of the recording. |
+| `docs/assets/`, `docs/how-it-works*.svg` | The pictures of this page. |
 
 ### Tests
 
@@ -384,18 +381,9 @@ python3 scripts/docs.py make --check   # llms.txt, llms-full.txt and the token c
 
 On a Linux x86-64 machine, `scripts/cloud.sh setup` fetches the pinned compiler and checks its checksum, and `scripts/cloud.sh proof` runs every command on the examples. `scripts/windows.ps1` does the same on Windows.
 
-### Rebuilding the demo and the pictures
+### Rebuilding the pictures
 
-The demo needs [vhs](https://github.com/charmbracelet/vhs), Python 3, Clang and Blood 0.0.19 with `BLOOD` set. From the repository root on Linux:
-
-```sh
-cargo build --release
-vhs docs/demo.tape
-```
-
-`vhs` writes `docs/assets/demo.gif` and the still picture `docs/assets/demo-poster.png`. The settings are in [`docs/demo.tape`](docs/demo.tape).
-
-The banners and diagrams are drawn by [`scripts/pictures.py`](scripts/pictures.py). It names the two fonts it needs and where to get them.
+The diagrams and the still banner are drawn by [`scripts/pictures.py`](scripts/pictures.py). It names the two fonts it needs and where to get them.
 
 ### Known limits
 
