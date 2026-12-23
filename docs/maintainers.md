@@ -28,6 +28,8 @@
 
 ## The Blood compiler for Windows
 
+Not part of any release yet. In a check on a private PC the compiler wrote 278 of its 279 files the same as the official release; the other file also records which Clang was used. For 0.3.1 it is to be built and checked on a GitHub runner with the same Clang, and published only if all files are the same.
+
 Blood has no Windows release, so ours is a stopgap with "unofficial" in its name. On a Linux machine with 16 GB of memory and then on a Windows PC:
 
 ```text
