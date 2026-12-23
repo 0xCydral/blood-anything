@@ -11,8 +11,11 @@ pub struct Peer<T> {
     stdin: ChildStdin,
     answers: Receiver<io::Result<T>>,
     stderr: Arc<Mutex<Vec<u8>>>,
+    started: bool,
 }
 
+/// Starting a program can take seconds on a busy machine. That is not the function being slow.
+const START: Duration = Duration::from_secs(30);
 const STDERR_KEPT: usize = 4000;
 
 impl<T: Send + 'static> Peer<T> {
@@ -47,11 +50,13 @@ impl<T: Send + 'static> Peer<T> {
                 }
             }
         });
-        Ok(Peer { child, stdin, answers, stderr })
+        Ok(Peer { child, stdin, answers, stderr, started: false })
     }
 
-    /// Sends a request and waits. After an error the child is dead and the peer must be started again.
+    /// Sends a request and waits; the first answer may take the start-up time longer. After an error the child is dead and the peer must be started again.
     pub fn ask(&mut self, request: &[u8], limit: Duration) -> Result<T, String> {
+        let limit = if self.started { limit } else { limit + START };
+        self.started = true;
         let sent = self.stdin.write_all(request).and_then(|()| self.stdin.flush());
         let answer = if sent.is_ok() { self.answers.recv_timeout(limit) } else { Err(RecvTimeoutError::Disconnected) };
         match answer {

@@ -281,7 +281,13 @@ impl<'a> Port<'a> {
         cmd.arg(self.project.recursion_stack_kb.unwrap_or(1024).to_string());
         // With a second heap, the C library reads /proc when it gives memory back, which the lockdown would punish.
         cmd.env("MALLOC_ARENA_MAX", "1");
-        Peer::start(cmd, read_frame)
+        let mut peer = Peer::start(cmd, read_frame)?;
+        // A call without cases runs nothing of the port. It takes the start-up out of the first real answer,
+        // so that an endless loop is still found within the project's own limit.
+        let mut hello = vec![Op::Call as u8];
+        hello.extend_from_slice(&[0; 12]);
+        peer.ask(&hello, self.project.timeout).map_err(io::Error::other)?;
+        Ok(peer)
     }
 
     pub fn answer(&mut self, args: &[Value]) -> Result<Value, Fault> {

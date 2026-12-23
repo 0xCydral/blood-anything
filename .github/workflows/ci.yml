@@ -1,0 +1,52 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Reading the code is all it may do. There are no secrets here, and nothing is published.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BLOOD: /home/runner/blood-0.0.19/blood
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned compiler, check its checksum, build the tool
+        run: scripts/cloud.sh setup
+      - name: Tests
+        run: cargo test --release --locked
+      - name: Generated pages are up to date
+        run: python3 scripts/docs.py make --check
+      - name: Every piece of Blood in the pages
+        run: python3 scripts/docs.py check
+      - name: The gate on every example
+        run: |
+          for e in examples/*/blood-anything.json; do
+            echo "== $e"
+            target/release/blood-anything -C "$(dirname "$e")" gate
+          done
+      - name: The tool refuses every cheat it knows
+        run: target/release/blood-anything selftest
+
+  windows:
+    # Blood has no Windows release, so the gates run on Linux only.
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tests
+        run: cargo test --release --locked
