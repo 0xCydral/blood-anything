@@ -7,6 +7,7 @@ use crate::types::Value;
 use std::io::{Read, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -37,6 +38,19 @@ pub fn tidy(case: &mut [Value]) {
     files.retain(|f| matches!(f, Value::Record(r) if matches!(&r[0], Value::Str(n) if is_file_name(n) && seen.insert(n.to_lowercase()))));
 }
 
+/// Files that could not be read at once after a run, in the order it happened.
+static HELD: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// What a report has to say about files that were read again.
+pub fn read_again() -> Option<String> {
+    let held = HELD.lock().ok()?;
+    let names: std::collections::BTreeSet<&str> = held.iter().map(String::as_str).collect();
+    let some: Vec<&str> = names.iter().copied().take(5).collect();
+    (!held.is_empty()).then(|| {
+        format!("why another program held a file the tested one had left: read again {} times ({}{})", held.len(), some.join(", "), if names.len() > 5 { ", .." } else { "" })
+    })
+}
+
 fn files_in(dir: &Path, prefix: &str, out: &mut Vec<(String, Vec<u8>)>) -> std::io::Result<()> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
@@ -45,6 +59,7 @@ fn files_in(dir: &Path, prefix: &str, out: &mut Vec<(String, Vec<u8>)>) -> std::
             files_in(&entry.path(), &format!("{name}/"), out)?;
         } else {
             // On Windows a virus scanner can hold a file for a moment after it was written.
+            // Only the reading is repeated, never the program, and the report says that it happened.
             let mut tries = 0;
             let bytes = loop {
                 match std::fs::read(entry.path()) {
@@ -55,6 +70,11 @@ fn files_in(dir: &Path, prefix: &str, out: &mut Vec<(String, Vec<u8>)>) -> std::
                     other => break other?,
                 }
             };
+            if tries > 0
+                && let Ok(mut held) = HELD.lock()
+            {
+                held.push(name.clone());
+            }
             out.push((name, bytes));
         }
     }
@@ -156,6 +176,26 @@ pub fn run(p: &Project, exe: &Path, args: &[Value], extra: Duration, heard: &mut
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_that_was_held_is_read_again_and_told() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = std::env::temp_dir().join(format!("blood-anything-held-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("held.txt"), "x").unwrap();
+        let hold = std::fs::OpenOptions::new().read(true).share_mode(0).open(dir.join("held.txt")).unwrap();
+        let wait = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(120));
+            drop(hold);
+        });
+        let mut out = Vec::new();
+        files_in(&dir, "", &mut out).unwrap();
+        wait.join().unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(out, [("held.txt".to_string(), b"x".to_vec())]);
+        assert!(read_again().is_some_and(|t| t.contains("1 times (held.txt)")));
+    }
 
     #[test]
     fn made_up_inputs_stay_inside_the_folder() {

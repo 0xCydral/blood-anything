@@ -500,5 +500,6 @@ pub fn run(only: Option<&str>, keep: bool) -> Res<Report> {
     let mut r = Report::from_checks(rows).say(format!("{good} of {} scenarios behaved as they must{kept}", list.len()));
     r.data.insert("compiler".into(), compiler.json());
     r.not_tested.push("any cheat that is not in this list".into());
+    r.not_tested.extend(crate::program::read_again());
     Ok(r)
 }

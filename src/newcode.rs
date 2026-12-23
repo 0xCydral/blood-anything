@@ -936,6 +936,7 @@ pub fn diff(p: &Project) -> Res<Report> {
     }
     let mut r = Report::from_checks(vec![check_examples(p, &built(p)?, &examples, "")?]);
     r.not_tested.push(format!("anything outside {EXAMPLES}; `gate` checks more"));
+    r.not_tested.extend(program::read_again());
     Ok(r)
 }
 
@@ -950,6 +951,7 @@ pub fn fuzz(p: &Project, count: usize, seed: u64) -> Res<Report> {
     let mut r = Report::from_checks(vec![c, rules]);
     r.data.insert("seed".into(), json!(seed));
     r.not_tested.push("any input not counted above".into());
+    r.not_tested.extend(program::read_again());
     Ok(r)
 }
 
@@ -1032,6 +1034,7 @@ pub fn gate_checks(p: &Project, c: &Compiler, seed: u64) -> Res<(Vec<Check>, Vec
             notes.push(format!("{} locked examples that were changed or removed later: {}", changed.len(), some.join(", ")));
         }
     }
+    notes.extend(program::read_again());
     let same = fingerprint(p)? == before;
     checks.push(Check::new("unchanged", same, if same { "no file changed during the run".into() } else { "a file changed while the gate ran".into() }));
     let _ = std::fs::remove_dir_all(p.work().join("run"));
