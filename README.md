@@ -10,8 +10,8 @@
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="License MIT"></a>
 <a href="https://github.com/0xCydral/blood-anything/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/0xCydral/blood-anything/ci.yml?branch=main&style=for-the-badge&label=CI&labelColor=0a0a0a&color=dc1f3a" alt="State of the checks on main"></a>
 <img src="https://img.shields.io/badge/Rust-1.88%2B-dc1f3a?style=for-the-badge&labelColor=0a0a0a&logo=rust&logoColor=white" alt="Rust 1.88 or newer">
-<img src="https://img.shields.io/badge/Blood-0.0.19%20only-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="Works with Blood 0.0.19 only">
-<img src="https://img.shields.io/badge/Platform-Linux%20%7C%20Windows%20x86--64-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="Platform: Linux and Windows on x86-64, both tested by hand">
+<img src="https://img.shields.io/badge/Blood-0.0.19-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="Works with Blood 0.0.19 only">
+<img src="https://img.shields.io/badge/Platform-Linux%20%7C%20Windows-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="Platform: Linux and Windows on x86-64, both tested by hand">
 <img src="https://img.shields.io/badge/version-0.2.0-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="Version 0.2.0">
 
 Not affiliated with the makers of Blood.
