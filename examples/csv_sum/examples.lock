@@ -1,0 +1,201 @@
+{
+  "locks": [
+    {
+      "examples": [
+        {
+          "args": [
+            [
+              "a.csv",
+              "2"
+            ],
+            "",
+            [
+              {
+                "name": "a.csv",
+                "content": "x,10\ny,-4\n"
+              }
+            ]
+          ],
+          "ok": {
+            "stdout": "6\n",
+            "exit": 0,
+            "files": [
+              {
+                "name": "a.csv",
+                "content": "x,10\ny,-4\n"
+              }
+            ]
+          },
+          "then": "wrong"
+        },
+        {
+          "args": [
+            [
+              "a.csv",
+              "1"
+            ],
+            "",
+            [
+              {
+                "name": "a.csv",
+                "content": "7, a\n\n 8 ,b"
+              }
+            ]
+          ],
+          "ok": {
+            "stdout": "15\n",
+            "exit": 0,
+            "files": [
+              {
+                "name": "a.csv",
+                "content": "7, a\n\n 8 ,b"
+              }
+            ]
+          },
+          "then": "wrong"
+        },
+        {
+          "args": [
+            [
+              "a.csv",
+              "1"
+            ],
+            "",
+            []
+          ],
+          "ok": {
+            "stdout": "",
+            "exit": 1,
+            "files": []
+          },
+          "then": "wrong"
+        },
+        {
+          "args": [
+            [
+              "a.csv"
+            ],
+            "",
+            []
+          ],
+          "ok": {
+            "stdout": "",
+            "exit": 2,
+            "files": []
+          },
+          "then": "right"
+        },
+        {
+          "args": [
+            [
+              "a.csv",
+              "0"
+            ],
+            "",
+            [
+              {
+                "name": "a.csv",
+                "content": "1\n"
+              }
+            ]
+          ],
+          "ok": {
+            "stdout": "",
+            "exit": 2,
+            "files": [
+              {
+                "name": "a.csv",
+                "content": "1\n"
+              }
+            ]
+          },
+          "then": "right"
+        },
+        {
+          "args": [
+            [
+              "a.csv",
+              "2"
+            ],
+            "",
+            [
+              {
+                "name": "a.csv",
+                "content": "1,2\n3\n"
+              }
+            ]
+          ],
+          "ok": {
+            "stdout": "",
+            "exit": 3,
+            "files": [
+              {
+                "name": "a.csv",
+                "content": "1,2\n3\n"
+              }
+            ]
+          },
+          "then": "wrong"
+        },
+        {
+          "args": [
+            [
+              "e.csv",
+              "1"
+            ],
+            "",
+            [
+              {
+                "name": "e.csv",
+                "content": ""
+              }
+            ]
+          ],
+          "ok": {
+            "stdout": "0\n",
+            "exit": 0,
+            "files": [
+              {
+                "name": "e.csv",
+                "content": ""
+              }
+            ]
+          },
+          "then": "wrong"
+        }
+      ]
+    },
+    {
+      "examples": [
+        {
+          "args": [
+            [
+              "a.csv",
+              "two"
+            ],
+            "",
+            [
+              {
+                "name": "a.csv",
+                "content": "1,2\n"
+              }
+            ]
+          ],
+          "ok": {
+            "stdout": "",
+            "exit": 2,
+            "files": [
+              {
+                "name": "a.csv",
+                "content": "1,2\n"
+              }
+            ]
+          },
+          "then": "right"
+        }
+      ]
+    }
+  ],
+  "changed": [],
+  "sha256": "0a52128fcff107e61def10bc35796d9218a3750318f743c991b63e161638c413"
+}

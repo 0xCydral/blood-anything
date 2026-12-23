@@ -3,7 +3,7 @@
 A program that uses files and the network, written for this repository by an agent that had only the skill [`blood`](../../skills/blood/SKILL.md). It reports broken links in the Markdown files of a folder.
 
 ```sh
-blood pkg lock                                    # once: fetches Blood's own package `http`
+blood pkg fetch                                   # once: Blood's own package `http`. On Windows: blood pkg lock
 blood test                                        # needs no disk and no network
 blood build linkcheck.main -o linkcheck.out
 ./linkcheck.out ../..                             # files and headings
@@ -17,6 +17,8 @@ blood build linkcheck.main -o linkcheck.out
 | `files.blood` | walk a folder, and test that with a disk in memory |
 | `web.blood` | send several requests at the same time, with a time limit, and test that without a network |
 | `main.blood` | wire the services together |
+
+The `package.lock` here is from Linux. Windows computes another checksum for `http` (`package hash mismatch`), so there `blood pkg lock` makes a new one; don't commit it.
 
 Exit codes: 0 all fine, 1 broken links, 2 wrong command line or an unreadable folder.
 

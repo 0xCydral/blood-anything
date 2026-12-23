@@ -1,0 +1,6 @@
+{"args": [1000, 4], "ok": [250, 250, 250, 250], "why": "4 x 250 = 1000"}
+{"args": [1000, 3], "ok": [334, 333, 333], "why": "3 x 333 = 999, one cent is left for the first"}
+{"args": [2, 3], "ok": [1, 1, 0], "why": "less than a cent each: two people pay one"}
+{"args": [0, 2], "ok": [0, 0], "why": "nothing to pay"}
+{"args": [500, 0], "ok": [], "why": "nobody is there to pay"}
+{"args": [7, 1], "ok": [7], "why": "one person pays everything"}

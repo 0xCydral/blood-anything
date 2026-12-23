@@ -257,6 +257,106 @@ impl Maker<'_> {
         case
     }
 
+    /// A known case with one to three small changes somewhere inside it.
+    pub fn tweaked(&mut self, case: &[Value]) -> Vec<Value> {
+        let mut case = case.to_vec();
+        for _ in 0..=self.rng.below(3) {
+            let k = self.rng.below(case.len() as u64) as usize;
+            let (name, ty) = &self.sig.args[k];
+            case[k] = self.tweak(name, ty, &case[k]);
+        }
+        case
+    }
+
+    fn tweak(&mut self, path: &str, ty: &Type, v: &Value) -> Value {
+        if self.rng.below(8) == 0 {
+            return self.value(path, ty);
+        }
+        match (v, ty) {
+            (Value::Int(n), _) => {
+                let (lo, hi) = self.domain.int_range(path, ty).unwrap_or((*n, *n));
+                let new = match self.rng.below(8) {
+                    0 => n.saturating_mul(10),
+                    1 => n / 10,
+                    2 => -n,
+                    k => n + i128::from(k) - 5,
+                };
+                Value::Int(new.clamp(lo, hi))
+            }
+            (Value::F64(x), _) => Value::F64(self.tweak_float(path, *x)),
+            (Value::F32(x), _) => Value::F32(self.tweak_float(path, f64::from(*x)) as f32),
+            (Value::Bool(b), _) => Value::Bool(!b),
+            (Value::Str(s), _) => Value::Str(self.tweak_text(path, s)),
+            (Value::List(v), Type::List(t)) => {
+                let mut v = v.clone();
+                let i = self.rng.below(v.len() as u64) as usize;
+                match self.rng.below(6) {
+                    _ if v.is_empty() => v.push(self.value(path, t)),
+                    0 => drop(v.remove(i)),
+                    1 => v.insert(i, v[i].clone()),
+                    2 => v.push(self.value(path, t)),
+                    3 => {
+                        let j = self.rng.below(v.len() as u64) as usize;
+                        v.swap(i, j);
+                    }
+                    _ => v[i] = self.tweak(path, t, &v[i]),
+                }
+                v.truncate(self.domain.at(path).max_len.unwrap_or(u64::MAX) as usize);
+                Value::List(v)
+            }
+            (Value::Maybe(Some(v)), Type::Maybe(t)) if self.rng.below(4) > 0 => Value::Maybe(Some(Box::new(self.tweak(path, t, v)))),
+            (Value::Maybe(Some(_)), _) => Value::Maybe(None),
+            (Value::Record(r), Type::Record(_, f)) => {
+                let (mut r, k) = (r.clone(), self.rng.below(f.len() as u64) as usize);
+                r[k] = self.tweak(&format!("{path}.{}", f[k].0), &f[k].1, &r[k]);
+                Value::Record(r)
+            }
+            _ => self.value(path, ty),
+        }
+    }
+
+    fn tweak_float(&mut self, path: &str, x: f64) -> f64 {
+        let (lo, hi, _) = self.float_limits(path);
+        let new = match self.rng.below(7) {
+            0 => -x,
+            1 => x * 10.0,
+            2 => x / 8.0,
+            3 => x.next_up(),
+            4 => x + 0.125,
+            5 => x - 1.0,
+            _ => x + 1.0,
+        };
+        if new.is_nan() { x } else { new.clamp(lo, hi) }
+    }
+
+    fn tweak_text(&mut self, path: &str, s: &str) -> String {
+        const EXTRA: [char; 14] = ['0', '1', '7', '9', '-', '.', ',', ' ', '\n', 'a', 'Z', '=', '"', 'ñ'];
+        let mut c: Vec<char> = s.chars().collect();
+        let i = self.rng.below(c.len() as u64) as usize;
+        let new = self.rng.pick(&EXTRA).copied().unwrap_or(' ');
+        match self.rng.below(7) {
+            0 => c.insert(i, new),
+            1 => c.push(new),
+            2 => c.extend(self.rng.pick(&self.literals.strings).into_iter().flat_map(|s| s.chars())),
+            _ if c.is_empty() => c.push(new),
+            3 => drop(c.remove(i)),
+            4 => c.truncate(i),
+            5 => {
+                // A line once more, or the whole text.
+                let line: Vec<char> = s.lines().nth(self.rng.below(s.lines().count() as u64) as usize).unwrap_or_default().chars().collect();
+                if s.contains('\n') {
+                    c.extend(line);
+                    c.push('\n');
+                } else {
+                    c.extend(line);
+                }
+            }
+            _ => c[i] = new,
+        }
+        c.truncate(self.domain.at(path).max_len.unwrap_or(4096) as usize);
+        c.into_iter().collect()
+    }
+
     fn edges(&mut self, path: &str, ty: &Type) -> Vec<Value> {
         match ty {
             Type::Int { .. } => self.int_edges(path, ty).into_iter().map(Value::Int).collect(),
@@ -399,7 +499,7 @@ mod tests {
     use serde_json::json;
 
     fn sig(s: &str) -> Signature {
-        Signature::parse(s, &Map::new()).unwrap()
+        Signature::parse(s, &Map::new(), "port").unwrap()
     }
 
     #[test]
@@ -417,6 +517,23 @@ mod tests {
             assert!(xs.len() <= 3 && xs.iter().all(|x| matches!(x, Value::F64(x) if (0.0..=2.0).contains(x))), "{case:?}");
         }
         assert!(cases.iter().any(|c| matches!(c[2], Value::Int(-128))));
+    }
+
+    #[test]
+    fn small_changes_stay_in_the_domain_and_do_change() {
+        let s = sig("(n: u8, xs: [f64], t: str, m: i32?) -> u8");
+        let d = Domain::parse(Some(&json!({"n": {"max": 9}, "xs": {"min": 0, "max": 2, "max_len": 3}, "t": {"max_len": 5}})), &s).unwrap();
+        let lits = Literals { strings: vec!["--long".into()], ..Literals::default() };
+        let mut m = Maker { sig: &s, domain: &d, literals: &lits, rng: Rng(5) };
+        let start = vec![Value::Int(8), Value::List(vec![Value::F64(1.5)]), Value::Str("a\nb".into()), Value::Maybe(None)];
+        let made: Vec<_> = (0..800).map(|_| m.tweaked(&start)).collect();
+        for case in &made {
+            let [Value::Int(n), Value::List(xs), Value::Str(t), Value::Maybe(_)] = &case[..] else { panic!("{case:?}") };
+            assert!(*n <= 9 && xs.len() <= 3 && t.chars().count() <= 5, "{case:?}");
+            assert!(xs.iter().all(|x| matches!(x, Value::F64(x) if (0.0..=2.0).contains(x))), "{case:?}");
+        }
+        let different: std::collections::HashSet<String> = made.iter().map(|c| format!("{c:?}")).collect();
+        assert!(different.len() > 400, "{}", different.len());
     }
 
     #[test]

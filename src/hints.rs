@@ -21,7 +21,16 @@ pub fn read(text: &str) -> (Option<String>, Option<String>) {
     let place = text.split_whitespace().find_map(|w| {
         let at = w.find("src/")?;
         // The compiler sees the port in a workspace; the file is the user's own.
-        let path = if w[..at].ends_with("port/") { format!("port/{}", &w[at..]) } else { return None };
+        let before = &w[..at];
+        let path = if before.ends_with("port/") {
+            format!("port/{}", &w[at..])
+        } else if before.ends_with("rules/") {
+            w[at + 4..].to_string()
+        } else if before.ends_with("bridge/") || before.ends_with("program/") {
+            return None;
+        } else {
+            w[at..].to_string()
+        };
         let mut parts = path.split(':');
         let (file, line) = (parts.next()?, parts.next()?);
         let line: String = line.chars().take_while(char::is_ascii_digit).collect();
@@ -43,6 +52,9 @@ mod tests {
         assert_eq!(read(trap), (Some("division_by_zero".into()), Some("port/src/port.blood:5".into())));
         let refusal = "[check] rejected type_mismatch: u64 and f64 (port.fee)\n  --> port/src/port.blood:12:9";
         assert_eq!(read(refusal), (Some("type_mismatch".into()), Some("port/src/port.blood:12".into())));
+        let own = "trap: bounds_check in area:area.area at area/src/area.blood:7: index 3";
+        assert_eq!(read(own).1, Some("src/area.blood:7".into()));
+        assert_eq!(read("no `len` on f64 at rules/src/rules.blood:4:2").1, Some("rules.blood:4".into()));
         assert_eq!(read("trap: bounds_check in probe:probe.index (expr 0)").1, None);
     }
 }

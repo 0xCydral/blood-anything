@@ -1,4 +1,5 @@
-//! `blood-anything`: ports one pure function to Blood and checks the port against the program it replaces.
+//! `blood-anything`: writes new Blood code or ports a function to Blood, and checks the result: new code against
+//! examples and rules written before it, a port against the program it replaces.
 
 mod blood;
 mod calls;
@@ -8,14 +9,17 @@ mod guide;
 mod hints;
 mod host;
 mod inputs;
+mod newcode;
 mod original;
 mod peer;
+mod plant;
+mod program;
 mod project;
 mod report;
 mod selftest;
 mod types;
 
-use project::{COMPILER, CONFIG, Project};
+use project::{COMPILER, CONFIG, Kind, Project};
 use report::{Check, Report, command as command_line};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -42,20 +46,31 @@ pub fn usage(s: String) -> Stop {
 }
 
 const HELP: &str = "\
-blood-anything [-C DIR] [--json] COMMAND     port one pure function to Blood and check it
+blood-anything [-C DIR] [--json] COMMAND     write or port Blood code and check it
 
   next                      where the project stands and the one thing to do now
   guide [PAGE]              pages that teach a coding agent this tool, Blood and porting
   doctor                    look for the compiler, Clang and the original, and say how to get what is missing
-  init NAME SIGNATURE       write a project, for example: init add '(a: u64, b: u64) -> u64'
+  build                     blood check, test and build
+  gate [--seed N]           every check, from a fresh build; only this says PASS
+  selftest [--only NAME] [--keep]  honest projects must pass and every cheat must be refused
+
+New code, judged by examples and rules that you write before it:
+  new NAME --kind library SIGNATURE [--record 'Line=sku: str, price: f64']
+  new NAME --kind program   both write the folder NAME, which compiles at once
+  lock                      lock the new examples, and note which of them the code fails now
+  diff                      run the examples
+  fuzz [--count N] [--seed N]    the rules, on fresh inputs
+
+A port, judged by the program it replaces:
+  new NAME --kind port SIGNATURE   or `init NAME SIGNATURE` in the folder itself
   record                    ask the original for answers and lock them
-  build [--windows DIR]     blood check, test and build; also a bundle of Windows objects
-  link --bundle DIR         on Windows: link such a bundle into a DLL, without a Blood compiler
   diff                      compare the port with the recording
   fuzz [--count N] [--seed N]    compare on fresh inputs
   bench                     time the original and the port, bridge included
-  gate [--seed N] [--bundle DIR] every check, from a fresh build or a bundle; only this says PASS
-  selftest [--only NAME] [--keep]  one honest port must pass and every cheat must be refused
+  build --windows DIR       also a bundle of Windows objects
+  link --bundle DIR         on Windows: link such a bundle into a DLL, without a Blood compiler
+  gate --bundle DIR         check such a bundle
 
 Exit codes: 0 fine, 1 a check failed or could not be made, 2 wrong usage, 3 no Blood compiler.";
 
@@ -66,14 +81,14 @@ fn init(dir: &Path, name: &str, signature: &str) -> Res<Report> {
     if !types::is_name(name) {
         return Err(usage(format!("`{name}` is not a function name (lower case, digits, _)")));
     }
-    let sig = types::Signature::parse(signature, &serde_json::Map::new())?;
+    let sig = types::Signature::parse(signature, &serde_json::Map::new(), "port")?;
     let config = serde_json::json!({
         "name": name, "signature": signature,
         "original": {"command": ["python3", "original.py"], "windows_command": ["python", "original.py"], "files": ["original.py"]},
         "domain": {}, "floats": "exact", "cases": 300, "held_out": 2000, "min_speedup": 1.3,
     });
     project::write(&dir.join(CONFIG), &format!("{config:#}\n"))?;
-    project::write(&dir.join("port/package.blood"), blood::PORT_MANIFEST)?;
+    project::write(&dir.join("port/package.blood"), &blood::manifest(Kind::Port, "port"))?;
     let args: Vec<String> = sig.args.iter().map(|(n, t)| format!("{n}: {}", t.blood_param())).collect();
     let port = format!("namespace port\n\npub fn {name}({}) -> {} {{\n    TODO write the port\n}}\n", args.join(", "), sig.ret.blood_owned());
     project::write(&dir.join("port/src/port.blood"), &port)?;
@@ -132,6 +147,7 @@ fn doctor(dir: &Path) -> Res<Report> {
         });
     }
     match &project {
+        Ok(p) if p.command.is_empty() => {}
         Ok(p) => {
             let mut maker = inputs::Maker { sig: &p.sig, domain: &p.domain, literals: &Default::default(), rng: inputs::Rng(1) };
             let case = maker.case();
@@ -184,6 +200,7 @@ fn parse(args: &[String]) -> Res<Asked> {
         "build" => &["--windows"],
         "link" => &["--bundle"],
         "selftest" => &["--only", "--keep"],
+        "new" => &["--kind", "--record"],
         _ => &[],
     };
     let (mut flags, mut words, mut it) = (Vec::new(), Vec::new(), rest.iter());
@@ -198,7 +215,7 @@ fn parse(args: &[String]) -> Res<Asked> {
             flags.push((a.clone(), it.next().ok_or_else(|| usage(format!("{a} needs a value")))?.clone()));
         }
     }
-    if !matches!(command.as_str(), "init" | "guide") && !words.is_empty() {
+    if !matches!(command.as_str(), "init" | "guide" | "new") && !words.is_empty() {
         return Err(usage(format!("`{command}` takes no {:?}", words[0])));
     }
     Ok(Asked { dir, command: command.clone(), words, flags })
@@ -219,16 +236,48 @@ fn run(a: &Asked) -> Res<Report> {
             [name, signature] => init(&a.dir, name, signature),
             _ => Err(usage("init needs a name and a signature".into())),
         },
+        "new" => {
+            let (name, signature) = match &a.words[..] {
+                [name] => (name, None),
+                [name, signature] => (name, Some(signature.as_str())),
+                _ => return Err(usage("new needs a name and, for a library or a port, a signature".into())),
+            };
+            let mut records = serde_json::Map::new();
+            for (_, text) in a.flags.iter().filter(|f| f.0 == "--record") {
+                let (name, fields) = text.split_once('=').ok_or_else(|| usage("--record looks like 'Line=sku: str, price: f64'".into()))?;
+                records.insert(name.trim().into(), fields.trim().into());
+            }
+            match (flag("--kind"), signature) {
+                (Some("library"), s) => newcode::new(&a.dir, name, Kind::Library, s, records),
+                (Some("program"), s) => newcode::new(&a.dir, name, Kind::Program, s, records),
+                (Some("port"), Some(s)) if records.is_empty() => init(&a.dir.join(name), name, s),
+                (Some("port"), _) => Err(usage("a port needs a signature; its records go in blood-anything.json".into())),
+                _ => Err(usage("new needs --kind library, --kind program or --kind port".into())),
+            }
+        }
+        "lock" => {
+            let p = load()?;
+            if p.kind == Kind::Port { Err(usage("a port has a recording: use `record`".into())) } else { newcode::lock(&p) }
+        }
+        "record" | "link" | "bench" if load()?.kind != Kind::Port => Err(usage(format!("`{}` is for ports; new code has no original", a.command))),
+        "build" | "gate" if (flag("--windows").is_some() || flag("--bundle").is_some()) && load()?.kind != Kind::Port => Err(usage("bundles are for ports so far".into())),
         "record" => checks::record(&load()?),
         "build" => checks::build_command(&load()?, flag("--windows").map(Path::new)),
         "link" => checks::link_command(&load()?, Path::new(flag("--bundle").ok_or_else(|| usage("link needs --bundle DIR".into()))?)),
-        "diff" => checks::diff(&load()?),
+        "diff" => {
+            let p = load()?;
+            if p.kind == Kind::Port { checks::diff(&p) } else { newcode::diff(&p) }
+        }
         "fuzz" => {
             let p = load()?;
-            checks::fuzz(&p, number("--count")?.map_or(p.held_out, |n| n as usize), number("--seed")?.unwrap_or_else(random_seed))
+            let (count, seed) = (number("--count")?.map_or(p.held_out, |n| n as usize), number("--seed")?.unwrap_or_else(random_seed));
+            if p.kind == Kind::Port { checks::fuzz(&p, count, seed) } else { newcode::fuzz(&p, count, seed) }
         }
         "bench" => checks::bench(&load()?),
-        "gate" => checks::gate(&load()?, flag("--bundle").map(Path::new), number("--seed")?),
+        "gate" => {
+            let p = load()?;
+            if p.kind == Kind::Port { checks::gate(&p, flag("--bundle").map(Path::new), number("--seed")?) } else { newcode::gate(&p, number("--seed")?) }
+        }
         "selftest" => selftest::run(flag("--only"), flag("--keep").is_some()),
         other => Err(usage(format!("unknown command `{other}`; try `blood-anything help`"))),
     }
@@ -245,7 +294,7 @@ fn follow_up(a: &Asked, r: &mut Report) {
     };
     let failed = |name: &str| r.checks.iter().any(|c| c.name == name && c.state == report::State::Fail);
     r.next = match (a.command.as_str(), r.exit) {
-        ("next" | "init" | "selftest" | "guide", _) => return,
+        ("next" | "init" | "new" | "selftest" | "guide", _) => return,
         ("gate", 0) if a.flags.iter().any(|f| f.0 == "--seed") => same(""),
         ("gate", 0) => None,
         ("gate", _) if failed("recording") => Some(command_line(&a.dir, "record")),
@@ -255,11 +304,11 @@ fn follow_up(a: &Asked, r: &mut Report) {
             same("")
         }
         // The same fresh inputs again, so that a fix can be seen to work.
-        ("gate", _) if failed("held-out") => same(&format!(" --seed {}", r.data["seed"])),
+        ("gate", _) if failed("held-out") || failed("fresh") || failed("rules") => same(&format!(" --seed {}", r.data["seed"])),
         ("gate" | "build" | "doctor", e) if e > 0 => same(""),
         ("link", 0) => a.flags.first().map(|f| command_line(&a.dir, &format!("gate --bundle {}", f.1))),
         ("link", _) => same(""),
-        ("doctor" | "record", _) => {
+        ("doctor" | "record" | "lock", _) => {
             let step = checks::next_step(&a.dir);
             r.todo = r.todo.take().or(step.1);
             step.2
@@ -313,7 +362,7 @@ fn main() -> ExitCode {
         } else {
             follow_up(a, &mut r);
         }
-        if !matches!(a.command.as_str(), "next" | "doctor" | "init" | "selftest" | "guide")
+        if !matches!(a.command.as_str(), "next" | "doctor" | "init" | "new" | "selftest" | "guide")
             && let Ok(p) = Project::load(&a.dir)
         {
             r.save(&p);

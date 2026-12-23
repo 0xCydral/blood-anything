@@ -27,7 +27,8 @@ pub struct Check {
     pub state: State,
     /// One line.
     pub summary: String,
-    /// `{"args", "expected", "actual"}` or, when the port gave no answer, `"error"` in place of `"actual"`.
+    /// `{"args", "expected", "actual"}`; `"error"` in place of `"actual"` when there was no answer. A planted mistake
+    /// nobody noticed is `{"at", "change", "args"}`.
     pub cases: Vec<Json>,
     pub log: Vec<String>,
     pub cause: Option<String>,
@@ -96,8 +97,14 @@ impl Check {
         for c in self.cases.iter().take(SHOWN) {
             let c = shorten(c);
             let text = |k: &str| c[k].as_str().map_or_else(|| c[k].to_string(), String::from);
-            let got = if c.get("error").is_some() { text("error") } else { format!("got {}", text("actual")) };
-            let _ = writeln!(out, "        {} expected {}, {got}", text("args"), text("expected"));
+            let line = match (c.get("change"), c.get("error"), c.get("expected")) {
+                (Some(_), ..) if c.get("args").is_some() => format!("{} {} shows for {}", text("at"), text("change"), text("args")),
+                (Some(_), ..) => format!("{} {}", text("at"), text("change")),
+                (_, Some(_), None) => format!("{} {}", text("args"), text("error")),
+                (_, Some(_), _) => format!("{} expected {}, {}", text("args"), text("expected"), text("error")),
+                _ => format!("{} expected {}, got {}", text("args"), text("expected"), text("actual")),
+            };
+            let _ = writeln!(out, "        {line}");
         }
         if self.cases.len() > SHOWN {
             let _ = writeln!(out, "        and {} more", self.cases.len() - SHOWN);

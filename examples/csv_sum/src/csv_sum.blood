@@ -1,0 +1,40 @@
+namespace csv_sum
+
+/// The sum of one column, counted from 1. Fails when a line has no whole number there.
+fn sum_column(text: str, column: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let sum: i64 = 0
+    for line in text.lines() {
+        if line.trim().is_empty() { continue }
+        let cells = [c.trim().clone() for c in line.split(",")]
+        if column > cells.len() { fail std.Malformed { at: 0 } }
+        sum = sum.checked_add(std.num.parse_i64(cells[column - 1])?)?
+    }
+    sum
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let args = std.os.args()
+    if args.len() != 2 {
+        std.sys.Stdio.eprintln("usage: csv_sum FILE COLUMN")
+        return 2
+    }
+    let number: Option<u64> = try std.num.parse_u64(args[1])
+    let column = number ?? 0
+    if column == 0 {
+        std.sys.Stdio.eprintln("COLUMN is a number, 1 or more")
+        return 2
+    }
+    let text: Option<str> = try std.sys.Fs.read_text(args[0])
+    if text.is_none() {
+        std.sys.Stdio.eprintln("cannot read the file")
+        return 1
+    }
+    let sum: Option<i64> = try sum_column(text ?? "", column)
+    if sum.is_none() {
+        std.sys.Stdio.eprintln("a line has no whole number in that column")
+        return 3
+    }
+    let told: Option<()> = try std.sys.Stdio.write_out("${sum ?? 0}\n")
+    if told.is_none() { return 4 }
+    0
+}

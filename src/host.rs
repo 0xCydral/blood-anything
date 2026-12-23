@@ -1,8 +1,9 @@
 //! Runs the compiled Blood library in a process of its own, so that a crash or an endless loop in the port
 //! is one failed case and not the end of the check.
 
-use crate::peer::Peer;
-use crate::project::Project;
+use crate::peer::{Peer, START};
+use crate::program;
+use crate::project::{Kind, Project};
 use crate::types::{Signature, Type, Value};
 use crate::{Res, failed, usage};
 use libloading::Library;
@@ -11,7 +12,7 @@ use std::ffi::{CStr, c_char};
 use std::io::{self, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{ChildStdout, Command};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// `(count, input, input_len, out, out_len) -> bytes needed`
 type CallFn = unsafe extern "C" fn(u64, *const u8, usize, *mut u8, usize) -> u64;
@@ -37,13 +38,16 @@ pub enum Fault {
     Trap(String),
     /// The process ended or did not answer.
     Died(String),
+    /// The process could not be started. This says nothing about the code.
+    NotStarted(String),
 }
 
 impl std::fmt::Display for Fault {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Fault::Trap(m) => write!(f, "trap: {m}"),
-            Fault::Died(m) => write!(f, "the port's process {m}"),
+            Fault::Trap(m) => write!(f, "trap: {}", m.trim_start_matches("trap: ")),
+            Fault::Died(m) => write!(f, "the process {m}"),
+            Fault::NotStarted(m) => write!(f, "the process did not start: {m}"),
         }
     }
 }
@@ -136,7 +140,7 @@ pub const LOCKED_DOWN: bool = cfg!(all(target_os = "linux", target_arch = "x86_6
 pub fn serve(args: &[String]) -> Res<()> {
     let [lib, sig, records, stack_kb] = args else { return Err(usage("__host is started by the tool itself".into())) };
     let records: Map<String, Json> = serde_json::from_str(records).map_err(|e| usage(e.to_string()))?;
-    let sig = Signature::parse(sig, &records)?;
+    let sig = Signature::parse(sig, &records, "port")?;
     // Never unloaded: on Windows that ends the process with an access violation once Blood has used its heap.
     let port = std::mem::ManuallyDrop::new(Loaded::open(Path::new(lib)).map_err(|e| failed(format!("cannot load {lib}: {e}")))?);
     let kb: usize = stack_kb.parse().map_err(|_| usage("bad stack size".into()))?;
@@ -250,17 +254,20 @@ pub struct Port<'a> {
     project: &'a Project,
     lib: PathBuf,
     peer: Option<Peer<Frame>>,
+    /// Standard error of a program's runs so far.
+    heard: String,
+    ran: bool,
 }
 
 impl<'a> Port<'a> {
     pub fn start(project: &'a Project, lib: &Path) -> Port<'a> {
-        Port { project, lib: lib.to_path_buf(), peer: None }
+        Port { project, lib: lib.to_path_buf(), peer: None, heard: String::new(), ran: false }
     }
 
     pub fn ask(&mut self, op: Op, cases: &[&[Value]], reps: u32) -> Result<(u64, Vec<u8>), Fault> {
         let mut peer = match self.peer.take() {
             Some(p) => p,
-            None => self.launch().map_err(|e| Fault::Died(format!("did not start: {e}")))?,
+            None => self.launch().map_err(|e| Fault::NotStarted(e.to_string()))?,
         };
         let mut input = Vec::new();
         cases.iter().for_each(|c| pack(&self.project.sig, c, &mut input));
@@ -290,7 +297,17 @@ impl<'a> Port<'a> {
         Ok(peer)
     }
 
+    /// What the code has written to standard error since it was started.
+    pub fn listen(&mut self) -> String {
+        std::mem::take(&mut self.heard) + &self.peer.take().map(Peer::listen).unwrap_or_default()
+    }
+
     pub fn answer(&mut self, args: &[Value]) -> Result<Value, Fault> {
+        if self.project.kind == Kind::Program {
+            // A virus scanner looks at a new program before its first run, which is not the program being slow.
+            let extra = if std::mem::replace(&mut self.ran, true) { Duration::ZERO } else { START };
+            return program::run(self.project, &self.lib, args, extra, &mut self.heard);
+        }
         let (_, bytes) = self.ask(Op::Call, &[args], 0)?;
         let mut v = decode(&bytes, 1, &self.project.sig.ret).ok_or_else(|| Fault::Trap("the result does not decode".into()))?;
         Ok(v.remove(0))

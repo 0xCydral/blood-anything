@@ -1,0 +1,18 @@
+namespace rules
+
+pub fn rule_one_share_each(total: u64, people: u32, answer: [u64]) -> bool {
+    answer.len() == people.to_u64()
+}
+
+pub fn rule_nothing_lost(total: u64, people: u32, answer: [u64]) -> bool {
+    let sum: u64 = 0
+    for share in answer { sum += share }
+    people == 0 || sum == total
+}
+
+pub fn rule_fair(total: u64, people: u32, answer: [u64]) -> bool {
+    for share in answer {
+        if share > answer[0] || answer[0] - share > 1 { return false }
+    }
+    true
+}
