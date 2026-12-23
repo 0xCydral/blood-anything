@@ -98,7 +98,7 @@ What held them up, and what changed:
 - **What the gate did not find:** on Windows, Opus's program overwrites its own template when the result has the same name in other capitals. Its report said so itself. The page warns of it now.
 
 Limits: one run per task, on one Windows PC where the compiler was already built and where Haiku also read notes about it. Both installed from a local copy, because this version was not public yet. The changes above
-were not tested with another agent.
+were not tested with another agent. After these two runs the gate became stricter: it plants more kinds of mistakes and asks for every arm of `match` and `catch`. The two projects were not checked with it again.
 
 ## Less text, same result
 

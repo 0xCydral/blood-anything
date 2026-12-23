@@ -54,7 +54,7 @@ pub fn best(items: [Item], limit: f64) -> Best {
 | `domain` | limits per argument or `argument.field`: `min`, `max`, `max_len`, `finite` |
 | `floats` | `"exact"`: the same bits, `-0.0` differs from `0.0`, any NaN equals any NaN. Or `{"relative": 1e-12}` |
 | `min_speedup` 1.3 | how many times faster than the original the port must be, packing of the data included |
-| `cases` 300, `held_out` 2000 | recorded inputs, and fresh inputs in `gate` |
+| `cases` 300, `held_out` 2000 | recorded inputs, and fresh inputs in `gate`; fewer than 2000 are refused |
 | `max_refused` 0, `timeout_seconds` 10, `recursion_stack_kb` none | inputs the original may refuse; limit per answer; see above |
 
 Expected values belong in `port_tests.blood`. `gate` counts recorded answers written in the other files of the port, inline `test` blocks included, and tolerates 3; some are chance hits such as `5e-324`. The library is built without `*_tests.blood`, so a helper that the port calls must not live there. Each `fuzz` and `gate` picks a new seed and prints it; `--seed N` repeats one.

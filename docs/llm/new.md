@@ -79,7 +79,7 @@ Its rules have the form `pub fn rule_X(args: [str], stdin: str, files: [program.
 |---|---|---|
 | `fresh`: no answer within 10 s, or a trap | an input you did not think of | handle it. If it can never come, limit it: `"domain": {"people": {"max": 1000}}` in `blood-anything.json` |
 | `strength`: a planted mistake was not caught, with an input | no example or rule notices when this line is wrong | work out the right answer for that input **by hand** and add it as an example, then `lock` |
-| `strength`: no input reaches a place | code that nothing tries | add an example that gets there, or a Blood test with a service that fails. If neither is possible: `{"at": "src/NAME.blood:38", "why": "only when the disk is full"}` in `accepted.jsonl`. **Never delete error handling for a PASS** |
+| `strength`: no input reaches a place | code that nothing tries: a function, branch, loop, closure, or arm of `match` and `catch` | add an example that gets there, or a Blood test with a service that fails. If neither is possible: `{"at": "src/NAME.blood:38", "why": "only when the disk is full"}` in `accepted.jsonl`. **Never delete error handling for a PASS** |
 | `rules`: no planted mistake ever breaks a rule | the rule may say too little | only a hint, unless it is so for every rule |
 | `examples`: only N failed when they were locked | they came after the code | write examples for what is still missing first |
 | `sources` | an `@export`, another service, or a changed `package.blood` | take it out; to call the code from outside see below |

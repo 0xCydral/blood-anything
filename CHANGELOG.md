@@ -8,7 +8,7 @@ What changed for people and agents who use blood-anything. Newest first. The ver
 
 - New code gets a judge too. `new` makes a project, `lock` locks examples written before the code, and `gate` checks them, rules on fresh inputs, and whether planted mistakes would be noticed. For one function that only calculates, or a program with arguments, standard input, output and files. No network, clock or other programs, no bundles, and no check of the speed.
 - Examples `split_bill` and `csv_sum`: new code that passes the gate.
-- The self-test has 44 scenarios: 5 honest projects and 39 cheats, 20 of them for new code.
+- The self-test has 52 scenarios: 6 honest projects and 46 cheats, 26 of them for new code.
 - `guide skill` and `guide new` print the pages for new work.
 - Install scripts: `install.sh` for Linux, with Blood 0.0.19 and its checksum, and `install.ps1` for Windows. Neither script needs special rights, and both can remove it again.
 - Release packages for Linux and Windows with SHA-256 sums and the licence notices of everything linked into the program.
@@ -22,6 +22,9 @@ What changed for people and agents who use blood-anything. Newest first. The ver
 
 ### Changed
 
+- A port must be tried on at least 2,000 fresh inputs, or on every input that its limits allow. A smaller `held_out` in `blood-anything.json` is refused.
+- The report says when an original was changed and its answers were recorded again.
+- A `.work` folder that is a link is refused, because the tool clears that folder.
 - Generated text now holds letters that languages disagree about, such as `Ⅳ`. Two ports of the evaluation that had passed fail with it.
 - The README and its pictures, with a moving banner and a film that explains the idea. It now speaks of new programs as well as ports.
 

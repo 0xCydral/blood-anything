@@ -117,7 +117,7 @@ Version 0.3.0. The tool runs end to end on Linux and on Windows, and a [script i
 
 | Area | State |
 |---|---|
-| Checking a port on Linux | Works on x86-64. All four Python examples pass, and the self-test refuses all 39 cheats it plants, 19 for ports and 20 for new code. [Transcript](docs/linux-proof.txt). |
+| Checking a port on Linux | Works on x86-64. All four Python examples pass, and the self-test refuses all 46 cheats it plants, 20 for ports and 26 for new code. [Transcript](docs/linux-proof.txt). |
 | Checking a port on Windows | Works on x86-64, with the same examples and self-test. Blood has no Windows release, so you build its compiler once with the scripts here. [Transcript](docs/windows.txt). |
 | Checking new code | Works on Linux and Windows, new in 0.3.0. Two examples pass, a library and a program. A library is one function that only calculates. A program may use its arguments, standard input and output, and files, but no network, clock or other programs. [What else it can't do](#known-limits). |
 | Teaching agents Blood | Works. Two models ported six functions each, and all 12 ports passed the gate. Two of them still treat one rare letter differently. Ten agents wrote something new. Nine of the results were checked again without the agent, and they work. The tenth was only reported by its agent. Two of the nine have a PASS from the gate. [Method and limits](docs/llm/evaluation.md). |
@@ -135,8 +135,8 @@ Version 0.3.0. The tool runs end to end on Linux and on Windows, and a [script i
 1. **Say what is right, before the code.** For something new, the agent writes at least five examples with answers worked out by hand, and rules that must hold for every input. For a port, the tool asks the original many questions: edge cases, random inputs and your own.
 2. **Lock it.** A later change is noticed. For new code the tool also runs the examples against the still empty code, and at least five must fail. An answer copied from finished code would prove nothing.
 3. **Write.** Your agent writes the code in Blood.
-4. **Build and compare.** The real compiler checks the types, runs the tests and builds. Without a compiler the tool stops. The code then answers the known inputs and fresh ones: 2,000 for a port or a library unless the project sets another number, 300 for a program. A wrong answer is shown with the input that caused it.
-5. **Decide.** `gate` repeats all of this from a clean build and looks for ways to cheat, such as a copied answer table. For a port it also measures the speed. For new code it plants up to 60 mistakes, one at a time. In a program, each of them meets the examples and up to 100 of the fresh inputs. When one changes an answer and no example or rule notices, it shows that input and asks for its right answer. Then it says `PASS` or what is wrong.
+4. **Build and compare.** The real compiler checks the types, runs the tests and builds. Without a compiler the tool stops. The code then answers the known inputs and fresh ones: at least 2,000 for a port or a library, or every input that its limits allow, and 300 for a program. A wrong answer is shown with the input that caused it.
+5. **Decide.** `gate` repeats all of this from a clean build and looks for ways to cheat, such as a copied answer table. For a port it also measures the speed. For new code it plants mistakes, one at a time: up to 100 in a library, up to 60 in a program. In a program, each of them meets the examples and up to 100 of the fresh inputs. When one changes an answer and no example or rule notices, it shows that input and asks for its right answer. Then it says `PASS` or what is wrong.
 
 For example, [`examples/basket`](examples/basket) prices a shopping basket, and Python writes 0.625 there as 0.62. Change line 60 of [its port](examples/basket/port/src/port.blood) from `fmt_f64_fixed_ties_even` to `fmt_f64_fixed`, and it writes 0.63. The port still builds and passes its own test, but the comparison fails with 497 of 509 answers right and shows the inputs that expose the mistake.
 
@@ -280,7 +280,7 @@ blood-anything -C split gate
 | `fuzz` | Checks on fresh inputs: against the original, or with the rules. `--count N`, and `--seed N` to repeat a run. |
 | `bench` | Times the original and the port. |
 | `gate` | Runs every check. Only this says `PASS`. |
-| `selftest` | Checks the tool itself: 5 honest projects must pass and 39 planted cheats must be refused. |
+| `selftest` | Checks the tool itself: 6 honest projects must pass and 46 planted cheats must be refused. |
 
 Every command takes `--json`. The exit code is 0 when all is fine, 1 when a check failed or could not be made, 2 for wrong usage and 3 when there is no Blood compiler.
 
@@ -406,7 +406,7 @@ NaN and the infinities travel as `"NaN"`, `"Infinity"` and `"-Infinity"`. A miss
 | `domain` | none | Limits on the inputs, by argument or `argument.field`, see below. |
 | `floats` | `"exact"` | The same bits, or `{"relative": 1e-12}` for a tolerance. |
 | `cases`, `seed` | `300`, `1` | Inputs to record. Your own go in `inputs.jsonl`, one list of arguments per line. |
-| `held_out` | `2000` | Fresh inputs in `gate`. |
+| `held_out` | `2000` | Fresh inputs in `gate`. This is also the smallest number it takes. |
 | `min_speedup`, `batch` | `1.3`, `256` | The speed needed, and the cases per call. |
 | `max_refused` | `0` | Recorded inputs the original may refuse. They are not compared. |
 | `timeout_seconds` | `10` | Time for one answer. An endless loop fails this way. |
@@ -468,7 +468,7 @@ int32_t  blood_cdylib_last_trap(void);
 
 ```sh
 cargo test                             # the tool's own tests, no Blood compiler needed
-blood-anything selftest                # 5 honest projects and 39 cheats, needs the compiler
+blood-anything selftest                # 6 honest projects and 46 cheats, needs the compiler
                                        # and up to 1 GB in the temporary folder, removed at the end
 python3 scripts/docs.py check          # compiles every Blood example in the pages for agents, on Linux
 python3 scripts/docs.py make --check   # llms.txt, llms-full.txt and the token counts are up to date
