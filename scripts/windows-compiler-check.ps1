@@ -7,7 +7,7 @@ param(
   [Parameter(Mandatory)][string]$Work,
   [string]$Manifest = 'target\win\compiler\MANIFEST.txt',
   [string]$Blood = "$env:LOCALAPPDATA\Programs\Blood\bin\blood.exe",
-  [int]$Jobs = 2
+  [int]$Jobs = 1
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
@@ -19,7 +19,7 @@ if ($want.Count -eq 0) { throw "$Manifest names no files" }
 $env:CC = $env:BLOOD_CC = "$Llvm\bin\clang.exe"
 $env:BLOOD_JOBS = "$Jobs"
 $env:PATH = "$Llvm\bin;$env:PATH"
-(Get-Process -Id $PID).PriorityClass = 'Idle'
+(Get-Process -Id $PID).PriorityClass = 'BelowNormal'
 $out = "$Work\ir-again"
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 Push-Location "$Work\src"
@@ -42,3 +42,5 @@ foreach ($f in $have) {
 "$same of $($want.Count) files are the same as those of the official release; this compiler wrote $($have.Count)"
 Remove-Item -Recurse -Force $out
 if ($same -ne $want.Count -or $have.Count -ne $want.Count) { exit 1 }
+# windows-package.ps1 says that this compiler reproduces itself only when it finds this note about the very same file.
+[IO.File]::WriteAllText("$Work\reproduced.txt", "$((Get-FileHash $Blood -Algorithm SHA256).Hash.ToLower()) $same`n")

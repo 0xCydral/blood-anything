@@ -20,20 +20,30 @@ Copy-Item "$Install\bin\blood.exe" "$dir\bin\"
 Copy-Item -Recurse "$Install\share\blood\std-store" "$dir\share\blood\std-store"
 foreach ($f in 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'UNICODE-LICENSE.txt') { Copy-Item "$src\$f" $dir }
 $exe = (Get-FileHash "$dir\bin\blood.exe" -Algorithm SHA256).Hash.ToLower()
+$again = 'Not tested  That this compiler reproduces itself on Windows.'
+if ((Test-Path "$Work\reproduced.txt") -and [IO.File]::ReadAllText("$Work\reproduced.txt") -match "^$exe (\d+)") {
+  $n = $Matches[1]
+  $again = "            On Windows this very blood.exe compiled the same source once more, and again all $n files were the same."
+}
+# Everything in the package that is not Blood's own text or code would need its own licence here.
+$foreign = @(Get-ChildItem $dir -Recurse -File | Where-Object { $_.Name -match '^(clang|lld|llvm|libclang|vcruntime|msvcp|ucrtbase)' })
+if ($foreign) { throw "files of others in the package: $($foreign.Name -join ', ')" }
 [IO.File]::WriteAllText("$PWD\$dir\UNOFFICIAL-BUILD.txt", @"
 UNOFFICIAL BUILD of the Blood compiler $Version for Windows x86-64
 
-This is not a release of the Blood project, and the Blood project has not checked it.
+It is not made, checked or supported by the makers of Blood.
 Please do not report its faults there before they also show with an official build.
 
 Source      https://github.com/anomalyco/blood, tag v$Version, commit $commit, unchanged
 Built by    the scripts windows-compiler.sh and windows-compiler.ps1 of https://github.com/0xCydral/blood-anything
 How         The official Linux release compiled this source to Windows code. Clang made objects from it on Linux.
             They were linked on Windows, and the resulting compiler built its own standard library.
+            You can do the same: docs/llm/windows.md there has the steps.
+Files       SHA256SUMS.txt lists every file of this package.
 blood.exe   SHA-256 $exe
 
 Checked     A compiler rebuilt from this source on Linux wrote the same Windows code as the official release, 279 of 279 files.
-Not tested  That this compiler reproduces itself on Windows.
+$again
 
 Not signed: Windows may warn about it. Blood is early pre-alpha, and its cryptography and TLS are unaudited.
 
@@ -44,6 +54,11 @@ Use         Unpack it anywhere, keep bin and share together, and in PowerShell:
               & `$env:BLOOD new hello
 Licences    Blood is MIT licensed: LICENSE. Notices for code inside it: THIRD-PARTY-NOTICES.md, UNICODE-LICENSE.txt.
 "@)
+$root = (Resolve-Path $dir).Path.Length + 1
+$sums = foreach ($f in Get-ChildItem $dir -Recurse -File | Sort-Object FullName) {
+  '{0}  {1}' -f (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower(), $f.FullName.Substring($root).Replace('\', '/')
+}
+[IO.File]::WriteAllText("$PWD\$dir\SHA256SUMS.txt", (($sums -join "`n") + "`n"))
 $zip = "$PWD\dist\$name.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 & $tar -a -cf $zip -C dist $name
@@ -59,6 +74,11 @@ New-Item -ItemType Directory $try | Out-Null
 & $tar -xf $zip -C $try
 Remove-Item env:BLOOD, env:BLOOD_STD_STORE -ErrorAction SilentlyContinue
 $env:BLOOD_CC = "$Llvm\bin\clang.exe"
+foreach ($line in [IO.File]::ReadAllLines("$try\$name\SHA256SUMS.txt")) {
+  $sum, $file = $line -split '  ', 2
+  if ((Get-FileHash -LiteralPath "$try\$name\$file" -Algorithm SHA256).Hash -ne $sum) { throw "$file is not the file in SHA256SUMS.txt" }
+}
+"every file has its checksum: $(@($sums).Count)"
 $blood = "$try\$name\bin\blood.exe"
 & $blood new "$try\hello" | Out-Null
 Push-Location "$try\hello"
