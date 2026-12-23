@@ -67,4 +67,4 @@ Tested on fresh agents, for ports and for new programs: `docs/llm/evaluation.md`
 ## Working on this repository
 
 `python3 scripts/docs.py check` compiles every example in these pages. After editing a page run `python3 scripts/docs.py make`.
-`cargo test`, and `blood-anything selftest` with a compiler.
+`cargo test`, and `blood-anything selftest` with a compiler. The selftest uses up to 1 GB in the temporary folder and removes it, also what a cancelled run left. Set `TEMP` (`TMPDIR` on Linux) to use another disk.

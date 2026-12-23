@@ -336,6 +336,7 @@ int32_t  blood_cdylib_last_trap(void);
 ```sh
 cargo test                             # the tool's own tests, no Blood compiler needed
 blood-anything selftest                # one honest port and 19 cheats, needs the compiler
+                                       # and up to 1 GB in the temporary folder, removed at the end
 python3 scripts/docs.py check          # compiles every Blood example in the pages for agents, on Linux
 python3 scripts/docs.py make --check   # llms.txt, llms-full.txt and the token counts are up to date
 ```
