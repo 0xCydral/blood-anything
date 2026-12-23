@@ -1,0 +1,112 @@
+namespace csvstat
+
+/// One line per column, tab-separated: name, empty, numbers, min, mean, max.
+/// A missing number is `-`.
+pub fn text_report(cols: [Column]) -> str {
+    let out = ""
+    for col in cols {
+        out.push(text_line(col))
+    }
+    out
+}
+
+/// One JSON object per column, one per line. A missing number is `null`.
+pub fn json_report(cols: [Column]) -> str {
+    let out = ""
+    for col in cols {
+        out.push(json_line(col))
+    }
+    out
+}
+
+fn text_line(col: Column) -> str {
+    let out = col.name.clone()
+    out.push("\t${col.empty}\t${col.numbers}\t")
+    out.push(text_number(col.min_value()))
+    out.push("\t")
+    out.push(text_number(col.mean()))
+    out.push("\t")
+    out.push(text_number(col.max_value()))
+    out.push("\n")
+    out
+}
+
+fn json_line(col: Column) -> str {
+    let out = "{\"name\":"
+    out.push(json_string(col.name))
+    out.push(",\"empty\":${col.empty},\"numbers\":${col.numbers},\"min\":")
+    out.push(json_number(col.min_value()))
+    out.push(",\"mean\":")
+    out.push(json_number(col.mean()))
+    out.push(",\"max\":")
+    out.push(json_number(col.max_value()))
+    out.push("}\n")
+    out
+}
+
+fn text_number(x: Option<f64>) -> str {
+    match x {
+        .Some(v) => "$v"
+        .None => "-"
+    }
+}
+
+/// A JSON number, or `null`. Infinity is not valid JSON, so it is written as `null` too.
+fn json_number(x: Option<f64>) -> str {
+    match x {
+        .Some(v) => {
+            if v.is_finite() {
+                "$v"
+            } else {
+                "null"
+            }
+        }
+        .None => "null"
+    }
+}
+
+/// `s` as a JSON string, with quotes, backslashes and control characters escaped.
+pub fn json_string(s: str) -> str {
+    let out = "\""
+    for c in s.chars() {
+        let q: u32 = c
+        if q == '"' {
+            out.push("\\\"")
+        } else if q == '\\' {
+            out.push("\\\\")
+        } else if q == '\n' {
+            out.push("\\n")
+        } else if q == 13 {
+            out.push("\\r")
+        } else if q == '\t' {
+            out.push("\\t")
+        } else if q < 32 {
+            out.push("\\u00")
+            out.push(std.text.fmt_hex_u64(q.to_u64(), 2))
+        } else {
+            out.push_scalar(q)
+        }
+    }
+    out.push("\"")
+    out
+}
+
+test "text report prints one line per column" {
+    let rows: Vec<Vec<str>> = [["1", "x"], ["", "y"], ["2.5", ""]]
+    let cols = summarize(["n", "t"], rows)
+    assert text_report(cols) == "n\t1\t2\t1.0\t1.75\t2.5\nt\t1\t0\t-\t-\t-\n"
+}
+
+test "json report prints one object per column" {
+    let rows: Vec<Vec<str>> = [["1", "x"], ["", "y"], ["2.5", ""]]
+    let cols = summarize(["n", "t"], rows)
+    let want = "{\"name\":\"n\",\"empty\":1,\"numbers\":2,\"min\":1.0,\"mean\":1.75,\"max\":2.5}\n"
+    want.push("{\"name\":\"t\",\"empty\":1,\"numbers\":0,\"min\":null,\"mean\":null,\"max\":null}\n")
+    assert json_report(cols) == want
+}
+
+test "json strings escape quotes, backslashes and line breaks" {
+    assert json_string("a\"b\\c\nd") == "\"a\\\"b\\\\c\\nd\""
+    assert json_string("tab\there") == "\"tab\\there\""
+    assert json_string("é") == "\"é\""
+}

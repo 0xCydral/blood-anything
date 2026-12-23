@@ -1,0 +1,187 @@
+namespace csvstat
+
+/// One record of the file: the line it starts on (1-based), its cells, and where the
+/// next record starts. A record may span several lines when a quoted cell holds line breaks.
+pub struct Record {
+    pub line: u64,
+    pub cells: Vec<str>,
+    pub next: u64,
+    pub next_line: u64,
+}
+
+/// Why the text is not a table.
+@derive(Copy)
+pub enum CsvError {
+    /// A record has a different number of cells than the header.
+    Row { line: u64, cells: u64, want: u64 },
+    /// A quoted cell starts on `line` and the input ends before it closes.
+    Unclosed { line: u64 },
+}
+
+/// The column names (the first record) and the rows under them.
+pub struct Table {
+    pub names: Vec<str>,
+    pub rows: Vec<Vec<str>>,
+}
+
+/// Reads the whole text as a table. Every row must have as many cells as the header.
+pub fn read_table(text: str, sep: u8) -> Table fails { CsvError } {
+    let records = parse_records(text, sep)?
+    if records.len() == 0 {
+        return Table { names: [], rows: [] }
+    }
+    let names = records[0].cells.clone()
+    let rows: Vec<Vec<str>> = []
+    for i in 1..records.len() {
+        check_width(records[i].line, records[i].cells.len(), names.len())?
+        rows.push(records[i].cells.clone())
+    }
+    Table { names: names, rows: rows }
+}
+
+/// Splits the text into records. A record ends at a line break outside quotes.
+pub fn parse_records(text: str, sep: u8) -> Vec<Record> fails { CsvError } {
+    let bytes: [u8] = text
+    let records: Vec<Record> = []
+    let at: u64 = 0
+    let line: u64 = 1
+    while at < bytes.len() {
+        let rec = parse_record(bytes, at, line, sep)?
+        at = rec.next
+        line = rec.next_line
+        records.push(rec)
+    }
+    records
+}
+
+fn check_width(line: u64, cells: u64, want: u64) fails { CsvError } {
+    if cells != want {
+        fail CsvError.Row { line: line, cells: cells, want: want }
+    }
+}
+
+/// Reads one record that starts at byte `start` of line `line`.
+///
+/// Rules:
+/// - a quoted cell starts with `"` at the beginning of the cell;
+/// - inside quotes, `""` is one `"`, and a single `"` ends the quotes;
+/// - inside quotes, separators and line breaks are kept as text;
+/// - text after the closing quote is added to the cell as it is;
+/// - outside quotes, a `\r` right before `\n` is dropped (CRLF files);
+/// - a `"` that is not at the start of a cell is kept as text.
+fn parse_record(bytes: [u8], start: u64, line: u64, sep: u8) -> Record fails { CsvError } {
+    let cells: Vec<str> = []
+    let field: Vec<u8> = []
+    let in_quotes = false
+    let at = start
+    let now = line
+    while at < bytes.len() {
+        let c = bytes[at]
+        if in_quotes {
+            if c == '"' {
+                if at + 1 < bytes.len() && bytes[at + 1] == '"' {
+                    field.push(c)
+                    at += 2
+                } else {
+                    in_quotes = false
+                    at += 1
+                }
+            } else {
+                if c == '\n' {
+                    now += 1
+                }
+                field.push(c)
+                at += 1
+            }
+        } else if c == '"' && field.len() == 0 {
+            in_quotes = true
+            at += 1
+        } else if c == sep {
+            cells.push(cell_text(field))
+            field.clear()
+            at += 1
+        } else if c == '\n' {
+            now += 1
+            at += 1
+            break
+        } else if c == '\r' && at + 1 < bytes.len() && bytes[at + 1] == '\n' {
+            at += 1
+        } else {
+            field.push(c)
+            at += 1
+        }
+    }
+    if in_quotes {
+        fail CsvError.Unclosed { line: line }
+    }
+    cells.push(cell_text(field))
+    Record { line: line, cells: cells, next: at, next_line: now }
+}
+
+/// The bytes of one cell as text. The input is already UTF-8 and cells are cut only at
+/// ASCII bytes, so nothing is replaced here.
+fn cell_text(bytes: [u8]) -> str {
+    std.text.from_utf8_lossy(bytes)
+}
+
+test "plain cells split on the separator" {
+    let t = read_table("a,b,c\n1,2,3\n", ',')?
+    assert t.names[2] == "c" && t.rows[0][1] == "2"
+}
+
+test "a semicolon can be the separator" {
+    let t = read_table("a;b\n1;2\n", ';')?
+    assert t.names[1] == "b" && t.rows[0][0] == "1"
+}
+
+test "quoted cells keep separators and line breaks" {
+    let t = read_table("name,note\n\"a, b\",\"x\ny\"\n", ',')?
+    assert t.rows[0][0] == "a, b" && t.rows[0][1] == "x\ny"
+}
+
+test "doubled quotes are one quote" {
+    let t = read_table("q\n\"say \"\"hi\"\"\"\n", ',')?
+    assert t.rows[0][0] == "say \"hi\""
+}
+
+test "an empty quoted cell is an empty cell" {
+    let t = read_table("a,b\n\"\",x\n", ',')?
+    assert t.rows[0][0] == "" && t.rows[0][1] == "x"
+}
+
+test "CRLF line ends are not part of the cell" {
+    let t = read_table("a,b\r\n1,2\r\n", ',')?
+    assert t.names[1] == "b" && t.rows[0][1] == "2" && t.rows[0][1].len() == 1
+}
+
+test "a last line without a line end is a row" {
+    let t = read_table("a,b\n1,2", ',')?
+    assert t.rows.len() == 1 && t.rows[0][1] == "2"
+}
+
+test "a blank line is a row with one empty cell" {
+    let t = read_table("a\n\n", ',')?
+    assert t.rows.len() == 1 && t.rows[0][0] == ""
+}
+
+test "no text means no columns" {
+    let t = read_table("", ',')?
+    assert t.names.len() == 0 && t.rows.len() == 0
+}
+
+test "a row with too few cells names its line" {
+    assert (try read_table("a,b\n1,2\n3\n", ',')).err() is .Some(CsvError.Row { line: 3, .. })
+}
+
+test "a row with too many cells is an error" {
+    assert (try read_table("a,b\n1,2,3\n", ',')).is_err()
+}
+
+test "a quote that never closes is an error" {
+    assert (try read_table("a\n\"b\n", ',')).is_err()
+}
+
+test "a quote inside an unquoted cell is text" {
+    let t = read_table("a\nx\"y\n", ',')?
+    assert t.rows[0][0] == "x\"y"
+}

@@ -1,0 +1,121 @@
+namespace csvstat
+
+/// What is known about one column after every row has been read.
+/// `min` and `max` are only meaningful when `numbers` is above 0.
+pub struct Column {
+    pub name: str,
+    pub empty: u64,
+    pub numbers: u64,
+    pub sum: f64,
+    pub min: f64,
+    pub max: f64,
+}
+
+/// The column summaries, in header order.
+pub fn summarize(names: [str], rows: [Vec<str>]) -> Vec<Column> {
+    let cols: Vec<Column> = []
+    for j in 0..names.len() {
+        cols.push(summarize_column(names[j], rows, j))
+    }
+    cols
+}
+
+/// The number in a cell, or `.None`. Only finite decimal numbers count, so `nan`,
+/// `inf` and values too large for f64 are treated as text.
+pub fn number_of(text: str) -> Option<f64> {
+    let parsed = (try std.num.parse_f64(text)).ok()
+    if parsed is .Some(x) {
+        if x.is_finite() {
+            return .Some(x)
+        }
+    }
+    .None
+}
+
+/// The smallest number in the column, or `.None` when it has none.
+pub fn Column.min_value(c: Column) -> Option<f64> {
+    if c.numbers == 0 {
+        return .None
+    }
+    .Some(c.min)
+}
+
+/// The largest number in the column, or `.None` when it has none.
+pub fn Column.max_value(c: Column) -> Option<f64> {
+    if c.numbers == 0 {
+        return .None
+    }
+    .Some(c.max)
+}
+
+/// The mean of the numbers in the column, or `.None` when it has none.
+pub fn Column.mean(c: Column) -> Option<f64> {
+    if c.numbers == 0 {
+        return .None
+    }
+    .Some(c.sum / c.numbers.to_f64())
+}
+
+fn summarize_column(name: str, rows: [Vec<str>], j: u64) -> Column {
+    let col = Column { name: name.clone(), empty: 0, numbers: 0, sum: 0.0, min: 0.0, max: 0.0 }
+    for row in rows {
+        add_cell(mut col, row[j])
+    }
+    col
+}
+
+/// Adds one cell. A cell is empty when it holds nothing but spaces.
+fn add_cell(mut col: Column, cell: str) {
+    let text = cell.trim()
+    if text.len() == 0 {
+        col.empty += 1
+        return
+    }
+    if number_of(text) is .Some(x) {
+        if col.numbers == 0 {
+            col.min = x
+            col.max = x
+        } else {
+            col.min = col.min.min(x)
+            col.max = col.max.max(x)
+        }
+        col.numbers += 1
+        col.sum += x
+    }
+}
+
+test "a number is a finite decimal" {
+    assert (number_of("12.5") ?? 0.0) == 12.5
+    assert (number_of("-3") ?? 0.0) == -3.0
+    assert number_of("12.5").is_some()
+}
+
+test "nan, inf and text are not numbers" {
+    assert number_of("nan").is_none()
+    assert number_of("inf").is_none()
+    assert number_of("1e999").is_none()
+    assert number_of("12 apples").is_none()
+}
+
+test "columns count empty cells and numbers" {
+    let rows: Vec<Vec<str>> = [["1", "x"], ["", "y"], ["2.5", ""]]
+    let cols = summarize(["n", "t"], rows)
+    assert cols[0].empty == 1 && cols[0].numbers == 2
+    assert (cols[0].mean() ?? 0.0) == 1.75
+    assert cols[0].min_value().is_some() && (cols[0].min_value() ?? 0.0) == 1.0
+    assert (cols[0].max_value() ?? 0.0) == 2.5
+    assert cols[1].empty == 1 && cols[1].numbers == 0
+}
+
+test "a column without numbers has no mean" {
+    let rows: Vec<Vec<str>> = [["x"], ["y"]]
+    let cols = summarize(["t"], rows)
+    assert cols[0].mean().is_none()
+    assert cols[0].min_value().is_none() && cols[0].max_value().is_none()
+}
+
+test "spaces around a number are ignored" {
+    let rows: Vec<Vec<str>> = [[" 4 "], ["   "]]
+    let cols = summarize(["n"], rows)
+    assert cols[0].numbers == 1 && cols[0].empty == 1
+}

@@ -1,0 +1,70 @@
+namespace csvstat
+
+/// Runs the command. The exit code is 0 on success, 1 when the input cannot be read or
+/// is not a table, and 2 for a wrong command line.
+pub fn main() -> u8 needs { std.sys.Host } {
+    try {
+        let opts = parse_args(std.os.args())?
+        if opts.help {
+            print_out("${usage_text()}\n")?
+            0
+        } else {
+            let text = read_input(opts.file)?
+            let table = read_table(text, opts.sep)?
+            let cols = summarize(table.names, table.rows)
+            if opts.json {
+                print_out(json_report(cols))?
+            } else {
+                print_out(text_report(cols))?
+            }
+            0
+        }
+    } catch {
+        Usage { message } => {
+            std.sys.Stdio.eprintln("csvstat: $message")
+            std.sys.Stdio.eprintln(usage_text())
+            2
+        }
+        std.sys.IoError { kind, path } => {
+            std.sys.Stdio.eprintln("csvstat: $path: ${kind.message()}")
+            1
+        }
+        std.Malformed { .. } => {
+            std.sys.Stdio.eprintln("csvstat: the input is not UTF-8 text")
+            1
+        }
+        CsvError.Row { line, cells, want } => {
+            std.sys.Stdio.eprintln("csvstat: line $line has $cells cells, expected $want")
+            1
+        }
+        CsvError.Unclosed { line } => {
+            std.sys.Stdio.eprintln("csvstat: line $line: a quoted cell is never closed")
+            1
+        }
+    }
+}
+
+/// Reads the named file, or standard input when there is no name or the name is `-`.
+fn read_input(file: Option<str>) -> str needs { std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    if file is .Some(path) {
+        if path != "-" {
+            return read_file(path)?
+        }
+    }
+    read_stdin()?
+}
+
+fn read_file(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    std.sys.Fs.read_text(path)?
+}
+
+/// Reads standard input to its end. There is no size limit.
+fn read_stdin() -> str needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let data = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+    data.into_str()?
+}
+
+fn print_out(text: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let bytes: [u8] = text
+    std.sys.Stdio.write_out(bytes)?
+}

@@ -1,0 +1,5 @@
+Package {
+    name: "csvstat"
+    version: "0.1.0"
+    entry: "csvstat.main"
+}

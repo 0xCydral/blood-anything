@@ -1,0 +1,95 @@
+namespace csvstat
+
+/// What the command line asks for.
+pub struct Options {
+    pub sep: u8,
+    pub json: bool,
+    pub help: bool,
+    /// The input file. `.None` and `-` both mean standard input.
+    pub file: Option<str>,
+}
+
+/// A command line that cannot be run, with the words to show the user.
+pub struct Usage {
+    pub message: str,
+}
+
+pub fn usage_text() -> str {
+    "usage: csvstat [--sep CHAR] [--json] [FILE]\n  --sep CHAR  column separator, one ASCII character (default ,)\n  --json      one JSON object per column instead of text\n  FILE        input file; standard input when missing or -"
+}
+
+/// Reads the command-line arguments (without the program name).
+pub fn parse_args(args: [str]) -> Options fails { Usage } {
+    let sep: u8 = ','
+    let json = false
+    let help = false
+    let file: Option<str> = .None
+    let i: u64 = 0
+    while i < args.len() {
+        let a = args[i]
+        if a == "--json" {
+            json = true
+        } else if a == "--help" || a == "-h" {
+            help = true
+        } else if a == "--sep" {
+            if i + 1 >= args.len() {
+                fail Usage { message: "--sep needs a character" }
+            }
+            sep = one_byte(args[i + 1])?
+            i += 1
+        } else if a.starts_with("-") && a != "-" {
+            fail Usage { message: "unknown option $a" }
+        } else {
+            if file.is_some() {
+                fail Usage { message: "only one FILE can be given" }
+            }
+            file = .Some(a.clone())
+        }
+        i += 1
+    }
+    Options { sep: sep, json: json, help: help, file: file }
+}
+
+/// The separator: exactly one ASCII character that is not a quote or a line break.
+fn one_byte(s: str) -> u8 fails { Usage } {
+    if s.len() != 1 {
+        fail Usage { message: "--sep takes one ASCII character" }
+    }
+    let b = s.byte(0)
+    if b == '"' || b == '\n' || b == '\r' {
+        fail Usage { message: "--sep cannot be a quote or a line break" }
+    }
+    b
+}
+
+test "no arguments read standard input with commas" {
+    let o = parse_args([])?
+    assert o.sep == ',' && !o.json && o.file.is_none()
+}
+
+test "all options and a file name" {
+    let o = parse_args(["--sep", ";", "--json", "data.csv"])?
+    assert o.sep == ';' && o.json && (o.file ?? "") == "data.csv"
+}
+
+test "a dash is standard input" {
+    let o = parse_args(["-"])?
+    assert (o.file ?? "") == "-"
+}
+
+test "a missing separator value is a usage error" {
+    assert (try parse_args(["--sep"])).is_err()
+}
+
+test "a separator must be one character" {
+    assert (try parse_args(["--sep", "ab"])).is_err()
+    assert (try parse_args(["--sep", "é"])).is_err()
+}
+
+test "two file names are a usage error" {
+    assert (try parse_args(["a.csv", "b.csv"])).is_err()
+}
+
+test "an unknown option is a usage error" {
+    assert (try parse_args(["--nope"])).is_err()
+}

@@ -9,6 +9,7 @@ There are no release packages so far: every version is built from source.
 ### Added
 
 - Skill `blood`: write, build, test and debug anything new in Blood, a program or a library. It works without the tool.
+- Example `csvstat`: a new command-line program with options, standard input and JSON output.
 - Example `closest`: a new library, called from Python and, through WebAssembly, from Node.js. The page `embedding` says how.
 - Contributing guide, security and privacy pages, and forms for issues.
 
