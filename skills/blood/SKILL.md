@@ -159,7 +159,7 @@ def mean(xs):
     return out[0] if ok else None
 ```
 
-Node and browsers: `blood build stats --target wasm32-unknown-unknown --emit cdylib -o stats.wasm`. It needs LLVM 21's `wasm-ld`, named by `BLOOD_WASM_LD`. A trap throws there. The page `embedding` has the caller.
+Node and browsers: `blood build stats --target wasm32-unknown-unknown --emit cdylib -o stats.wasm`. It needs LLVM 19 or newer, and `wasm-ld` on PATH or named by `BLOOD_WASM_LD`. A trap throws there. The page `embedding` has the caller.
 
 ## Dangers
 

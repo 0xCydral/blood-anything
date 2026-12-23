@@ -11,6 +11,7 @@ There are no release packages so far: every version is built from source.
 - Skill `blood`: write, build, test and debug anything new in Blood, a program or a library. It works without the tool.
 - Example `csvstat`: a new command-line program with options, standard input and JSON output.
 - Example `closest`: a new library, called from Python and, through WebAssembly, from Node.js. The page `embedding` says how.
+- Checks run on every push.
 - Contributing guide, security and privacy pages, and forms for issues.
 
 ### Changed
@@ -20,6 +21,7 @@ There are no release packages so far: every version is built from source.
 
 ### Fixed
 
+- The first answer of a program may take its start-up time longer, so a busy machine is no longer taken for an endless loop.
 - `scripts/cloud.sh setup` could stop without a message, and the proof then ran an older build.
 
 ## 0.2.0, 2026-12-22

@@ -5,7 +5,7 @@ A library for other languages, written for this repository by an agent that had 
 ```sh
 blood test
 blood build closest --emit cdylib -o libclosest.so                                      # Windows: closest.dll
-blood build closest --target wasm32-unknown-unknown --emit cdylib -o closest.wasm       # needs wasm-ld of LLVM 21
+blood build closest --target wasm32-unknown-unknown --emit cdylib -o closest.wasm       # needs LLVM 19 or newer, with wasm-ld
 python3 closest.py
 node closest.mjs
 python3 compare.py                        # both callers against a plain Python version, on 4,000 random cases

@@ -134,7 +134,7 @@ The same exports, one file, nothing to install. `examples/closest` is complete: 
 blood build closest --target wasm32-unknown-unknown --emit cdylib -o closest.wasm
 ```
 
-It needs `wasm-ld`, which comes with LLVM. `BLOOD_WASM_LD` names it when it is not on PATH; setting `BLOOD_CC` is not enough. Clang 21 works, and **Clang 18 fails** ("expected type" at `getelementptr nuw`). Others were not tested.
+It needs `wasm-ld`, which comes with LLVM. `BLOOD_WASM_LD` names it when it is not on PATH; setting `BLOOD_CC` is not enough. Clang 19, 20 and 21 work, and **Clang 18 fails** ("expected type" at `getelementptr nuw`), although it is enough for everything else.
 
 ```js
 const module = new WebAssembly.Module(readFileSync("closest.wasm"));
