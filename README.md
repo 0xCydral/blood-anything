@@ -458,6 +458,12 @@ The diagrams and the layouts of the banner are drawn by [`scripts/pictures.py`](
 - A Windows report from `gate --bundle` trusts that `blood check` and `blood test` passed on Linux, and says so.
 - Speed is measured on your machine at that moment. A busy machine gives other numbers.
 
+### Planned for 0.3.1
+
+- **Say when a port's recording is weak.** For new code the gate plants mistakes to see whether the examples notice them. For ports it does not. In an early test on the example `basket`, six planted mistakes sat in lines that none of its 509 recorded inputs tests, such as a discount code with a letter in its number. The gate also tries fresh inputs, but its PASS doesn't tell you about such lines. 0.3.1 closes the gaps in `basket` and adds a note for ports.
+- **Excuse a missed mistake with a reason.** Sometimes two answers to an input are both right. Today an example has to settle which one counts. 0.3.1 may accept a written reason for a few of them, and list it in the report.
+- **A script for maintainers** that tries a new version of Blood.
+
 ### Credits and licenses
 
 blood-anything is MIT licensed. See [LICENSE](LICENSE). The method follows [rust-anything](https://github.com/erkamyaman/rust-anything) and [rattle-anything](https://github.com/fatihuzuntas/rattle-anything), both MIT. No code was copied from them.
