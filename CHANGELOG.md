@@ -29,6 +29,7 @@ What changed for people and agents who use blood-anything. Newest first. The ver
 
 - The selftest and every build need far less disk: the compiler's cache is removed after each build, and what a cancelled selftest left behind is removed at the next start.
 - The first answer of a program may take its start-up time longer, so a busy machine is no longer taken for an endless loop.
+- On Windows, a file that another program still holds after a run, such as a virus scanner, is read again, and the report says so. A different answer is never tried again.
 - `scripts/cloud.sh setup` could stop without a message, and the proof then ran an older build.
 
 ## 0.2.0, 2026-12-22

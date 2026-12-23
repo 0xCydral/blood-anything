@@ -451,6 +451,7 @@ The diagrams and the layouts of the banner are drawn by [`scripts/pictures.py`](
 - A port or a new library is one pure function at a time. Files, the clock, random numbers and shared state stay outside.
 - A new program under the gate has no network, no clock and starts no other program. Without the gate Blood can do more: [new.md](docs/llm/new.md).
 - New code has no bundle: it is checked on the system where it is built. Its speed is not checked.
+- A `package.lock` that holds Blood's own package `http` fits one system only. The one in `examples/linkcheck` is from Linux, so on Windows run `blood pkg lock` there once.
 - An agent that breaks its finished code, locks the examples and repairs it again gets past the lock. The history in Git shows it, the tool does not.
 - Packing lists and text for a call can cost more than the function. An export of your own with plain numbers avoids that, and `gate` does not check such an export.
 - On Linux x86-64 the port runs with files, network and starting programs blocked by the kernel. On Windows it does not.
