@@ -44,6 +44,18 @@ BLOOD_CC=$t/none run 0; has "CLANG IS MISSING"; ok "says that Clang is missing"
 BLOOD_CC=$t/fake/old-clang run 0; has "CLANG IS TOO OLD: this is 14"; ok "says that Clang is too old"
 run 0 uninstall; [ ! -e "$home" ] && [ ! -L "$bin/blood-anything" ] && [ -x "$BLOOD" ] || fail "uninstall left something, or took too much"; ok "uninstalls only its own files"
 run 0 uninstall; has "nothing of this script"; ok "uninstalls twice without harm"
+# Two installations. The command that the script prints for the second is run later, when nothing is set any more.
+run 0; own=$t/own/tool
+BLOOD_ANYTHING_HOME=$own BLOOD_ANYTHING_BIN=$t/own/links run 0
+printed=$(sed -n 's/^Remove it: //p' "$t/out"); (cd / && sh -c "$printed") > "$t/out" 2>&1 || fail "the printed command stopped"
+[ ! -e "$own" ] && [ ! -L "$t/own/links/blood-anything" ] || fail "the printed command left something of its own installation"
+"$bin/blood-anything" help > /dev/null || fail "the printed command removed another installation"
+ok "the printed command removes its own installation and no other"
+echo mine > "$home/notes"; mkdir "$home/bin/more"; echo mine > "$home/bin/more/file"
+run 0 uninstall; has "not from this script"; has notes
+[ "$(cat "$home/notes" "$home/bin/more/file")" = "mine
+mine" ] && [ ! -e "$home/bin/blood-anything" ] && [ ! -e "$home/version" ] || fail "uninstall deleted a file it did not make, or left its own"
+rm -r "$home"; ok "uninstall leaves files of others in its folder"
 mkdir -p "$home"; echo mine > "$home/file"; run 1; has "not from this script"; run 0 uninstall; [ -f "$home/file" ] || fail "it deleted a file it did not make"; rm -r "$home"; ok "leaves a folder of others alone"
 echo mine > "$bin/blood-anything"; run 0; has "not from this script"; [ "$(cat "$bin/blood-anything")" = mine ] || fail "it replaced a file it did not make"; run 0 uninstall; [ -f "$bin/blood-anything" ] || fail "uninstall deleted a file it did not make"; rm "$bin/blood-anything"; ok "leaves a program of others alone"
 sed -i 's/^./0/; s/^\(.\)./\10/' "$t/www/v$ver/SHA256SUMS.txt"; run 1; has "SHA-256"; [ ! -e "$home/bin/blood-anything" ] || fail "it installed a file with a wrong checksum"; ok "refuses a wrong checksum"
@@ -61,5 +73,7 @@ blood --version
 blood-anything doctor
 cp -r examples/isqrt "$t/isqrt"; blood-anything -C "$t/isqrt" gate | tail -1 | tee "$t/out"; has PASS
 run 0; has "kept      Blood 0.0.19"
-run 0 uninstall; [ ! -e "$home" ] || fail "uninstall left something"
+echo mine > "$home/blood-0.0.19/notes"
+run 0 uninstall; [ "$(find "$home" -type f)" = "$home/blood-0.0.19/notes" ] || fail "uninstall left something of the compiler, or took a file of others: $(find "$home" | head)"
+rm -r "$home"
 ok "the real thing: compiler fetched, gate passed, all removed"

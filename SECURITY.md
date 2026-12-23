@@ -9,7 +9,7 @@ Say what an attacker controls, what happens, and how to repeat it. This is a sma
 ## What to know before you run it
 
 - **A project folder is code.** `record`, `diff`, `fuzz`, `bench` and `gate` start the program named under `"original"` in `blood-anything.json`, with your rights. Read a project from someone else first.
-- **The port is held back on Linux x86-64 only.** There the kernel stops it from opening files, using the network and starting programs. On Windows it has your rights.
+- **Only a port or a library is held back, and only on Linux x86-64.** There the kernel stops it from opening files, using the network and starting programs while it is checked. It can still delete or rename files. A new program always runs with your rights, and on Windows so does everything.
 - **A `PASS` is about answers, not about safety.** It does not say that a port is free of harm.
 - **Blood itself is an early pre-alpha.** Its makers say that its cryptography and TLS are unaudited and not for production.
 

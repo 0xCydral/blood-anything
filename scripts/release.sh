@@ -14,6 +14,8 @@ esac
 name=blood-anything-$ver-$host
 rm -rf "dist/$name"; mkdir -p "dist/$name/docs"
 cp "${CARGO_TARGET_DIR:-target}/release/blood-anything$exe" LICENSE THIRD-PARTY-NOTICES.md CHANGELOG.md AGENTS.md "dist/$name/"
+# The notices of Rust's standard library come with the compiler that built this program.
+cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "dist/$name/COPYRIGHT-rust-library.html"
 cp -r docs/llm "dist/$name/docs/"; cp -r skills "dist/$name/"
 "dist/$name/blood-anything$exe" help > /dev/null
 cd dist

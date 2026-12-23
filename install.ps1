@@ -5,6 +5,7 @@
 #   powershell -ExecutionPolicy RemoteSigned -File install.ps1 uninstall
 #
 # Everything goes into BLOOD_ANYTHING_HOME (%LOCALAPPDATA%\Programs\blood-anything), with a copy of this file for removing it.
+# That copy always means its own folder. Uninstall deletes only what the script put there.
 # It changes no PATH and no setting: it prints the lines that do. Blood itself has no Windows release, so the script looks
 # for a compiler and says how to get one.
 param([string]$Action = 'install')
@@ -15,8 +16,11 @@ $Version = '0.3.0'
 $Repo = 'https://github.com/0xCydral/blood-anything'
 $Releases = if ($env:BLOOD_ANYTHING_RELEASES) { $env:BLOOD_ANYTHING_RELEASES } else { "$Repo/releases/download" }
 $BloodVersion = '0.0.19'
-$Dir = if ($env:BLOOD_ANYTHING_HOME) { $env:BLOOD_ANYTHING_HOME } else { "$env:LOCALAPPDATA\Programs\blood-anything" }
 $Mark = 'installed-by-install.ps1'
+# An installed copy means its own folder, whatever is set.
+$Dir = if (Test-Path -LiteralPath "$PSScriptRoot\$Mark") { $PSScriptRoot }
+  elseif ($env:BLOOD_ANYTHING_HOME) { $env:BLOOD_ANYTHING_HOME }
+  else { "$env:LOCALAPPDATA\Programs\blood-anything" }
 $Exe = "$Dir\bin\blood-anything.exe"
 if (-not [IO.Path]::IsPathRooted($Dir)) { throw 'BLOOD_ANYTHING_HOME must be an absolute path.' }
 
@@ -49,7 +53,7 @@ function Find-Clang {
 }
 
 function Install-Tool([string]$Temp) {
-  if ((Test-Path $Exe) -and (Test-Path "$Dir\version") -and ([IO.File]::ReadAllText("$Dir\version").Trim() -eq $Version)) {
+  if ((Test-Path $Exe) -and (Test-Path -LiteralPath "$Dir\version") -and ([IO.File]::ReadAllText("$Dir\version").Trim() -eq $Version)) {
     Write-Host "kept      blood-anything $Version"; return
   }
   $name = "blood-anything-$Version-windows-x86_64"
@@ -87,24 +91,35 @@ function Install-Tool([string]$Temp) {
   Write-Host "installed blood-anything ($now)"
 }
 
+function Remove-IfEmpty([string]$Folder) {
+  if ((Test-Path -LiteralPath $Folder) -and -not (Get-ChildItem -LiteralPath $Folder -Force | Select-Object -First 1)) { Remove-Item -LiteralPath $Folder -Force }
+}
+
 if ($Action -eq 'uninstall') {
-  if (-not (Test-Path "$Dir\$Mark")) { Write-Host "Nothing of this script in $Dir"; return }
-  Remove-Item -LiteralPath $Dir -Recurse -Force
-  Write-Host "removed   $Dir"
+  if (-not (Test-Path -LiteralPath "$Dir\$Mark")) { Write-Host "Nothing of this script in $Dir"; return }
+  Get-ChildItem -LiteralPath $Dir -Directory | Where-Object { $_.Name -match '^tmp-install-\d+$' } | Remove-Item -Recurse -Force
+  foreach ($f in 'bin\blood-anything.exe', 'cargo\bin\blood-anything.exe', 'cargo\.crates.toml', 'cargo\.crates2.json', 'version', 'install.ps1', $Mark) {
+    if (Test-Path -LiteralPath "$Dir\$f") { Remove-Item -LiteralPath "$Dir\$f" -Force }
+  }
+  foreach ($d in 'bin', 'cargo\bin', 'cargo', '') { Remove-IfEmpty "$Dir\$d".TrimEnd('\') }
+  if (Test-Path -LiteralPath $Dir) {
+    Write-Host "kept      $Dir, because these are not from this script:"
+    Get-ChildItem -LiteralPath $Dir -Force | ForEach-Object { Write-Host "            $($_.Name)" }
+  } else { Write-Host "removed   $Dir" }
   Write-Host 'Your own projects, Blood and Clang are untouched. If you added the folder to PATH or set BLOOD and BLOOD_CC, take that out yourself.'
   return
 }
 if ($Action -ne 'install') { throw "Unknown word '$Action'. Use nothing, or uninstall." }
 
 if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64' -and $env:PROCESSOR_ARCHITEW6432 -ne 'AMD64') { throw 'This script is for Windows on x86-64.' }
-if ((Test-Path $Dir) -and -not (Test-Path "$Dir\$Mark") -and (Get-ChildItem -LiteralPath $Dir -Force | Select-Object -First 1)) {
+if ((Test-Path -LiteralPath $Dir) -and -not (Test-Path -LiteralPath "$Dir\$Mark") -and (Get-ChildItem -LiteralPath $Dir -Force | Select-Object -First 1)) {
   throw "$Dir exists and is not from this script. Set BLOOD_ANYTHING_HOME to another folder."
 }
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 New-Item -ItemType Directory -Force $Dir | Out-Null
 [IO.File]::WriteAllText("$Dir\$Mark", "Made by install.ps1 of $Repo`n")
 if ($PSCommandPath -ne "$Dir\install.ps1") { Copy-Item -LiteralPath $PSCommandPath "$Dir\install.ps1" -Force }
-$temp = "$Dir\tmp-$PID"
+$temp = "$Dir\tmp-install-$PID"
 New-Item -ItemType Directory -Force $temp | Out-Null
 try { Install-Tool $temp } finally { Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue }
 

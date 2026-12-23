@@ -51,6 +51,19 @@ try {
   $nothing.BLOOD_CC = "$t\fake\old.cmd"; Run 0 $nothing; Has 'CLANG IS TOO OLD: this is 14'; 'ok    says that Clang is too old'
   Run 0 @{} 'uninstall' "$dir\install.ps1"; if ((Test-Path $dir) -or -not (Test-Path "$t\fake\blood.cmd")) { Fail 'uninstall left something, or took too much' }; 'ok    uninstalls only its own files, with its own copy'
   Run 0 @{} 'uninstall'; Has 'Nothing of this script'; 'ok    uninstalls twice without harm'
+  # Two installations. The copy that the script names for the second is run later, when no folder is set any more.
+  $default = @{ BLOOD_ANYTHING_HOME = ''; LOCALAPPDATA = "$t\profile" }; $first = "$t\profile\Programs\blood-anything"
+  Run 0 $default; Run 0
+  $printed = [regex]::Match($script:out, '-File "([^"]+)" uninstall').Groups[1].Value
+  Run 0 $default 'uninstall' $printed
+  if (Test-Path $dir) { Fail 'the printed command left its own installation' }
+  if (-not (Test-Path "$first\bin\blood-anything.exe")) { Fail 'the printed command removed another installation' }
+  'ok    the printed command removes its own installation and no other'
+  New-Item -ItemType Directory "$first\bin\more" | Out-Null; [IO.File]::WriteAllText("$first\notes", 'mine'); [IO.File]::WriteAllText("$first\bin\more\file", 'mine')
+  Run 0 $default 'uninstall'; Has 'not from this script'; Has 'notes'
+  if (-not (Test-Path "$first\notes") -or -not (Test-Path "$first\bin\more\file")) { Fail 'uninstall deleted a file it did not make' }
+  if ((Test-Path "$first\bin\blood-anything.exe") -or (Test-Path "$first\version")) { Fail 'uninstall left its own files' }
+  Remove-Item -LiteralPath $first -Recurse -Force; 'ok    uninstall leaves files of others in its folder'
   New-Item -ItemType Directory $dir | Out-Null; [IO.File]::WriteAllText("$dir\file", 'mine')
   Run 1; Has 'not from this script'; Run 0 @{} 'uninstall'; if (-not (Test-Path "$dir\file")) { Fail 'it deleted a file it did not make' }
   Remove-Item -Recurse $dir; 'ok    leaves a folder of others alone'

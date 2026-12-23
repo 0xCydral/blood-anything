@@ -34,6 +34,9 @@ jobs:
           grep -qx "VERSION=$version" install.sh
           grep -q "Version = '$version'" install.ps1
           grep -q "^## $version, " CHANGELOG.md
+      - name: Every linked crate has its licence notice
+        if: runner.os == 'Linux'
+        run: python3 scripts/notices.py --check
       - name: Tests
         run: cargo test --release --locked
       - name: Build and pack
