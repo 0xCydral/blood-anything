@@ -353,7 +353,7 @@ After an overflow or a bad index, Blood stops the call and returns 0, which look
 <details>
 <summary><b>What leaves my machine?</b></summary>
 
-The tool has no network code. It runs your original and the Blood compiler. It writes into the folders you name, and `selftest` into a temporary folder that it removes. On Linux a port or a library is checked in a process that can't open files, use the network or start programs. It could still delete or rename files. A new program, and everything on Windows, runs with your rights. The coding agent you use has its own rules about what it sends.
+The tool has no network code. It runs your original and the Blood compiler. It writes into the folders you name, and `selftest` into a temporary folder that it removes. The Blood compiler may leave a folder of empty lock files in the system's temporary folder. On Linux a port or a library is checked in a process that can't open files, use the network or start programs. It could still delete or rename files. A new program, and everything on Windows, runs with your rights. The coding agent you use has its own rules about what it sends.
 
 </details>
 
@@ -444,7 +444,8 @@ int32_t  blood_cdylib_last_trap(void);
 - That the port is equal for every input. It is testing, not a proof. Each report lists what it did not test.
 - That the original is right. The port copies its mistakes.
 - That new code does what you wanted. It does what `examples.jsonl` and `rules.blood` say, and no tool knows whether they say the right thing. Read them.
-- That there is no cheat of a kind `selftest` does not plant. It plants 39, for example a copied answer table, an edited recording, a rule that always says yes and a crash on one rare value.
+- That every special input was asked about. A PASS can miss a wrong answer for one kind of input, such as two equal numbers, when no example has it and the rules allow it.
+- That there is no cheat of a kind `selftest` does not plant. It plants 46, for example a copied answer table, an edited recording, a rule that always says yes and a crash on one rare value.
 - That a rare value is found when it is not written in the source. Numbers in the code are always tried, others only by chance. It happened in our own test: two ports passed although they took the character `Ⅳ` for a letter and the original did not. The tool now tries that character and refuses both, but it can't try every one.
 - That your whole program gets faster. The time is for the function, called from Rust.
 - Anything about the original's own time. It is measured by the original's clock and only checked against the wall clock.
