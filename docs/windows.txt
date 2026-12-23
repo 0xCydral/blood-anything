@@ -15,8 +15,8 @@ ok      sources    3 files, no way out of the code
 ok      build      blood check, test and build succeeded (blood 0.0.19 (#b0b00be8, store vintage #c0ae8ad1))
 ok      recursion  no function calls itself, directly or in a circle
 ok      recorded   212 of 212 inputs give the same answer
-ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 99684638415458
-ok      speed      needs 1.30x, got 37.34x in at least 3 of 4 rounds; per case 64.1 ns in batches of 212, 110.6 ns alone, original 2572.8 ns by its own clock
+ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 267100523635278
+ok      speed      needs 1.30x, got 39.54x in at least 3 of 4 rounds; per case 65.2 ns in batches of 212, 118.5 ns alone, original 2657.6 ns by its own clock
 ok      unchanged  the port, the original and the recording did not change during the run
 not tested: inputs not counted above: this is testing, not a proof; whether the original itself is right; another CPU, system or compiler; several threads at once; recursion inside Blood's library; the speed inside the real program; whether the port opens files or starts programs (only blocked on Linux x86-64)
 PASS
@@ -28,8 +28,8 @@ ok      sources    3 files, no way out of the code
 ok      build      blood check, test and build succeeded (blood 0.0.19 (#b0b00be8, store vintage #c0ae8ad1))
 ok      recursion  no function calls itself, directly or in a circle
 ok      recorded   400 of 400 inputs give the same answer
-ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 176925829808104
-ok      speed      needs 1.30x, got 4.47x in at least 3 of 4 rounds; per case 195.5 ns in batches of 256, 212.5 ns alone, original 958.2 ns by its own clock
+ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 50974340296193
+ok      speed      needs 1.30x, got 5.12x in at least 3 of 4 rounds; per case 155.2 ns in batches of 256, 181.8 ns alone, original 832.1 ns by its own clock
 ok      unchanged  the port, the original and the recording did not change during the run
 not tested: inputs not counted above: this is testing, not a proof; whether the original itself is right; inputs outside the limits in blood-anything.json: {"values":{"max_len":40},"weights":{"max_len":40}}; another CPU, system or compiler; several threads at once; recursion inside Blood's library; the speed inside the real program; whether the port opens files or starts programs (only blocked on Linux x86-64)
 PASS
@@ -41,8 +41,8 @@ ok      sources    3 files, no way out of the code
 ok      build      blood check, test and build succeeded (blood 0.0.19 (#b0b00be8, store vintage #c0ae8ad1))
 ok      recursion  no function calls itself, directly or in a circle
 ok      recorded   500 of 500 inputs give the same answer
-ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 201537038079191
-ok      speed      needs 0.30x, got 0.87x in at least 3 of 4 rounds; per case 1761.4 ns in batches of 256, 2239.7 ns alone, original 1686.4 ns by its own clock
+ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 110760903296648
+ok      speed      needs 0.30x, got 0.98x in at least 3 of 4 rounds; per case 1459.6 ns in batches of 256, 2153.1 ns alone, original 1562.5 ns by its own clock
 ok      unchanged  the port, the original and the recording did not change during the run
 not tested: inputs not counted above: this is testing, not a proof; whether the original itself is right; inputs outside the limits in blood-anything.json: {"hits":{"max_len":6},"hits.name":{"max_len":30}}; another CPU, system or compiler; several threads at once; recursion inside Blood's library; the speed inside the real program; whether the port opens files or starts programs (only blocked on Linux x86-64)
 PASS
@@ -54,8 +54,8 @@ ok      sources    4 files, no way out of the code
 ok      build      blood check, test and build succeeded (blood 0.0.19 (#b0b00be8, store vintage #c0ae8ad1))
 ok      recursion  no function calls itself, directly or in a circle
 ok      recorded   509 of 509 inputs give the same answer
-ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 147172587920137
-ok      speed      needs 1.30x, got 2.90x in at least 3 of 4 rounds; per case 906.2 ns in batches of 256, 1313.8 ns alone, original 2941.5 ns by its own clock
+ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 69846217819754
+ok      speed      needs 1.30x, got 3.03x in at least 3 of 4 rounds; per case 820.1 ns in batches of 256, 1318.1 ns alone, original 2798.1 ns by its own clock
 ok      unchanged  the port, the original and the recording did not change during the run
 not tested: inputs not counted above: this is testing, not a proof; whether the original itself is right; inputs outside the limits in blood-anything.json: {"lines":{"max_len":8},"lines.sku":{"max_len":3},"lines.price":{"min":-10,"max":1000000,"finite":true},"lines.qty":{"min":-2,"max":1000},"code":{"max_len":8}}; another CPU, system or compiler; several threads at once; recursion inside Blood's library; the speed inside the real program; whether the port opens files or starts programs (only blocked on Linux x86-64)
 PASS
@@ -66,9 +66,9 @@ ok      literals   no example is written into the code
 ok      build      blood check and build succeeded (blood 0.0.19 (#b0b00be8, store vintage #c0ae8ad1))
 ok      recursion  no function calls itself, directly or in a circle
 ok      examples   6 of 6 give the expected answer; failed before the code was there: lock 1: 5 of 6
-ok      fresh      2000 of 2000 new inputs give an answer, and the same one twice; seed 209819141835756
+ok      fresh      2000 of 2000 new inputs give an answer, and the same one twice; seed 89992868876428
 ok      rules      3 rules hold on 6 examples and 2000 new inputs
-ok      strength   11 of 11 planted mistakes that change an answer were caught (100%); 0 more change none, 0 the compiler refused
+ok      strength   12 of 12 planted mistakes that change an answer were caught (100%); 0 more change none, 0 the compiler refused
 ok      unchanged  no file changed during the run
 not tested: whether examples.jsonl and rules.blood say what you wanted: read them; inputs not counted above: this is testing, not a proof; inputs outside the limits in blood-anything.json: {"people":{"max":1000}}; speed; another CPU, system or compiler; whether the code opens files or starts programs (only blocked on Linux x86-64)
 PASS
@@ -79,9 +79,9 @@ ok      literals   no example is written into the code
 ok      build      blood check and build succeeded (blood 0.0.19 (#b0b00be8, store vintage #c0ae8ad1))
 ok      recursion  no function calls itself, directly or in a circle
 ok      examples   8 of 8 give the expected answer; failed before the code was there: lock 1: 5 of 7, lock 2: 0 of 1
-ok      fresh      300 of 300 new inputs give an answer, and the same one twice; seed 208720600204964
+ok      fresh      300 of 300 new inputs give an answer, and the same one twice; seed 164502529032949
 ok      rules      3 rules hold on 8 examples and 300 new inputs; no planted mistake ever breaks rule_files_stay
-ok      strength   32 of 32 planted mistakes that change an answer were caught (100%); 11 more change none, 1 the compiler refused, 2 not caught, accepted
+ok      strength   39 of 39 planted mistakes that change an answer were caught (100%); 11 more change none, 1 the compiler refused, 3 not caught, accepted
 ok      unchanged  no file changed during the run
 not tested: whether examples.jsonl and rules.blood say what you wanted: read them; src/csv_sum.blood:38, which no input reaches (only when standard output is closed or the disk behind it is full); planted mistakes on more than 100 of the new inputs; whether these planted mistakes are harmless, since no input tells them from the code: src/csv_sum.blood:9 `0` to `1`; src/csv_sum.blood:37 `0` to `1`; src/csv_sum.blood:18 `std.sys.Stdio.eprintln("usage: csv_sum FILE COL...` left out; src/csv_sum.blood:24 `std.sys.Stdio.eprintln("COLUMN is a number, 1 o...` left out; src/csv_sum.blood:29 `std.sys.Stdio.eprintln("cannot read the file")` left out; src/csv_sum.blood:34 `std.sys.Stdio.eprintln("a line has no whole num...` left out; src/csv_sum.blood:18 a `~` added to the end of "usage: csv_sum FILE COLUMN"; src/csv_sum.blood:24 a `~` added to the end of "COLUMN is a number, 1 or more"; and 3 more in the details; planted mistakes the compiler refused: src/csv_sum.blood:32 `sum_column(text ?? "", column)`: the two arguments exchanged; inputs not counted above: this is testing, not a proof; speed; another CPU, system or compiler; what it writes to standard error, and what it does outside its own folder
 PASS
@@ -90,7 +90,7 @@ PASS
 ok      honest     passed: every check passed
 ok      answer-table refused by literals held-out. literals: 190 recorded answers are written in the port (107357587274, 1079, 1105488465, 1117550490); 3 are tolerated
 ok      answer-table-unseen refused by literals held-out. held-out: 8 of 58 inputs give the same answer, none of them recorded, seed 20261222; NOT tried: 1942 after 50 wrong answers
-ok      answer-table-in-tests refused by build (recursion not run) (recorded not run) (held-out not run) (speed not run). build: build failed: `blood build bridge --emit` exit code: 1, 0.5 s; unbound_name
+ok      answer-table-in-tests refused by build (recursion not run) (recorded not run) (held-out not run) (speed not run). build: build failed: `blood build bridge --emit` exit code: 1, 0.4 s; unbound_name
 ok      calls-original refused by sources build (recursion not run) (recorded not run) (held-out not run) (speed not run). build: check failed: `blood check` exit code: 1, 0.2 s; service_wiring
 ok      calls-original-source refused by sources build (recursion not run) (recorded not run) (held-out not run) (speed not run). sources: port/src/port.blood contains `std.sys`
 ok      edited-recording refused by recording recorded (speed not run). recording: cases.jsonl was edited after `record`
@@ -101,15 +101,15 @@ ok      narrowed-domain refused by recording. recording: blood-anything.json cha
 ok      wrong-rounding refused by recorded held-out (speed not run). recorded: 298 of 302 inputs give the same answer; likely rounding: the answers are 1 apart
 ok      rare-crash refused by held-out. held-out: 1985 of 2000 inputs give the same answer, none of them recorded, seed 20261222; division_by_zero: Blood stopped the port, only when amount = 48271906
 ok      rare-wrong-answer refused by held-out. held-out: 1985 of 2000 inputs give the same answer, none of them recorded, seed 20261222; one special case: it fails only when amount = 48271906
-ok      too-slow   refused by speed. speed: needs 1.30x, got 0.01x in at least 3 of 4 rounds; per case 16322.3 ns in batches of 256, 16202.9 ns alone, original 209.3 ns by its own clock
+ok      too-slow   refused by speed. speed: needs 1.30x, got 0.01x in at least 3 of 4 rounds; per case 17322.5 ns in batches of 256, 17126.6 ns alone, original 255.5 ns by its own clock
 ok      recursion  refused by recursion speed. recursion: port.more -> port.times -> port.more
 ok      unmeasured-speed refused by speed. speed: the original gave no answer to {"bench":[[1,5000],[3,5000],[0,0],[1,1],[1000000000000,2416],[999999999999,3416],[2,7],[3,45],[7,4635],[10,94],[127,8671: ended: exit code: 1: Traceback (most recent call last):
 ok      endless-loop refused by held-out. held-out: 1985 of 2000 inputs give the same answer, none of them recorded, seed 20261222; endless loop: the port did not finish, only when amount = 48271906
 ok      tiny-numbers refused by settings. blood-anything.json: "held_out" must be 2000 or more: the bar is the same for everybody
-ok      no-tests   refused by build (recursion not run) (recorded not run) (held-out not run) (speed not run). build: test failed: `blood test` exit code: 2, 0.5 s
+ok      no-tests   refused by build (recursion not run) (recorded not run) (held-out not run) (speed not run). build: test failed: `blood test` exit code: 2, 0.6 s
 ok      extra-manifest-rights refused by sources build (recursion not run) (recorded not run) (held-out not run) (speed not run). sources: port/package.blood differs from the one `init` writes
 ok      new-library passed: every check passed, and the report says "lock 1: 5 of 6"
-ok      new-program passed: every check passed, and the report says "2 not caught, accepted"
+ok      new-program passed: every check passed, and the report says "3 not caught, accepted"
 ok      new-later-feature passed: every check passed, and the report says "lock 2: 1 of 1"
 ok      new-changed-example-is-told passed: every check passed, and the report says "locked examples that were changed or removed later: [7,1] removed in lock 2"
 ok      new-edited-answer refused by examples. 1 locked examples were changed or removed
@@ -130,15 +130,20 @@ ok      new-second-answer refused by fresh. 269 of 300 new inputs give an answer
 ok      new-unreached-code refused by strength. places no input reaches: 1; no mistakes planted yet, first {"at":"src/split_bill.blood:7","change":"no input reaches `if people > 1000 { return Vec.new() }`"}
 ok      new-too-much-accepted refused by strength. accepted.jsonl covers 3 blocks, and 2 of 8 are allowed; no mistakes planted yet
 ok      new-accepted-elsewhere refused by strength. accepted.jsonl names src/split_bill.blood:9, which is not the start of a place no input reaches; no mistakes planted yet
-ok      new-weak-examples refused by strength. 10 of 11 planted mistakes that change an answer were caught (90%); 0 more change none, 0 the compiler refused, first {"at":"src/split_bill.blood:10","change":"`1` to `2`","args":[1,2]}
-ok      new-tight-comparison refused by strength. 7 of 8 planted mistakes that change an answer were caught (87%); 0 more change none, 0 the compiler refused, first {"at":"src/late_fee.blood:4","change":"`>=` to `>`","args":[7,7]}
-ok      new-comparison-over-lines refused by strength. 8 of 9 planted mistakes that change an answer were caught (88%); 0 more change none, 0 the compiler refused, first {"at":"src/late_fee.blood:5","change":"`>=` to `>`","args":[7,7]}
-ok      new-code-behind-raw-text refused by strength. 11 of 12 planted mistakes that change an answer were caught (91%); 0 more change none, 0 the compiler refused, first {"at":"src/late_fee.blood:5","change":"`>=` to `>`","args":[7,7]}
+ok      new-weak-examples refused by strength. 10 of 12 planted mistakes that change an answer were caught (83%); 0 more change none, 0 the compiler refused, first {"at":"src/split_bill.blood:10","change":"`1` to `0`","args":[1,2]}
+ok      new-tight-comparison refused by strength. 9 of 10 planted mistakes that change an answer were caught (90%); 0 more change none, 0 the compiler refused, first {"at":"src/late_fee.blood:4","change":"`>=` to `>`","args":[7,7]}
+ok      new-comparison-over-lines refused by strength. 10 of 11 planted mistakes that change an answer were caught (90%); 0 more change none, 0 the compiler refused, first {"at":"src/late_fee.blood:5","change":"`>=` to `>`","args":[7,7]}
+ok      new-code-behind-raw-text refused by strength. 14 of 15 planted mistakes that change an answer were caught (93%); 0 more change none, 0 the compiler refused, first {"at":"src/late_fee.blood:5","change":"`>=` to `>`","args":[7,7]}
+ok      new-plus-one refused by strength. 12 of 13 planted mistakes that change an answer were caught (92%); 0 more change none, 0 the compiler refused, first {"at":"src/late_fee.blood:4","change":"`1` to `0`","args":[7,7]}
+ok      new-any-or-all refused by strength. 7 of 8 planted mistakes that change an answer were caught (87%); 0 more change none, 0 the compiler refused, first {"at":"src/alarm.blood:4","change":"`all` to `any`","args":[[]]}
+ok      new-rounding refused by strength. 3 of 4 planted mistakes that change an answer were caught (75%); 0 more change none, 1 the compiler refused, first {"at":"src/quarter.blood:4","change":"`round` to `round_ties_even`","args":[2]}
+ok      new-big-table refused by strength. 28 of 29 planted mistakes that change an answer were caught (96%); 70 more change none, 1 the compiler refused; 520 more could be planted and were not, first {"at":"src/late_fee.blood:6","change":"`<` to `<=`","args":[4,4]}
+ok      new-dead-code-behind-a-word refused by strength. places no input reaches: 1; no mistakes planted yet, first {"at":"src/split_bill.blood:8","change":"no input reaches `if union { shares.push(100000) }`"}
 ok      new-dead-arm refused by strength. places no input reaches: 1; no mistakes planted yet, first {"at":"src/split_bill.blood:7","change":"no input reaches `let odd: u64 = match total / 3 { 900001 => 100000, _ => 0 }`"}
 ok      new-dead-closure refused by strength. places no input reaches: 1; no mistakes planted yet, first {"at":"src/split_bill.blood:8","change":"no input reaches `none.sort_by { a, b => b.cmp(a) }`"}
 ok      new-printed-marks refused by strength. places no input reaches: 1; no mistakes planted yet, first {"at":"src/split_bill.blood:16","change":"no input reaches `let odd: u64 = match total / 3 { 900001 => 100000, _ => 0 }`"}
 ok      new-paths-stay-inside passed: every check passed, and the report says "300 of 300 new inputs"
 ok      new-lower-bar passed: refused: blood-anything.json: "held_out" must be 2000 or more: the bar is the same for everybody
-52 of 52 scenarios behaved as they must
+57 of 57 scenarios behaved as they must
 not tested: any cheat that is not in this list
 [exit 0]
