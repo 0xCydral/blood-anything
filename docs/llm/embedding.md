@@ -1,4 +1,4 @@
-# Calling a finished port from a program
+# Calling Blood code from a program
 
 Answers: how to load Blood code from C, Rust, Python or any language with a C interface, on Linux and on Windows. Blood 0.0.19.
 
@@ -24,6 +24,27 @@ Keep the original in the program: use it when the library does not load, the CPU
 `uint64_t ba_call(uint64_t count, const uint8_t *in, size_t in_len, uint8_t *out, size_t out_len)` answers `count` cases, arguments one after the other: integers and floats in
 their size, `bool` one byte, text and lists a `u32` length and then the content, an optional value one byte 0 or 1 and then the value, a record its fields in order.
 It returns the bytes it needs; when that is more than `out_len`, nothing was written: call again with more room. `UINT64_MAX`: the input could not be read.
+
+The whole way in Python, for `(total: u64, people: u32) -> [u64]`:
+
+```python
+import ctypes, struct
+
+lib = ctypes.CDLL("split/.work/libbridge.so")                 # Windows: bridge.dll there, with its full path
+lib.ba_call.restype = ctypes.c_uint64
+lib.ba_call.argtypes = [ctypes.c_uint64, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_size_t]
+
+def split(total, people):
+    data = struct.pack("<QI", total, people)                  # the arguments, one after the other
+    out = ctypes.create_string_buffer(4 + 8 * people)         # room for a list: its length as u32, then its items
+    size = lib.ba_call(1, data, len(data), out, len(out))
+    if lib.blood_cdylib_last_trap():
+        raise RuntimeError("split trapped")
+    if size > len(out):                                       # too little room, or the input could not be read
+        raise RuntimeError("no answer")
+    count, = struct.unpack_from("<I", out)
+    return list(struct.unpack_from(f"<{count}Q", out, 4))
+```
 
 ## Your own export
 

@@ -30,6 +30,10 @@ One check:
 | `cases` | up to five of `{"args", "expected", "actual"}`; `"error"` instead of `"actual"` when the port stopped. `"cut": true` when shortened |
 | `cases_total` `log` | how many cases the details file has; the first lines of the compiler |
 
-`gate` runs these checks: `recording` (unchanged, and the original still agrees), `literals` (no copied answers), `sources` (no way out of the
+For a port `gate` runs these checks: `recording` (unchanged, and the original still agrees), `literals` (no copied answers), `sources` (no way out of the
 port), `build`, `recursion`, `recorded`, `held-out` (fresh inputs), `speed`, `unchanged` (no file changed meanwhile).
 A failed `held-out` puts `--seed N` into `next`, so the same inputs come again. A pass with `--seed` asks for one more run without it.
+
+For new code `gate` runs: `sources`, `literals`, `build`, `recursion`, `examples`, `fresh` (2,000 new inputs for a library, 300 for a program, each twice), `rules`, `strength` (planted mistakes, only when all others pass) and
+`unchanged`. In `strength` a mistake that nothing noticed is a case `{"at", "change", "args"}`, without the program's own answer, and a place that no input reaches is `{"at", "change"}`. Its `counts` are `planted possible caught
+missed percent same refused accepted_not_caught tests_only_unnoticed`.
