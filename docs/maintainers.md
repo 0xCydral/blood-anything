@@ -17,7 +17,14 @@
    gh release edit $V -R 0xCydral/blood-anything --notes-file /path/to/docs/release-text.md
    ```
 
-6. Look at the draft, publish it, then download every file from outside and compare it with `SHA256SUMS.txt`.
+6. Search every file for traces of the machine it was built on. No user name, machine name or private path goes out:
+
+   ```sh
+   node scripts/scan-package.mjs FOLDER-OR-ZIP     # exit 1 and a list when it finds something
+   ```
+
+   Rust writes the builder's home folder into a program. So the tool's packages come from the workflow and never from a private PC.
+7. Look at the draft, publish it, then download every file from outside and compare it with `SHA256SUMS.txt`.
 
 ## The Blood compiler for Windows
 
