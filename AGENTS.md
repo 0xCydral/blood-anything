@@ -39,7 +39,7 @@ Lost? `blood-anything -C DIR next` reads the project and names the one next step
 ## Use it in your project
 
 1. **Choose** a pure function that a profiler shows to be hot. If the whole run would get less than 1.3x faster with that function free, stop and say so.
-2. **Install:** `git clone https://github.com/0xCydral/blood-anything` or take a local clone, then `cargo install --path .` in it. `blood-anything doctor` then says what is missing and gives the exact command, also for Blood itself with its checksum.
+2. **Install:** `git clone https://github.com/0xCydral/blood-anything` or take a local clone, then `cargo install --path . --locked` in it. Without a clone: the install script, see `README.md`, which on Linux also fetches Blood. `blood-anything doctor` then says what is missing and gives the exact command, also for Blood itself with its checksum.
 3. **Make a folder** such as `blood/NAME/` in the project: `blood-anything -C blood/NAME init NAME '(..) -> ..'`. Put the original behind the line protocol by importing the project's real function, not a copy.
 4. **Port** with the loop above until PASS. Commit everything in the folder but `.work/` and `.blood/`.
 5. **Embed** as in `docs/llm/embedding.md`: load once, read the trap flag after every call, keep the original as the fallback behind a setting.

@@ -1,0 +1,2 @@
+# Made by `blood pkg lock`. Its checksum of `http` differs between Windows and Linux, so each system makes its own.
+package.lock

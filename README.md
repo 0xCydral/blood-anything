@@ -14,7 +14,7 @@
 <img src="https://img.shields.io/badge/Rust-1.88%2B-dc1f3a?style=for-the-badge&labelColor=0a0a0a&logo=rust&logoColor=white" alt="Rust 1.88 or newer">
 <img src="https://img.shields.io/badge/Blood-0.0.19-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="Works with Blood 0.0.19 only">
 <img src="https://img.shields.io/badge/Platform-Linux%20%7C%20Windows-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="Platform: Linux and Windows on x86-64, both tested by hand">
-<img src="https://img.shields.io/badge/version-0.2.0-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="Version 0.2.0">
+<img src="https://img.shields.io/badge/version-0.3.0-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="Version 0.3.0">
 
 Not affiliated with the makers of Blood.
 
@@ -80,7 +80,7 @@ Then show me the report, including what it lists as not tested.
 
 ## Status
 
-Version 0.2.0. The tool runs end to end on Linux and on Windows. There is no release package yet, so you build it from source. Every push is [checked on Linux](https://github.com/0xCydral/blood-anything/actions/workflows/ci.yml): the tests, every code example in the pages, the gate on every ported example and the self-test. On Windows the push runs the tool's own tests only, and the rest is run by hand. The transcripts are in the repository.
+Version 0.3.0. The tool runs end to end on Linux and on Windows, and a [script installs it](#install). Every push is [checked on Linux](https://github.com/0xCydral/blood-anything/actions/workflows/ci.yml): the tests, every code example in the pages, the gate on every ported example and the self-test. On Windows the push runs the tool's own tests only, and the rest is run by hand. The transcripts are in the repository.
 
 | Area | State |
 |---|---|
@@ -113,24 +113,78 @@ Something new has no original to compare with. There the examples come first and
 | | |
 |---|---|
 | **OS** | Linux or Windows 11, on an x86-64 processor with AVX2 and BMI2. |
-| **Rust** | 1.88 or newer, with Cargo, to build this tool. |
-| **Blood** | Version 0.0.19. On Linux, `blood-anything doctor` prints the exact download command with its checksum. On Windows you [build the compiler once](docs/llm/windows.md), which needs a Linux machine for about 5 minutes. |
+| **Rust** | 1.88 or newer, only when there is no release for this version or you build from a checkout. |
+| **Blood** | Version 0.0.19. On Linux the [install script](#install) fetches it. On Windows you [build the compiler once](docs/llm/windows.md), which needs a Linux machine for about 5 minutes. |
 | **Clang** | 16 or newer. Blood uses it to link. |
 | **On Windows** | Also the Visual Studio 2022 C++ Build Tools with a Windows SDK. |
 | **The original** | Whatever runs it. The examples need Python 3. |
 
 ## Install
 
-There is no release yet. Build from a source checkout:
+Download the script, read it, run it. On Linux:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/0xCydral/blood-anything/main/install.sh
+less install.sh
+sh install.sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/0xCydral/blood-anything/main/install.ps1 -OutFile install.ps1
+notepad install.ps1
+powershell -ExecutionPolicy RemoteSigned -File install.ps1
+```
+
+- **What it installs:** `blood-anything`, and on Linux also Blood 0.0.19, 120 MB, checked against its SHA-256. A Blood 0.0.19 that is already there is used and left alone. Windows has no Blood release, so there the script says [how to get a compiler](docs/llm/windows.md).
+- **The tool itself** comes from the [release](https://github.com/0xCydral/blood-anything/releases), also checked. While there is none for this version, the script builds it from the source, which needs Rust.
+- **Clang:** the script says when it is missing and which command installs it. It doesn't run that command.
+- **What it leaves alone:** it needs no root or administrator, and doesn't change `PATH` or other settings. It prints the lines that do.
+
+Afterwards, check that everything is there:
+
+```sh
+blood-anything doctor
+```
+
+<details>
+<summary><b>Remove it again</b></summary>
+
+On Linux, with the same file:
+
+```sh
+sh install.sh uninstall
+```
+
+On Windows, with the copy that the script left beside the tool:
+
+```powershell
+powershell -ExecutionPolicy RemoteSigned -File "$env:LOCALAPPDATA\Programs\blood-anything\install.ps1" uninstall
+```
+
+This deletes only what the script put there: `~/.local/share/blood-anything` and its links in `~/.local/bin`, or `%LOCALAPPDATA%\Programs\blood-anything`.
+
+</details>
+
+<details>
+<summary><b>From a source checkout, or in one line on Linux</b></summary>
 
 ```sh
 git clone https://github.com/0xCydral/blood-anything
 cd blood-anything
 cargo install --path . --locked
-blood-anything doctor
 ```
 
-`doctor` looks for the Blood compiler and Clang, and says how to get what is missing. Set `BLOOD` to the path of the `blood` program if it is not on your `PATH`.
+Set `BLOOD` to the path of the `blood` program if it is not on your `PATH`, and `BLOOD_CC` to Clang.
+
+If you trust this repository, Linux also takes the script without a file:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/0xCydral/blood-anything/main/install.sh | sh
+```
+
+</details>
 
 ## Run it
 
@@ -352,6 +406,7 @@ int32_t  blood_cdylib_last_trap(void);
 | `llms.txt`, `llms-full.txt` | An index and all pages in one file, made by `scripts/docs.py make`. |
 | `evaluation/` | Six originals in five languages, used to test the pages with fresh agents. |
 | `luajit/` | The same work in LuaJIT, Blood and Rust, and [what came out](luajit/README.md). |
+| `install.sh`, `install.ps1` | The install scripts. `scripts/test-install.sh` and `scripts/test-install.ps1` try them. |
 | `scripts/` | The Linux proof, the Windows compiler build, the page checks, the release packer and the pictures of this page. |
 | `docs/*.txt` | Full transcripts from Linux and Windows. |
 | `docs/assets/`, `docs/how-it-works*.svg` | The pictures of this page. |

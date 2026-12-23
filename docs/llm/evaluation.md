@@ -54,7 +54,8 @@ Five fresh agents, Opus 5.6 and Haiku 5.5 at medium effort, got the skill, the n
 - "Works" was checked again without the agent for four of them: 500 random lists for the median, 120 random files for `csvstat`, 4,000 cases for `closest` with the agent's own comparison, and 33 links broken on
   purpose for `linkcheck`. No difference. The log counter was only reported by its agent.
 - The skill was corrected after the first two runs, and the pages after all five. The gaps they named are in [new.md](new.md) now.
-- **Not tested:** these three examples on Linux, any program that runs for long, a server.
+- On Linux the three examples were run afterwards: `csvstat` and `closest` as they were. `linkcheck` needed two corrections, a lock file that Windows and Linux can't share and its own cache folder that it checked too.
+- **Not tested:** any program that runs for long, a server.
 
 ## The text to paste, and nothing else
 

@@ -3,18 +3,18 @@
 # Result: dist/blood-anything-VERSION-HOST.tar.gz or .zip, and its SHA-256.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-ver=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+ver=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | sed -n 1p)
 case "$(uname -s)" in
   Linux) host=linux-x86_64 exe='' ;;
   MINGW*|MSYS*) host=windows-x86_64 exe=.exe ;;
   *) echo "no release for $(uname -s)"; exit 1 ;;
 esac
 # On a shared machine a wrapper may start cargo, for example to wait for a free slot.
-[ -n "${SKIP_BUILD:-}" ] || cargo build --release --bin blood-anything
+[ -n "${SKIP_BUILD:-}" ] || cargo build --release --locked --bin blood-anything
 name=blood-anything-$ver-$host
 rm -rf "dist/$name"; mkdir -p "dist/$name/docs"
-cp "${CARGO_TARGET_DIR:-target}/release/blood-anything$exe" README.md LICENSE AGENTS.md "dist/$name/"
-cp -r docs/llm "dist/$name/docs/"
+cp "${CARGO_TARGET_DIR:-target}/release/blood-anything$exe" LICENSE THIRD-PARTY-NOTICES.md CHANGELOG.md AGENTS.md "dist/$name/"
+cp -r docs/llm "dist/$name/docs/"; cp -r skills "dist/$name/"
 "dist/$name/blood-anything$exe" help > /dev/null
 cd dist
 if [ -n "$exe" ]; then

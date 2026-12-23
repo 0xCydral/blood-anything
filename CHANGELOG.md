@@ -2,12 +2,12 @@
 
 What changed for people and agents who use blood-anything. Newest first. The version is the one in `Cargo.toml`.
 
-## Not released yet
-
-There are no release packages so far: every version is built from source.
+## 0.3.0, 2026-12-23
 
 ### Added
 
+- Install scripts: `install.sh` for Linux, with Blood 0.0.19 and its checksum, and `install.ps1` for Windows. Neither script needs special rights, and both can remove it again.
+- Release packages for Linux and Windows with SHA-256 sums.
 - Skill `blood`: write, build, test and debug anything new in Blood, a program or a library. It works without the tool.
 - Page `new`: from an idea to a tested program, with files, folders, JSON, threads and the network.
 - Example `linkcheck`: a new program that uses files and the network.
