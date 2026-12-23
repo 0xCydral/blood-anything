@@ -195,7 +195,7 @@ On Windows:
 powershell -ExecutionPolicy RemoteSigned -File "$env:LOCALAPPDATA\Programs\blood-anything\install.ps1" uninstall
 ```
 
-The copy always means the folder it is in. It deletes only the files that the script put there, and on Linux its links in `~/.local/bin`. If something else is in the folder, that stays, and the script names it.
+The copy always means the folder it is in. It deletes only the files that the script put there, and on Linux its links in `~/.local/bin`. If something else is in the folder, that stays, and the script names it. The Blood compiler keeps caches of its own, on Linux in `~/.cache/blood` and `~/.local/state/blood`. They stay, because another Blood may use them. If you have none, you can delete them.
 
 </details>
 
@@ -220,9 +220,12 @@ curl -fsSL https://raw.githubusercontent.com/0xCydral/blood-anything/main/instal
 
 ## Run it
 
-**Try an example first.** `examples/isqrt` replaces a Python function that computes whole square roots:
+**Try an example first.** `examples/isqrt` replaces a Python function that computes whole square roots. The examples are in the repository, not in the installed packages:
 
 ```sh
+git clone https://github.com/0xCydral/blood-anything
+cd blood-anything
+
 # Every check, from a clean build. The only command that says PASS.
 blood-anything -C examples/isqrt gate
 

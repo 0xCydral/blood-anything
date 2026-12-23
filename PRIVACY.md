@@ -8,7 +8,7 @@ The project folder you name with `-C`, the files listed under `"original"` in it
 
 ## What it writes
 
-Files in the project folder: the recording, the build in `.work/` and `.blood/`, and a report. `build --windows DIR` writes to the folder you give. `selftest` uses a temporary folder and removes it. The Blood compiler, which is not part of this tool, may leave a folder of empty lock files in the system's temporary folder, such as `blood-publish-0`.
+Files in the project folder: the recording, the build in `.work/` and `.blood/`, and a report. `build --windows DIR` writes to the folder you give. `selftest` uses a temporary folder and removes it. The Blood compiler, which is not part of this tool, may leave a folder of empty lock files in the system's temporary folder, such as `blood-publish-0`. On Linux it also keeps caches in `~/.cache/blood` and `~/.local/state/blood`, and `install.sh uninstall` leaves them.
 
 ## What it collects or sends
 
