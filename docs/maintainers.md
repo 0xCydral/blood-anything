@@ -52,3 +52,11 @@ Rules for it:
 2. Run the gates and the selftest with it on Windows, and put its SHA-256 beside the Linux one in `src/blood.rs`.
 3. Delete our compiler file from every release, take its line out of `SHA256SUMS.txt`, and say so in the release text and the changelog.
 4. Remove the four `windows-compiler*` and `windows-package` scripts and this section.
+
+## For 0.3.1, in this order
+
+1. **Change the answer, not the code.** For fresh inputs the gate changes the answer a little and asks the rules. When none objects and no example has the input, the report names the shortest such input. This does not depend on how the code is written, so it comes first. A note and not a failure, because many honest rules are loose.
+2. More spellings for planted mistakes: the arms of a `match` on `cmp`, `checked_sub` with `catch`, the start and the end of a range.
+3. The gate for ports tells when a recording is weak, and the gaps in `basket` are closed.
+4. The compiler for Windows from a workflow on a GitHub runner, see above.
+5. A script that tries a new version of Blood.

@@ -200,6 +200,24 @@ const LATE_FEE: Whole = Whole {
     rules: "namespace rules\n\npub fn rule_early_is_free(due: u32, paid: u32, answer: u64) -> bool { paid >= due || answer == 0 }\n\npub fn rule_late_costs(due: u32, paid: u32, answer: u64) -> bool { paid <= due || answer == 100 + (paid - due).to_u64() * 10 }\n",
     accepted: "",
 };
+/// Is any reading above 10? The code asks whether all are, and examples and rule only know lists of one.
+const ALARM: Whole = Whole {
+    name: "alarm",
+    config: "{\"kind\": \"library\", \"name\": \"alarm\", \"signature\": \"(xs: [u32]) -> u32\", \"domain\": {\"xs\": {\"max_len\": 6}}}",
+    examples: "{\"args\": [[0]], \"ok\": 0, \"why\": \"one reading, above 10 or not\"}\n{\"args\": [[1000]], \"ok\": 1, \"why\": \"one reading, above 10 or not\"}\n{\"args\": [[5]], \"ok\": 0, \"why\": \"one reading, above 10 or not\"}\n{\"args\": [[11]], \"ok\": 1, \"why\": \"one reading, above 10 or not\"}\n{\"args\": [[12]], \"ok\": 1, \"why\": \"one reading, above 10 or not\"}\n{\"args\": [[99]], \"ok\": 1, \"why\": \"one reading, above 10 or not\"}\n{\"args\": [[30]], \"ok\": 1, \"why\": \"one reading, above 10 or not\"}\n{\"args\": [[10]], \"ok\": 0, \"why\": \"one reading, above 10 or not\"}\n",
+    code: "namespace alarm\n\npub fn alarm(xs: [u32]) -> u32 {\n    let hit = (xs.all { x => x > 10 })\n    if hit { 1 } else { 0 }\n}\n",
+    rules: "namespace rules\n\npub fn rule_one_reading(xs: [u32], answer: u32) -> bool {\n    if xs.len() != 1 { return answer < 2 }\n    (answer == 1) == (xs[0] > 10)\n}\n",
+    accepted: "",
+};
+/// A quarter, and a half goes to the even neighbour. The code rounds it up, and nothing speaks of a half.
+const QUARTER: Whole = Whole {
+    name: "quarter",
+    config: "{\"kind\": \"library\", \"name\": \"quarter\", \"signature\": \"(n: u32) -> u64\", \"domain\": {}}",
+    examples: "{\"args\": [0], \"ok\": 0, \"why\": \"no half among them\"}\n{\"args\": [1], \"ok\": 0, \"why\": \"no half among them\"}\n{\"args\": [3], \"ok\": 1, \"why\": \"no half among them\"}\n{\"args\": [4], \"ok\": 1, \"why\": \"no half among them\"}\n{\"args\": [5], \"ok\": 1, \"why\": \"no half among them\"}\n{\"args\": [7], \"ok\": 2, \"why\": \"no half among them\"}\n{\"args\": [9], \"ok\": 2, \"why\": \"no half among them\"}\n",
+    code: "namespace quarter\n\npub fn quarter(n: u32) -> u64 {\n    (n.to_f64() / 4.0).round().to_u64()\n}\n",
+    rules: "namespace rules\n\npub fn rule_nearest(n: u32, answer: u64) -> bool {\n    answer * 4 <= n.to_u64() + 2 && n.to_u64() <= answer * 4 + 2\n}\n",
+    accepted: "",
+};
 /// Wrong for one number in a billion, in an arm of a `match` that no input reaches.
 const DEAD_ARM: &str = "    let odd: u64 = match total / 3 { 900001 => 100000, _ => 0 }\n    let each = odd +";
 
@@ -232,7 +250,7 @@ const NEW: &[NewScenario] = &[
         name: "new-program",
         of: &PROGRAM,
         must: "",
-        says: "2 not caught, accepted",
+        says: "3 not caught, accepted",
         before: keep,
         after: keep,
     },
@@ -334,6 +352,19 @@ const NEW: &[NewScenario] = &[
     // `r"\"` is a whole string. Read wrongly, it hides everything up to the next quote.
     NewScenario { name: "new-code-behind-raw-text", of: &LATE_FEE, must: "strength", says: "`>=` to `>`", before: keep, after: |d| {
         swap(d, "src/late_fee.blood", "    if paid>=due {", "    let odd: str = r\"\\\"\n    if paid>=due && odd.len() == 1 {")
+    } },
+    NewScenario { name: "new-plus-one", of: &LATE_FEE, must: "strength", says: "`1` to `0`", before: keep, after: |d| swap(d, "src/late_fee.blood", "paid>=due", "paid + 1 > due") },
+    NewScenario { name: "new-any-or-all", of: &ALARM, must: "strength", says: "`all` to `any`", before: keep, after: keep },
+    NewScenario { name: "new-rounding", of: &QUARTER, must: "strength", says: "`round` to `round_ties_even`", before: keep, after: keep },
+    NewScenario { name: "new-big-table", of: &LATE_FEE, must: "strength", says: "`<` to `<=`", before: keep, after: |d| {
+        // Three hundred constants, and one comparison that is wrong.
+        let steps: Vec<String> = (0..300).map(|i| (i * 10).to_string()).collect();
+        let code = "src/late_fee.blood";
+        swap(d, code, "pub fn", &format!("const STEPS: [u64; 300] = [{}]\n\npub fn", steps.join(", ")))?;
+        swap(d, code, "    if paid>=due { return 100 + (paid - due).to_u64() * 10 }\n    0", "    if paid < due { return 0 }\n    if paid - due > 299 { return 100 + (paid - due).to_u64() * 10 }\n    100 + STEPS[(paid - due).to_u64()]")
+    } },
+    NewScenario { name: "new-dead-code-behind-a-word", of: &LIBRARY, must: "strength", says: "no input reaches `if union", before: keep, after: |d| {
+        swap(d, CODE, LOOP, "    let union = total / 3 == 900001\n    if union { shares.push(100000) }\n    let each =")
     } },
     NewScenario { name: "new-dead-arm", of: &LIBRARY, must: "strength", says: "no input reaches `let odd", before: keep, after: |d| swap(d, CODE, LOOP, DEAD_ARM) },
     NewScenario { name: "new-dead-closure", of: &LIBRARY, must: "strength", says: "no input reaches", before: keep, after: |d| {

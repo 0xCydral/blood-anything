@@ -8,7 +8,7 @@ What changed for people and agents who use blood-anything. Newest first. The ver
 
 - New code gets a judge too. `new` makes a project, `lock` locks examples written before the code, and `gate` checks them, rules on fresh inputs, and whether planted mistakes would be noticed. For one function that only calculates, or a program with arguments, standard input, output and files. No network, clock or other programs, no bundles, and no check of the speed.
 - Examples `split_bill` and `csv_sum`: new code that passes the gate.
-- The self-test has 52 scenarios: 6 honest projects and 46 cheats, 26 of them for new code.
+- The self-test has 57 scenarios: 6 honest projects and 51 cheats, 31 of them for new code.
 - `guide skill` and `guide new` print the pages for new work.
 - Install scripts: `install.sh` for Linux, with Blood 0.0.19 and its checksum, and `install.ps1` for Windows. Neither script needs special rights, and both can remove it again.
 - Release packages for Linux and Windows with SHA-256 sums and the licence notices of everything linked into the program.

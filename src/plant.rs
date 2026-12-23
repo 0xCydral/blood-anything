@@ -30,7 +30,7 @@ pub struct Mistake {
     /// "`<` to `<=`"
     pub what: String,
     pub block: Option<usize>,
-    /// 0 for what decides and for constants, 1 for calculation and steps left out, 2 for the rest.
+    /// 0 for what decides, 1 for constants, 2 for calculation and steps left out, 3 for the rest.
     pub rank: u8,
     from: usize,
     to: usize,
@@ -198,7 +198,8 @@ const BINARY: [&str; 34] = [
 ];
 const PLAIN: [&str; 14] = ["u8", "u16", "u32", "u64", "i8", "i16", "i32", "i64", "f32", "f64", "bool", "str", "view", "usize"];
 /// Methods and functions that do nearly the same.
-const TWINS: [(&str, &str); 11] = [
+const TWINS: [(&str, &str); 12] = [
+    ("round", "round_ties_even"),
     ("min", "max"), ("first", "last"), ("starts_with", "ends_with"), ("upper", "lower"), ("is_some", "is_none"), ("floor", "ceil"), ("any", "all"), ("trim_start", "trim_end"), ("is_ok", "is_err"),
     ("push_front", "push_back"), ("split_once", "rsplit_once"),
 ];
@@ -255,7 +256,7 @@ impl<'a> Reader<'a> {
     /// Whether a value can end at this token.
     fn ends_value(&self, i: usize) -> bool {
         match self.t[i].kind {
-            Kind::Word => !OPENERS.contains(&self.s(i)),
+            Kind::Word => !self.opens_value(i),
             Kind::Number | Kind::Text | Kind::Char => true,
             Kind::Sign => self.angle[i] || matches!(self.s(i), ")" | "]" | "}" | "?"),
         }
@@ -329,6 +330,8 @@ impl<'a> Reader<'a> {
         const WORDS: [&str; 22] = [
             "fn", "if", "else", "while", "for", "loop", "try", "match", "catch", "struct", "enum", "trait", "impl", "test", "provide", "defer", "errdefer", "service", "extern", "union", "bench", "type",
         ];
+        // Outside a declaration these are names like any other: `if union { .. }`.
+        const DECLARES: [&str; 10] = ["struct", "enum", "trait", "impl", "test", "service", "extern", "union", "bench", "type"];
         let mut j = i;
         while j > 0 && !self.starts_statement(j) {
             j -= 1;
@@ -343,11 +346,41 @@ impl<'a> Reader<'a> {
             if self.is(j, "=>") || self.is(j, ",") || self.is(j, "{") || self.is(j, "(") || self.is(j, "[") || self.is(j, "${") {
                 return None;
             }
-            if let Some(w) = self.word(j).filter(|w| WORDS.contains(w) && !self.is(j.wrapping_sub(1), ".")) {
-                return Some(w);
+            if let Some(w) = self.word(j).filter(|w| WORDS.contains(w) && !self.is(j.wrapping_sub(1), "."))
+                && (!DECLARES.contains(&w) || self.declares(j))
+                && (w != "catch" || (j + 1 == i && j > 0 && self.ends_value(j - 1)))
+            {
+                // `impl Eq for Line { .. }`
+                let start = (0..=j).rev().find(|k| self.starts_statement(*k)).unwrap_or(0);
+                let implements = w == "for" && (start..j).any(|k| self.word(k) == Some("impl") && self.declares(k));
+                return Some(if implements { "impl" } else { w });
             }
         }
         None
+    }
+
+    /// Whether the word at `j` opens a declaration: outside of all braces, with nothing but `pub` and `@..` in front.
+    fn declares(&self, mut j: usize) -> bool {
+        if self.around[j].is_some() {
+            return false;
+        }
+        while !self.starts_statement(j) {
+            j -= 1;
+            if self.is(j, ")") {
+                j = self.pair[j];
+            } else if !(self.is(j, "@") || self.is(j.wrapping_sub(1), "@") || matches!(self.word(j), Some("pub" | "priv" | "linear" | "extern"))) {
+                return false;
+            }
+        }
+        true
+    }
+
+    /// Whether a value can still follow this word, so that a `-` behind it is a sign and not a difference.
+    fn opens_value(&self, i: usize) -> bool {
+        let w = self.s(i);
+        // These three can be names as well. As a name one stands where a value begins.
+        let name = matches!(w, "in" | "from" | "where") && (self.starts_statement(i) || (self.t[i - 1].kind == Kind::Sign && !self.ends_value(i - 1)) || (self.t[i - 1].kind == Kind::Word && self.opens_value(i - 1)));
+        OPENERS.contains(&w) && !name
     }
 
     /// The first token at this level, from `i` on, for which `stop` holds, or the bracket that ends the level.
@@ -393,7 +426,13 @@ impl Source {
             let close = r.pair[i];
             let before = i.checked_sub(1);
             // The lists `needs { .. }`, `fails { .. }`, `provide { .. } ..`.
-            if before.and_then(|j| r.word(j)).is_some_and(|w| ["needs", "fails", "provide", "ensures"].contains(&w)) {
+            // `if needs { .. }` is about a variable of that name.
+            let list = before.is_some_and(|j| match r.word(j) {
+                Some("provide" | "ensures") => true,
+                Some("needs" | "fails") => r.header(j) == Some("fn"),
+                _ => false,
+            });
+            if list {
                 continue;
             }
             let mut add = |at: usize, end: usize, sign: usize, bare: bool, function: bool| {
@@ -475,24 +514,24 @@ impl Source {
                     ".." if left && r.t.get(i + 1).is_some_and(|n| n.kind != Kind::Sign || r.is(i + 1, "(")) => to("..=", 0),
                     "..=" => to("..", 0),
                     "!" => add(t.from, t.to, String::new(), format!("`!` left out before `{}`", r.s(i + 1)), 0),
-                    "+=" => to("-=", 1),
-                    "-=" | "*=" | "%=" => to("+=", 1),
-                    "/=" => to("*=", 1),
-                    "&=" => to("|=", 1),
-                    "|=" | "^=" => to("&=", 1),
-                    "<<=" => to(">>=", 1),
-                    ">>=" => to("<<=", 1),
-                    "+" if left => to("-", 1),
-                    "-" if left => to("+", 1),
+                    "+=" => to("-=", 2),
+                    "-=" | "*=" | "%=" => to("+=", 2),
+                    "/=" => to("*=", 2),
+                    "&=" => to("|=", 2),
+                    "|=" | "^=" => to("&=", 2),
+                    "<<=" => to(">>=", 2),
+                    ">>=" => to("<<=", 2),
+                    "+" if left => to("-", 2),
+                    "-" if left => to("+", 2),
                     "-" => add(t.from, t.to, " ".into(), format!("`-` left out before `{}`", r.s(i + 1)), 1),
-                    "*" if left => to("+", 1),
-                    "/" if left => to("*", 1),
-                    "%" if left => to("/", 1),
-                    "<<" => to(">>", 1),
-                    ">>" => to("<<", 1),
-                    "&" if left => to("|", 1),
-                    "|" if left => to("&", 1),
-                    "^" if left => to("&", 1),
+                    "*" if left => to("+", 2),
+                    "/" if left => to("*", 2),
+                    "%" if left => to("/", 2),
+                    "<<" => to(">>", 2),
+                    ">>" => to("<<", 2),
+                    "&" if left => to("|", 2),
+                    "|" if left => to("&", 2),
+                    "^" if left => to("&", 2),
                     // A value for the case that there is none. A constant there is changed like any other.
                     "??" => {
                         let end = r.until(i + 1, |j| {
@@ -500,10 +539,10 @@ impl Source {
                         });
                         if end > i + 2 {
                             let (a, b) = (r.t[i + 1].from, r.t[end - 1].to);
-                            add(a, b, format!("{{ assert false; {} }}", &r.src[a..b]), format!("`?? {}` stops", short(a, b)), 2);
+                            add(a, b, format!("{{ assert false; {} }}", &r.src[a..b]), format!("`?? {}` stops", short(a, b)), 3);
                         }
                     }
-                    "(" if i > 0 && r.pair[i] > i + 1 && (r.t[i - 1].kind == Kind::Word || r.angle[i - 1]) && !r.word(i - 1).is_some_and(|w| OPENERS.contains(&w)) => {
+                    "(" if i > 0 && r.pair[i] > i + 1 && (r.t[i - 1].kind == Kind::Word || r.angle[i - 1]) && !(r.t[i - 1].kind == Kind::Word && r.opens_value(i - 1)) => {
                         let close = r.pair[i];
                         let comma = r.until(i + 1, |j| r.is(j, ","));
                         let more = r.until(comma + 1, |j| r.is(j, ","));
@@ -512,7 +551,7 @@ impl Source {
                             let (a, b) = ((r.t[i + 1].from, r.t[comma - 1].to), (r.t[comma + 1].from, r.t[close - 1].to));
                             let (x, y) = (&r.src[a.0..a.1], &r.src[b.0..b.1]);
                             if x != y {
-                                add(a.0, b.1, format!("{y}, {x}"), format!("`{}({})`: the two arguments exchanged", r.s(i - 1), short(a.0, b.1)), 2);
+                                add(a.0, b.1, format!("{y}, {x}"), format!("`{}({})`: the two arguments exchanged", r.s(i - 1), short(a.0, b.1)), 3);
                             }
                         }
                     }
@@ -532,29 +571,30 @@ impl Source {
                             add(a, b, format!("!({})", &r.src[a..b]), format!("`{}` to its opposite", short(a, b)), 0);
                         }
                     }
-                    _ if r.is(i + 1, "(") => {
+                    // `xs.all(..)`, and `xs.all { x => .. }` as well.
+                    _ if r.is(i + 1, "(") || (r.is(i + 1, "{") && i > 0 && r.is(i - 1, ".")) => {
                         for (a, b) in TWINS {
                             if let Some(new) = if s == a { Some(b) } else if s == b { Some(a) } else { None } {
-                                add(t.from, t.to, new.into(), format!("`{s}` to `{new}`"), 1);
+                                add(t.from, t.to, new.into(), format!("`{s}` to `{new}`"), 2);
                             }
                         }
                     }
                     _ => {}
                 },
                 Kind::Number => {
-                    if let Some(new) = next_number(s) {
-                        add(t.from, t.to, new.clone(), format!("`{s}` to `{new}`"), 0);
+                    for new in near_numbers(s) {
+                        add(t.from, t.to, new.clone(), format!("`{s}` to `{new}`"), 1);
                     }
                 }
                 Kind::Char => {
                     let new = next_char(s);
-                    add(t.from, t.to, new.clone(), format!("`{s}` to `{new}`"), 0);
+                    add(t.from, t.to, new.clone(), format!("`{s}` to `{new}`"), 1);
                 }
                 // Only where the text ends: a piece before `${` ends without a quote.
                 Kind::Text if s.ends_with(['"', '#']) && (s.len() > 1 || i > 0) => {
                     let quote = t.from + s.rfind('"').unwrap_or(0);
                     if !r.is(i + 1, "${") && (quote > t.from || r.is(i.wrapping_sub(1), "}")) {
-                        add(quote, quote, "~".into(), format!("a `~` added to the end of {}", short(t.from, t.to)), 2);
+                        add(quote, quote, "~".into(), format!("a `~` added to the end of {}", short(t.from, t.to)), 3);
                     }
                 }
                 Kind::Text => {}
@@ -581,7 +621,7 @@ impl Source {
                 let (a, b) = (r.t[i].from, r.t[end - 1].to);
                 let lines = "\n".repeat(r.src[a..b].matches('\n').count());
                 // An arm still needs something to its right.
-                add(a, b, if after_arrow { format!("{{}}{lines}") } else { lines }, format!("`{}` left out", short(a, b)), 1);
+                add(a, b, if after_arrow { format!("{{}}{lines}") } else { lines }, format!("`{}` left out", short(a, b)), 2);
             }
         }
         found.sort_by(|a, b| (a.0, a.1, &a.2).cmp(&(b.0, b.1, &b.2)));
@@ -591,11 +631,11 @@ impl Source {
         }
     }
 
-    /// At most `most` mistakes: first all that change a decision or a constant, then calculation, then the rest. What does
+    /// At most `most` mistakes: first all that change a decision, then constants, then calculation, then the rest. What does
     /// not fit is left out evenly.
     pub fn choose<'a>(from: &[&'a Mistake], most: usize) -> Vec<&'a Mistake> {
         let mut out = Vec::new();
-        for rank in 0..3 {
+        for rank in 0..4 {
             let of: Vec<&&Mistake> = from.iter().filter(|m| m.rank == rank).collect();
             let take = of.len().min(most - out.len());
             out.extend((0..take).map(|i| *of[i * of.len() / take]));
@@ -650,8 +690,9 @@ impl Source {
     }
 }
 
-/// One more, in the same way of writing: `5` to `6`, `0x1Fu8` to `0x20u8`, `1.5e3` to `2.5e3`.
-fn next_number(s: &str) -> Option<String> {
+/// One more and one less, in the same way of writing: `5` to `6` and `4`, `0x1Fu8` to `0x20u8` and `0x1Eu8`, `1.5e3` to
+/// `2.5e3` and `0.5e3`. Below 0 there is nothing: a sign in front is a token of its own.
+fn near_numbers(s: &str) -> Vec<String> {
     let radix = match s.get(..2).map(str::to_ascii_lowercase).as_deref() {
         Some("0x") => 16,
         Some("0b") => 2,
@@ -660,14 +701,14 @@ fn next_number(s: &str) -> Option<String> {
     };
     let start = if radix == 10 { 0 } else { 2 };
     let digits = s[start..].find(|c: char| !(c.is_digit(radix) || c == '_')).map_or(s.len(), |n| start + n);
-    let n = u128::from_str_radix(&s[start..digits].replace('_', ""), radix).ok()? + 1;
-    let new = match radix {
-        16 => format!("0x{n:X}"),
-        2 => format!("0b{n:b}"),
-        8 => format!("0o{n:o}"),
-        _ => n.to_string(),
+    let Ok(n) = u128::from_str_radix(&s[start..digits].replace('_', ""), radix) else { return vec![] };
+    let write = |n: u128| match radix {
+        16 => format!("0x{n:X}{}", &s[digits..]),
+        2 => format!("0b{n:b}{}", &s[digits..]),
+        8 => format!("0o{n:o}{}", &s[digits..]),
+        _ => format!("{n}{}", &s[digits..]),
     };
-    Some(new + &s[digits..])
+    n.checked_add(1).into_iter().chain(n.checked_sub(1)).map(write).collect()
 }
 
 /// `'0'` to `'1'`. For anything but a plain character, `'x'`.
@@ -740,6 +781,17 @@ test "t" { assert a(9) == "x" }
     }
 
     #[test]
+    fn names_that_are_also_words_hide_nothing() {
+        for name in ["union", "type", "service", "bench", "needs", "fails", "from", "in", "where", "catch", "impl", "test", "struct"] {
+            let src = format!("pub fn f(a: u64) -> u64 {{\n let {name} = a > 3\n if {name} {{ return 5 }}\n while {name} {{ g() }}\n a\n}}\n");
+            assert_eq!(places(&src).iter().map(|l| l.0).collect::<Vec<_>>(), [1, 3, 4], "{name}");
+            assert!(source(&src).mistakes.iter().any(|m| m.line == 3 && m.what == "`5` to `6`"), "{name}");
+        }
+        let src = "@derive(Eq) pub struct A { n: u64 }\npub enum B { C, D { n: u64 } }\nimpl E for A { fn f() -> u64 { 1 } }\npub fn g() -> u64 needs { S } fails { T } { 2 }\ntest \"x\" { assert 1 == 1 }\n";
+        assert_eq!(places(src).iter().map(|l| l.0).collect::<Vec<_>>(), [3, 4]);
+    }
+
+    #[test]
     fn mistakes_change_code_and_nothing_else() {
         let s = source(SRC);
         let all: Vec<(usize, &str)> = s.mistakes.iter().map(|m| (m.line, m.what.as_str())).collect();
@@ -771,7 +823,8 @@ test "t" { assert a(9) == "x" }
     #[test]
     fn every_way_of_writing_is_planted() {
         for (code, want) in [
-            ("let x = !c", "`!` left out before `c`"), ("let x = -a", "`-` left out before `a`"), ("x /= 2", "`/=` to `*=`"), ("return 0xFFu64", "`0xFFu64` to `0x100u64`"), ("let x = 1.5e3", "`1.5e3` to `2.5e3`"),
+            ("let x = !c", "`!` left out before `c`"), ("let x = -a", "`-` left out before `a`"), ("x /= 2", "`/=` to `*=`"), ("return 0xFFu64", "`0xFFu64` to `0x100u64`"), ("return 0xFFu64", "`0xFFu64` to `0xFEu64`"), ("if a + 1 > b { c }", "`1` to `0`"), ("let x = 1.5e3", "`1.5e3` to `0.5e3`"),
+            ("let y = xs.all { x => x > 10 }", "`all` to `any`"), ("let y = xs.any(p)", "`any` to `all`"), ("let y = a.round()", "`round` to `round_ties_even`"), ("let y = from - 1", "`-` to `+`"), ("return in - 1", "`-` to `+`"), ("for i in -3..a { g(i) }", "`-` left out before `3`"), ("let x = 1.5e3", "`1.5e3` to `2.5e3`"),
             ("if c == '0' { a }", "`'0'` to `'1'`"), ("if done { return a }", "`return a` left out"), ("for i in 0..=a { g(i) }", "`..=` to `..`"), ("min(a, max(b, 3))", "`max` to `min`"),
             ("min(a, max(b, 3))", "`min(a, max(b, 3))`: the two arguments exchanged"), ("x = pair.0", "`0` to `1`"), ("let v = a ?? g(b)", "`?? g(b)` stops"), ("match a { 1 => return 2, _ => {} }", "`return 2` left out"),
             ("while c { g(a) }", "`c` to its opposite"), ("let s = r\"\\\"\n let y = a < b", "`<` to `<=`"), ("let s = r#\"a\"b\"#\n let y = a < b", "`<` to `<=`"), ("let s = \"${a+1}\"", "`+` to `-`"),
@@ -789,8 +842,12 @@ test "t" { assert a(9) == "x" }
         let s = source("fn f(a: u64) -> u64 { if a > 1 { g(a + 1, 2) } else { h(\"x\") } }\nfn k(a: u64) -> u64 { a }\nimpl T {\n fn m(a: u64) -> u64 { a }\n}\n");
         let all: Vec<&Mistake> = s.mistakes.iter().collect();
         let few = Source::choose(&all, 3);
-        assert!(few.len() == 3 && few.iter().all(|m| m.rank == 0), "{few:?}");
+        assert!(few.len() == 3 && few[0].rank == 0 && few.iter().all(|m| m.rank <= 1), "{few:?}");
         assert_eq!(Source::choose(&all, 100).len(), all.len());
+        // A long table must not push out the one comparison.
+        let table = source(&format!("const T: [u64; 300] = [{}]\nfn f(a: u64) -> u64 {{ if a < 3 {{ return 0 }}\n T[a] }}\n", "7, ".repeat(300)));
+        let all: Vec<&Mistake> = table.mistakes.iter().collect();
+        assert!(all.len() > 500 && Source::choose(&all, 100).iter().any(|m| m.what == "`<` to `<=`"));
         assert_eq!(s.silent(), ["src/a.blood:2", "src/a.blood:4"]);
     }
 }

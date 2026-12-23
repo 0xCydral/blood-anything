@@ -896,6 +896,10 @@ fn check_strength(p: &Project, c: &Compiler, examples: &[Example], fresh: &[Fres
     if alive.len() > take {
         summary += &format!("; {} more could be planted and were not", alive.len() - take);
         notes.push(format!("{} of {} possible planted mistakes", alive.len() - take, alive.len()));
+        let decisions: Vec<String> = alive.iter().filter(|m| m.rank == 0 && !chosen.iter().any(|c| std::ptr::eq(*c, **m))).map(|m| format!("{}:{} {}", m.file, m.line, m.what)).collect();
+        if !decisions.is_empty() {
+            notes.push(format!("{} of them change a comparison or a condition: {}", decisions.len(), decisions.iter().take(NAMED).cloned().collect::<Vec<_>>().join("; ")));
+        }
     }
     if unseen > 0 {
         let at: Vec<String> = results.iter().filter(|r| r.2).map(|r| format!("{}:{}", chosen[r.0].file, chosen[r.0].line)).collect();

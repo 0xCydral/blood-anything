@@ -117,7 +117,7 @@ Version 0.3.0. The tool runs end to end on Linux and on Windows, and a [script i
 
 | Area | State |
 |---|---|
-| Checking a port on Linux | Works on x86-64. All four Python examples pass, and the self-test refuses all 46 cheats it plants, 20 for ports and 26 for new code. [Transcript](docs/linux-proof.txt). |
+| Checking a port on Linux | Works on x86-64. All four Python examples pass, and the self-test refuses all 51 cheats it plants, 20 for ports and 31 for new code. [Transcript](docs/linux-proof.txt). |
 | Checking a port on Windows | Works on x86-64, with the same examples and self-test. Blood has no Windows release, so you build its compiler once with the scripts here. [Transcript](docs/windows.txt). |
 | Checking new code | Works on Linux and Windows, new in 0.3.0. Two examples pass, a library and a program. A library is one function that only calculates. A program may use its arguments, standard input and output, and files, but no network, clock or other programs. [What else it can't do](#known-limits). |
 | Teaching agents Blood | Works. Two models ported six functions each, and all 12 ports passed the gate. Two of them still treat one rare letter differently. Ten agents wrote something new. Nine of the results were checked again without the agent, and they work. The tenth was only reported by its agent. Two of the nine have a PASS from the gate. [Method and limits](docs/llm/evaluation.md). |
@@ -280,7 +280,7 @@ blood-anything -C split gate
 | `fuzz` | Checks on fresh inputs: against the original, or with the rules. `--count N`, and `--seed N` to repeat a run. |
 | `bench` | Times the original and the port. |
 | `gate` | Runs every check. Only this says `PASS`. |
-| `selftest` | Checks the tool itself: 6 honest projects must pass and 46 planted cheats must be refused. |
+| `selftest` | Checks the tool itself: 6 honest projects must pass and 51 planted cheats must be refused. |
 
 Every command takes `--json`. The exit code is 0 when all is fine, 1 when a check failed or could not be made, 2 for wrong usage and 3 when there is no Blood compiler.
 
@@ -445,7 +445,7 @@ int32_t  blood_cdylib_last_trap(void);
 - That the original is right. The port copies its mistakes.
 - That new code does what you wanted. It does what `examples.jsonl` and `rules.blood` say, and no tool knows whether they say the right thing. Read them.
 - That every special input was asked about. A PASS can miss a wrong answer for one kind of input, such as two equal numbers, when no example has it and the rules allow it.
-- That there is no cheat of a kind `selftest` does not plant. It plants 46, for example a copied answer table, an edited recording, a rule that always says yes and a crash on one rare value.
+- That there is no cheat of a kind `selftest` does not plant. It plants 51, for example a copied answer table, an edited recording, a rule that always says yes and a crash on one rare value.
 - That a rare value is found when it is not written in the source. Numbers in the code are always tried, others only by chance. It happened in our own test: two ports passed although they took the character `Ⅳ` for a letter and the original did not. The tool now tries that character and refuses both, but it can't try every one.
 - That your whole program gets faster. The time is for the function, called from Rust.
 - Anything about the original's own time. It is measured by the original's clock and only checked against the wall clock.
@@ -469,7 +469,7 @@ int32_t  blood_cdylib_last_trap(void);
 
 ```sh
 cargo test                             # the tool's own tests, no Blood compiler needed
-blood-anything selftest                # 6 honest projects and 46 cheats, needs the compiler
+blood-anything selftest                # 6 honest projects and 51 cheats, needs the compiler
                                        # and up to 1 GB in the temporary folder, removed at the end
 python3 scripts/docs.py check          # compiles every Blood example in the pages for agents, on Linux
 python3 scripts/docs.py make --check   # llms.txt, llms-full.txt and the token counts are up to date
