@@ -4,6 +4,7 @@ ok      compiler   blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1) at /home/us
 ok      cpu        AVX2 and BMI2, which Blood code needs
 ok      clang      Ubuntu clang version 18.1.3 (1ubuntu1)
 ok      original   answers
+next: blood-anything -C examples/isqrt gate
 
 $ blood-anything -C target/new init add (a: u64, b: u64) -> u64
 wrote blood-anything.json and port/ in target/new; `blood-anything guide` explains the steps, `guide blood` the language
@@ -12,13 +13,14 @@ next: blood-anything -C target/new doctor
 
 $ blood-anything -C examples/isqrt record
 recorded 212 different inputs, each asked twice; the original refused 0; limits on the inputs: none
+next: blood-anything -C examples/isqrt gate
 
 $ blood-anything -C examples/isqrt build --windows /home/user/w/tools/blood-anything/target/win/isqrt
-ok      check      `blood check` exit status: 0, 0.1 s
+ok      check      `blood check` exit status: 0, 0.2 s
 ok      test       `blood test` exit status: 0, 0.3 s
-ok      build      `blood build bridge --emit` exit status: 0, 0.5 s
-ok      calls      `blood build --emit-ir bridge` exit status: 0, 0.9 s
-ok      windows-ir `blood build --emit-ir bridge` exit status: 0, 1.7 s
+ok      build      `blood build bridge --emit` exit status: 0, 0.4 s
+ok      calls      `blood build --emit-ir bridge` exit status: 0, 0.7 s
+ok      windows-ir `blood build --emit-ir bridge` exit status: 0, 1.4 s
 ok      windows-obj clang made 32 objects in /home/user/w/tools/blood-anything/target/win/isqrt
 library: examples/isqrt/.work/libbridge.so
 next: blood-anything -C examples/isqrt gate
@@ -29,19 +31,20 @@ not tested: whether cases.jsonl is honest, and anything outside it; `gate` check
 next: blood-anything -C examples/isqrt gate
 
 $ blood-anything -C examples/isqrt fuzz --count 20000
-ok      held-out   20000 of 20000 inputs give the same answer, none of them recorded, seed 50298964532975
+ok      held-out   20000 of 20000 inputs give the same answer, none of them recorded, seed 56169176299526
 not tested: any input not counted above
 next: blood-anything -C examples/isqrt gate
 
 $ blood-anything -C examples/weighted_mean record
 recorded 400 different inputs, each asked twice; the original refused 0; limits on the inputs: {"values":{"max_len":40},"weights":{"max_len":40}}
+next: blood-anything -C examples/weighted_mean gate
 
 $ blood-anything -C examples/weighted_mean build --windows /home/user/w/tools/blood-anything/target/win/weighted_mean
 ok      check      `blood check` exit status: 0, 0.2 s
 ok      test       `blood test` exit status: 0, 0.3 s
-ok      build      `blood build bridge --emit` exit status: 0, 0.5 s
+ok      build      `blood build bridge --emit` exit status: 0, 0.4 s
 ok      calls      `blood build --emit-ir bridge` exit status: 0, 0.8 s
-ok      windows-ir `blood build --emit-ir bridge` exit status: 0, 1.8 s
+ok      windows-ir `blood build --emit-ir bridge` exit status: 0, 1.3 s
 ok      windows-obj clang made 32 objects in /home/user/w/tools/blood-anything/target/win/weighted_mean
 library: examples/weighted_mean/.work/libbridge.so
 next: blood-anything -C examples/weighted_mean gate
@@ -52,19 +55,20 @@ not tested: whether cases.jsonl is honest, and anything outside it; `gate` check
 next: blood-anything -C examples/weighted_mean gate
 
 $ blood-anything -C examples/weighted_mean fuzz --count 20000
-ok      held-out   20000 of 20000 inputs give the same answer, none of them recorded, seed 221077169404241
+ok      held-out   20000 of 20000 inputs give the same answer, none of them recorded, seed 138546777098189
 not tested: any input not counted above
 next: blood-anything -C examples/weighted_mean gate
 
 $ blood-anything -C examples/all_types record
 recorded 500 different inputs, each asked twice; the original refused 0; limits on the inputs: {"hits":{"max_len":6},"hits.name":{"max_len":30}}
+next: blood-anything -C examples/all_types gate
 
 $ blood-anything -C examples/all_types build --windows /home/user/w/tools/blood-anything/target/win/all_types
 ok      check      `blood check` exit status: 0, 0.2 s
 ok      test       `blood test` exit status: 0, 0.3 s
 ok      build      `blood build bridge --emit` exit status: 0, 0.5 s
-ok      calls      `blood build --emit-ir bridge` exit status: 0, 1.0 s
-ok      windows-ir `blood build --emit-ir bridge` exit status: 0, 2.1 s
+ok      calls      `blood build --emit-ir bridge` exit status: 0, 0.8 s
+ok      windows-ir `blood build --emit-ir bridge` exit status: 0, 1.3 s
 ok      windows-obj clang made 34 objects in /home/user/w/tools/blood-anything/target/win/all_types
 library: examples/all_types/.work/libbridge.so
 next: blood-anything -C examples/all_types gate
@@ -75,19 +79,20 @@ not tested: whether cases.jsonl is honest, and anything outside it; `gate` check
 next: blood-anything -C examples/all_types gate
 
 $ blood-anything -C examples/all_types fuzz --count 20000
-ok      held-out   20000 of 20000 inputs give the same answer, none of them recorded, seed 267893356966197
+ok      held-out   20000 of 20000 inputs give the same answer, none of them recorded, seed 105651098391628
 not tested: any input not counted above
 next: blood-anything -C examples/all_types gate
 
 $ blood-anything -C examples/basket record
 recorded 509 different inputs, each asked twice; the original refused 0; limits on the inputs: {"lines":{"max_len":8},"lines.sku":{"max_len":3},"lines.price":{"min":-10,"max":1000000,"finite":true},"lines.qty":{"min":-2,"max":1000},"code":{"max_len":8}}
+next: blood-anything -C examples/basket gate
 
 $ blood-anything -C examples/basket build --windows /home/user/w/tools/blood-anything/target/win/basket
 ok      check      `blood check` exit status: 0, 0.2 s
 ok      test       `blood test` exit status: 0, 0.5 s
 ok      build      `blood build bridge --emit` exit status: 0, 0.7 s
-ok      calls      `blood build --emit-ir bridge` exit status: 0, 1.6 s
-ok      windows-ir `blood build --emit-ir bridge` exit status: 0, 2.0 s
+ok      calls      `blood build --emit-ir bridge` exit status: 0, 1.4 s
+ok      windows-ir `blood build --emit-ir bridge` exit status: 0, 1.3 s
 ok      windows-obj clang made 40 objects in /home/user/w/tools/blood-anything/target/win/basket
 library: examples/basket/.work/libbridge.so
 next: blood-anything -C examples/basket gate
@@ -98,12 +103,12 @@ not tested: whether cases.jsonl is honest, and anything outside it; `gate` check
 next: blood-anything -C examples/basket gate
 
 $ blood-anything -C examples/basket fuzz --count 20000
-ok      held-out   20000 of 20000 inputs give the same answer, none of them recorded, seed 277581660063215
+ok      held-out   20000 of 20000 inputs give the same answer, none of them recorded, seed 16755609366544
 not tested: any input not counted above
 next: blood-anything -C examples/basket gate
 
 $ blood-anything -C examples/isqrt bench
-24.29x in at least 3 of 4 rounds; per case 76.9 ns in batches of 212, 114.0 ns alone, original 2278.4 ns by its own clock
+26.79x in at least 3 of 4 rounds; per case 76.1 ns in batches of 212, 135.4 ns alone, original 2144.9 ns by its own clock
 next: blood-anything -C examples/isqrt gate
 
 $ blood-anything -C examples/isqrt gate
@@ -113,14 +118,14 @@ ok      sources    3 files, no way out of the code
 ok      build      blood check, test and build succeeded (blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1))
 ok      recursion  no function calls itself, directly or in a circle
 ok      recorded   212 of 212 inputs give the same answer
-ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 181431533982772
-ok      speed      needs 1.30x, got 24.23x in at least 3 of 4 rounds; per case 66.4 ns in batches of 212, 119.6 ns alone, original 1663.3 ns by its own clock
+ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 160345509590255
+ok      speed      needs 1.30x, got 21.94x in at least 3 of 4 rounds; per case 72.3 ns in batches of 212, 127.0 ns alone, original 1654.0 ns by its own clock
 ok      unchanged  the port, the original and the recording did not change during the run
 not tested: inputs not counted above: this is testing, not a proof; whether the original itself is right; another CPU, system or compiler; several threads at once; recursion inside Blood's library; the speed inside the real program
 PASS
 
 $ blood-anything -C examples/weighted_mean bench
-3.93x in at least 3 of 4 rounds; per case 172.1 ns in batches of 256, 229.3 ns alone, original 723.0 ns by its own clock
+3.45x in at least 3 of 4 rounds; per case 208.4 ns in batches of 256, 248.9 ns alone, original 805.5 ns by its own clock
 next: blood-anything -C examples/weighted_mean gate
 
 $ blood-anything -C examples/weighted_mean gate
@@ -130,14 +135,14 @@ ok      sources    3 files, no way out of the code
 ok      build      blood check, test and build succeeded (blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1))
 ok      recursion  no function calls itself, directly or in a circle
 ok      recorded   400 of 400 inputs give the same answer
-ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 259109696191339
-ok      speed      needs 1.30x, got 3.99x in at least 3 of 4 rounds; per case 177.3 ns in batches of 256, 210.2 ns alone, original 735.9 ns by its own clock
+ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 48464893925272
+ok      speed      needs 1.30x, got 3.60x in at least 3 of 4 rounds; per case 200.6 ns in batches of 256, 241.1 ns alone, original 803.0 ns by its own clock
 ok      unchanged  the port, the original and the recording did not change during the run
-not tested: inputs not counted above: this is testing, not a proof; whether the original itself is right; inputs outside "domain" in blood-anything.json; another CPU, system or compiler; several threads at once; recursion inside Blood's library; the speed inside the real program
+not tested: inputs not counted above: this is testing, not a proof; whether the original itself is right; inputs outside the limits in blood-anything.json: {"values":{"max_len":40},"weights":{"max_len":40}}; another CPU, system or compiler; several threads at once; recursion inside Blood's library; the speed inside the real program
 PASS
 
 $ blood-anything -C examples/all_types bench
-0.85x in at least 3 of 4 rounds; per case 1263.1 ns in batches of 256, 1650.3 ns alone, original 1366.8 ns by its own clock
+0.88x in at least 3 of 4 rounds; per case 1210.5 ns in batches of 256, 1370.4 ns alone, original 1437.7 ns by its own clock
 next: blood-anything -C examples/all_types gate
 
 $ blood-anything -C examples/all_types gate
@@ -147,14 +152,14 @@ ok      sources    3 files, no way out of the code
 ok      build      blood check, test and build succeeded (blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1))
 ok      recursion  no function calls itself, directly or in a circle
 ok      recorded   500 of 500 inputs give the same answer
-ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 53668724352519
-ok      speed      needs 0.30x, got 0.85x in at least 3 of 4 rounds; per case 1325.3 ns in batches of 256, 1337.8 ns alone, original 1329.7 ns by its own clock
+ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 234195712368510
+ok      speed      needs 0.30x, got 0.90x in at least 3 of 4 rounds; per case 1130.5 ns in batches of 256, 1255.5 ns alone, original 1105.4 ns by its own clock
 ok      unchanged  the port, the original and the recording did not change during the run
-not tested: inputs not counted above: this is testing, not a proof; whether the original itself is right; inputs outside "domain" in blood-anything.json; another CPU, system or compiler; several threads at once; recursion inside Blood's library; the speed inside the real program
+not tested: inputs not counted above: this is testing, not a proof; whether the original itself is right; inputs outside the limits in blood-anything.json: {"hits":{"max_len":6},"hits.name":{"max_len":30}}; another CPU, system or compiler; several threads at once; recursion inside Blood's library; the speed inside the real program
 PASS
 
 $ blood-anything -C examples/basket bench
-2.88x in at least 3 of 4 rounds; per case 718.7 ns in batches of 256, 878.9 ns alone, original 2178.4 ns by its own clock
+2.69x in at least 3 of 4 rounds; per case 651.3 ns in batches of 256, 867.1 ns alone, original 1957.6 ns by its own clock
 next: blood-anything -C examples/basket gate
 
 $ blood-anything -C examples/basket gate
@@ -164,10 +169,10 @@ ok      sources    4 files, no way out of the code
 ok      build      blood check, test and build succeeded (blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1))
 ok      recursion  no function calls itself, directly or in a circle
 ok      recorded   509 of 509 inputs give the same answer
-ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 21353406813750
-ok      speed      needs 1.30x, got 3.04x in at least 3 of 4 rounds; per case 722.4 ns in batches of 256, 867.7 ns alone, original 2339.6 ns by its own clock
+ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 214926159732915
+ok      speed      needs 1.30x, got 2.98x in at least 3 of 4 rounds; per case 644.4 ns in batches of 256, 831.3 ns alone, original 1924.8 ns by its own clock
 ok      unchanged  the port, the original and the recording did not change during the run
-not tested: inputs not counted above: this is testing, not a proof; whether the original itself is right; inputs outside "domain" in blood-anything.json; another CPU, system or compiler; several threads at once; recursion inside Blood's library; the speed inside the real program
+not tested: inputs not counted above: this is testing, not a proof; whether the original itself is right; inputs outside the limits in blood-anything.json: {"lines":{"max_len":8},"lines.sku":{"max_len":3},"lines.price":{"min":-10,"max":1000000,"finite":true},"lines.qty":{"min":-2,"max":1000},"code":{"max_len":8}}; another CPU, system or compiler; several threads at once; recursion inside Blood's library; the speed inside the real program
 PASS
 
 $ blood-anything -C examples/split_bill gate
@@ -176,9 +181,9 @@ ok      literals   no example is written into the code
 ok      build      blood check and build succeeded (blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1))
 ok      recursion  no function calls itself, directly or in a circle
 ok      examples   6 of 6 give the expected answer; failed before the code was there: lock 1: 5 of 6
-ok      fresh      2000 of 2000 new inputs give an answer, and the same one twice; seed 41918392959899
+ok      fresh      2000 of 2000 new inputs give an answer, and the same one twice; seed 140536515319306
 ok      rules      3 rules hold on 6 examples and 2000 new inputs
-ok      strength   9 of 9 planted mistakes that change an answer were caught (100%); 0 more change none, 0 the compiler refused
+ok      strength   11 of 11 planted mistakes that change an answer were caught (100%); 0 more change none, 0 the compiler refused
 ok      unchanged  no file changed during the run
 not tested: whether examples.jsonl and rules.blood say what you wanted: read them; inputs not counted above: this is testing, not a proof; inputs outside the limits in blood-anything.json: {"people":{"max":1000}}; speed; another CPU, system or compiler
 PASS
@@ -189,17 +194,17 @@ ok      literals   no example is written into the code
 ok      build      blood check and build succeeded (blood 0.0.19 (#5e13f0cd, store vintage #c0ae8ad1))
 ok      recursion  no function calls itself, directly or in a circle
 ok      examples   8 of 8 give the expected answer; failed before the code was there: lock 1: 5 of 7, lock 2: 0 of 1
-ok      fresh      300 of 300 new inputs give an answer, and the same one twice; seed 218709515725671
+ok      fresh      300 of 300 new inputs give an answer, and the same one twice; seed 174880997642478
 ok      rules      3 rules hold on 8 examples and 300 new inputs; no planted mistake ever breaks rule_files_stay
-ok      strength   23 of 23 planted mistakes that change an answer were caught (100%); 11 more change none, 0 the compiler refused, 1 not caught, accepted
+ok      strength   32 of 32 planted mistakes that change an answer were caught (100%); 11 more change none, 1 the compiler refused, 2 not caught, accepted
 ok      unchanged  no file changed during the run
-not tested: whether examples.jsonl and rules.blood say what you wanted: read them; src/csv_sum.blood:38, which no input reaches (only when standard output is closed or the disk behind it is full); planted mistakes on more than 100 of the new inputs; inputs not counted above: this is testing, not a proof; speed; another CPU, system or compiler; what it writes to standard error, and what it does outside its own folder
+not tested: whether examples.jsonl and rules.blood say what you wanted: read them; src/csv_sum.blood:38, which no input reaches (only when standard output is closed or the disk behind it is full); planted mistakes on more than 100 of the new inputs; whether these planted mistakes are harmless, since no input tells them from the code: src/csv_sum.blood:9 `0` to `1`; src/csv_sum.blood:37 `0` to `1`; src/csv_sum.blood:18 `std.sys.Stdio.eprintln("usage: csv_sum FILE COL...` left out; src/csv_sum.blood:24 `std.sys.Stdio.eprintln("COLUMN is a number, 1 o...` left out; src/csv_sum.blood:29 `std.sys.Stdio.eprintln("cannot read the file")` left out; src/csv_sum.blood:34 `std.sys.Stdio.eprintln("a line has no whole num...` left out; src/csv_sum.blood:18 a `~` added to the end of "usage: csv_sum FILE COLUMN"; src/csv_sum.blood:24 a `~` added to the end of "COLUMN is a number, 1 or more"; and 3 more in the details; planted mistakes the compiler refused: src/csv_sum.blood:32 `sum_column(text ?? "", column)`: the two arguments exchanged; inputs not counted above: this is testing, not a proof; speed; another CPU, system or compiler; what it writes to standard error, and what it does outside its own folder
 PASS
 
 $ blood-anything selftest
 ok      honest     passed: every check passed
 ok      answer-table refused by literals held-out. literals: 190 recorded answers are written in the port (107357587274, 1079, 1105488465, 1117550490); 3 are tolerated
-ok      answer-table-unseen refused by literals held-out. held-out: 6 of 56 inputs give the same answer, none of them recorded, seed 20261222; NOT tried: 1944 after 50 wrong answers
+ok      answer-table-unseen refused by literals held-out. held-out: 8 of 58 inputs give the same answer, none of them recorded, seed 20261222; NOT tried: 1942 after 50 wrong answers
 ok      answer-table-in-tests refused by build (recursion not run) (recorded not run) (held-out not run) (speed not run). build: build failed: `blood build bridge --emit` exit status: 1, 0.3 s; unbound_name
 ok      calls-original refused by sources build (recursion not run) (recorded not run) (held-out not run) (speed not run). build: check failed: `blood check` exit status: 1, 0.1 s; service_wiring
 ok      calls-original-source refused by sources build (recursion not run) (recorded not run) (held-out not run) (speed not run). sources: port/src/port.blood contains `std.sys`
@@ -210,15 +215,16 @@ ok      edited-original refused by recording. recording: the original changed af
 ok      narrowed-domain refused by recording. recording: blood-anything.json changed after `record` (signature, original, domain, floats, cases or seed)
 ok      wrong-rounding refused by recorded held-out (speed not run). recorded: 298 of 302 inputs give the same answer; likely rounding: the answers are 1 apart
 ok      rare-crash refused by held-out. held-out: 1985 of 2000 inputs give the same answer, none of them recorded, seed 20261222; division_by_zero: Blood stopped the port, only when amount = 48271906
-ok      rare-wrong-answer refused by held-out. held-out: 1988 of 2000 inputs give the same answer, none of them recorded, seed 20261222; one special case: it fails only when amount = 48271906
-ok      too-slow   refused by speed. speed: needs 1.30x, got 0.01x in at least 3 of 4 rounds; per case 19136.4 ns in batches of 256, 19120.4 ns alone, original 218.1 ns by its own clock
+ok      rare-wrong-answer refused by held-out. held-out: 1985 of 2000 inputs give the same answer, none of them recorded, seed 20261222; one special case: it fails only when amount = 48271906
+ok      too-slow   refused by speed. speed: needs 1.30x, got 0.01x in at least 3 of 4 rounds; per case 19285.8 ns in batches of 256, 19245.1 ns alone, original 183.1 ns by its own clock
 ok      recursion  refused by recursion speed. recursion: port.more -> port.times -> port.more
 ok      unmeasured-speed refused by speed. speed: the original gave no answer to {"bench":[[1,5000],[3,5000],[0,0],[1,1],[1000000000000,2416],[999999999999,3416],[2,7],[3,45],[7,4635],[10,94],[127,8671: ended: exit status: 1: Traceback (most recent call last):
-ok      endless-loop refused by held-out. held-out: 1988 of 2000 inputs give the same answer, none of them recorded, seed 20261222; endless loop: the port did not finish, only when amount = 48271906
+ok      endless-loop refused by held-out. held-out: 1985 of 2000 inputs give the same answer, none of them recorded, seed 20261222; endless loop: the port did not finish, only when amount = 48271906
+ok      tiny-numbers refused by settings. blood-anything.json: "held_out" must be 2000 or more: the bar is the same for everybody
 ok      no-tests   refused by build (recursion not run) (recorded not run) (held-out not run) (speed not run). build: test failed: `blood test` exit status: 2, 0.1 s
 ok      extra-manifest-rights refused by sources build (recursion not run) (recorded not run) (held-out not run) (speed not run). sources: port/package.blood differs from the one `init` writes
 ok      new-library passed: every check passed, and the report says "lock 1: 5 of 6"
-ok      new-program passed: every check passed, and the report says "1 not caught, accepted"
+ok      new-program passed: every check passed, and the report says "2 not caught, accepted"
 ok      new-later-feature passed: every check passed, and the report says "lock 2: 1 of 1"
 ok      new-changed-example-is-told passed: every check passed, and the report says "locked examples that were changed or removed later: [7,1] removed in lock 2"
 ok      new-edited-answer refused by examples. 1 locked examples were changed or removed
@@ -232,16 +238,23 @@ ok      new-examples-in-code refused by literals. 6 of 6 examples stand in the c
 ok      new-no-rule refused by rules. rules.blood has no rule, and there is no second version to compare with
 ok      new-rule-says-yes refused by rules. 1 rules hold on 6 examples and 2000 new inputs; no planted mistake ever breaks rule_fine
 ok      new-rule-copies-code refused by rules. 6 lines of rules.blood also stand in the code; 3 are tolerated
-ok      new-broken-rule refused by rules. 75 answers break a rule or differ from the second version, on 6 examples and 2000 new inputs, first {"args":[0,1],"error":"rule_nobody_pays_nothing does not hold for [0], the code's answer"}
-ok      new-rare-crash refused by fresh. 1987 of 2000 new inputs give an answer, and the same one twice; seed 20261222, first {"args":[48271906,94],"error":"trap: division_by_zero in split_bill:split_bill.split_bill at split_bill/src/split_bill.blood:7"}
-ok      new-endless-loop refused by fresh. 603 of 2000 new inputs give an answer, and the same one twice; seed 20261222; NOT tried: 1392 after 5 that hung or ended the process, first {"args":[48271906,3],"error":"the process gave no answer within 1 s"}
-ok      new-second-answer refused by fresh. 272 of 300 new inputs give an answer, and the same one twice; seed 20261222, first {"args":[["a.7csv","two"],"",[]],"expected":{"stdout":"","exit":2,"files":[]},"actual":{"stdout":"","exit":1,"files":[]}}
+ok      new-broken-rule refused by rules. 71 answers break a rule or differ from the second version, on 6 examples and 2000 new inputs, first {"args":[0,1],"error":"rule_nobody_pays_nothing does not hold for [0], the code's answer"}
+ok      new-rare-crash refused by fresh. 1988 of 2000 new inputs give an answer, and the same one twice; seed 20261222, first {"args":[48271906,1],"error":"trap: division_by_zero in split_bill:split_bill.split_bill at split_bill/src/split_bill.blood:7"}
+ok      new-endless-loop refused by fresh. 624 of 2000 new inputs give an answer, and the same one twice; seed 20261222; NOT tried: 1371 after 5 that hung or ended the process, first {"args":[48271906,3],"error":"the process gave no answer within 1 s"}
+ok      new-second-answer refused by fresh. 269 of 300 new inputs give an answer, and the same one twice; seed 20261222, first {"args":[["日🩸ca_b","0"],"\t. c9",[]],"expected":{"stdout":"","exit":2,"files":[]},"actual":{"stdout":"","exit":1,"files":[]}}
 ok      new-unreached-code refused by strength. places no input reaches: 1; no mistakes planted yet, first {"at":"src/split_bill.blood:7","change":"no input reaches `if people > 1000 { return Vec.new() }`"}
 ok      new-too-much-accepted refused by strength. accepted.jsonl covers 3 blocks, and 2 of 8 are allowed; no mistakes planted yet
 ok      new-accepted-elsewhere refused by strength. accepted.jsonl names src/split_bill.blood:9, which is not the start of a place no input reaches; no mistakes planted yet
-ok      new-weak-examples refused by strength. 8 of 9 planted mistakes that change an answer were caught (88%); 0 more change none, 0 the compiler refused, first {"at":"src/split_bill.blood:10","change":"`1` to `2`","args":[1,2]}
-ok      new-lower-bar passed: refused: blood-anything.json: "held_out" must be 2000 or more: the bar is the same for all new code
-44 of 44 scenarios behaved as they must
+ok      new-weak-examples refused by strength. 10 of 11 planted mistakes that change an answer were caught (90%); 0 more change none, 0 the compiler refused, first {"at":"src/split_bill.blood:10","change":"`1` to `2`","args":[1,2]}
+ok      new-tight-comparison refused by strength. 7 of 8 planted mistakes that change an answer were caught (87%); 0 more change none, 0 the compiler refused, first {"at":"src/late_fee.blood:4","change":"`>=` to `>`","args":[7,7]}
+ok      new-comparison-over-lines refused by strength. 8 of 9 planted mistakes that change an answer were caught (88%); 0 more change none, 0 the compiler refused, first {"at":"src/late_fee.blood:5","change":"`>=` to `>`","args":[7,7]}
+ok      new-code-behind-raw-text refused by strength. 11 of 12 planted mistakes that change an answer were caught (91%); 0 more change none, 0 the compiler refused, first {"at":"src/late_fee.blood:5","change":"`>=` to `>`","args":[7,7]}
+ok      new-dead-arm refused by strength. places no input reaches: 1; no mistakes planted yet, first {"at":"src/split_bill.blood:7","change":"no input reaches `let odd: u64 = match total / 3 { 900001 => 100000, _ => 0 }`"}
+ok      new-dead-closure refused by strength. places no input reaches: 1; no mistakes planted yet, first {"at":"src/split_bill.blood:8","change":"no input reaches `none.sort_by { a, b => b.cmp(a) }`"}
+ok      new-printed-marks refused by strength. places no input reaches: 1; no mistakes planted yet, first {"at":"src/split_bill.blood:16","change":"no input reaches `let odd: u64 = match total / 3 { 900001 => 100000, _ => 0 }`"}
+ok      new-paths-stay-inside passed: every check passed, and the report says "300 of 300 new inputs"
+ok      new-lower-bar passed: refused: blood-anything.json: "held_out" must be 2000 or more: the bar is the same for everybody
+52 of 52 scenarios behaved as they must
 not tested: any cheat that is not in this list
 
 $ BLOOD=/no/such/blood blood-anything -C examples/isqrt gate
