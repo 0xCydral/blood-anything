@@ -46,6 +46,7 @@ Names in cells: `x y: f64`, `n k: u64`, `i j: i64`, `w: u32`, `s t: str`, `v: Ve
 | `untyped_literal` | A number or list with nothing to take its type from | `let q = 5; q == 5` | Write the type: `let q: u64 = 5; q == 5` or `5u64` |
 | `use_after_move` | The value was given away before | `keep(move s); show(s)` | Give a copy: `keep(s.clone()); show(s)` |
 | `view_escapes` | A borrowed part is returned, or kept longer than its source. **The line to change is the one marked `borrowed here`**, often a loop variable stored in a struct or list without `.clone()`; the first line is only where it leaves | `fn f(q: [str]) -> str { q[0] }` | Return a copy: `fn f(q: [str]) -> str { q[0].clone() }` |
+| `view_escapes` | The same, when a list of views is made from a **part** of a text (`s[1..]`) and kept | `fn f(q: str) -> u64 { let z = std.text.lines_views(q[1..]); z.len() }` | Copy the part first, or hand it to a function of its own: `fn f(q: str) -> u64 { let part = q[1..].clone(); let z = std.text.lines_views(part); z.len() }` |
 
 Some messages have no code:
 
@@ -96,6 +97,7 @@ as `scripts/windows-compiler.ps1` does; Windows must also have `LongPathsEnabled
 | `?` on a call that cannot fail | `fn f(q: str) -> u64 { show(q)? }` | `fn f(q: str) -> u64 { show(q) }` | `type_mismatch` |
 | `?` on an option in a function without one | `fn f(q: Option<u64>) -> u64 { q? }` | `fn f(q: Option<u64>) -> u64 { q ?? 0 }` | `type_mismatch` |
 | expected `Vec<T>`, found `[T]`: a new list returned as a slice | `fn f(q: [u64]) -> [u64] { [a + 1 for a in q] }` | `fn f(q: [u64]) -> Vec<u64> { [a + 1 for a in q] }` | `type_mismatch` |
+| expected `str`, found `view str`: `.clone()` of a view is a view | `let q = std.text.lines_views(s); let z: str = q[0].clone()` | `let q = std.text.lines_views(s); let z: str = q[0].to_owned()` | `type_mismatch` |
 | branches differ | `if b { 1.0 } else { 0u64 }` | `if b { 1.0f64 } else { 0.0 }` | `type_mismatch` |
 | cannot prove the refined type | `t.push_char('x')` ; `let q: u32 = 65; t.push_char(q)` | `t.push_scalar(65)`, `t.push_char(std.text.Char('x'))` | `type_mismatch` |
 

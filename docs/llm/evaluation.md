@@ -56,6 +56,28 @@ Five fresh agents, Opus 5.6 and Haiku 5.5 at medium effort, got the skill, the n
 - The skill was corrected after the first two runs, and the pages after all five. The gaps they named are in [new.md](new.md) now.
 - **Not tested:** these three examples on Linux, any program that runs for long, a server.
 
+## The text to paste, and nothing else
+
+Three more fresh agents got only the README's text for something new, with a folder and one sentence filled in. Nobody told them that it was a test or asked them to report trouble: what held them up was read from their
+activity afterwards.
+
+| Task | Model | Result | Checked again without the agent | Compiler errors |
+|---|---|---|---|---|
+| repeated lines in several files | Haiku | works | 150 random runs, no difference | 0, compiled at the first `check` |
+| time ranges merged, called from Python | Opus | works | 3,000 random lists, no difference | 0 |
+| longest line of each file, **after the fixes below** | Opus | works | 120 random runs, no difference | 2 (`type_mismatch`, `view_escapes` twice in a row) |
+
+What held them up, and what changed:
+
+- **Clang on Windows:** the skill did not say where it usually is. The second agent searched whole disks for about four minutes. The skill now names the folders, and the third agent found it at the first look.
+- **Broken text in one of several files:** the message could not name the file. [new.md](new.md) now shows how. The third agent solved it its own way.
+- **Views:** `.clone()` of a `view str` is still a view, and a list of views over a part of a text cannot be kept. Both are in [errors.md](errors.md) now. This last change was not tested with another agent.
+- **Examples first:** the two Opus runs wrote them down before the code, and one saw 8 of 9 fail against empty code. Haiku wrote examples and code in one step, and corrected a wrong expected answer after it saw the
+  program's. The text cannot enforce the order.
+
+Limits: one run per task, on one Windows PC where the compiler was already built. Haiku also loaded a copy of the skill that was installed there and names the compiler's place. The pages came from a local server,
+because they were not public yet; only the address in the text differed. Nothing here ran on Linux.
+
 ## Less text, same result
 
 After the first twelve runs the pages were split, so that a port needs about 13,000 tokens of reading in place of 29,000. Six fresh agents repeated the four harder ports.

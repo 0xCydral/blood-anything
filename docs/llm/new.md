@@ -36,7 +36,7 @@ Three complete examples in this repository, each written by an agent that had on
 | `std.sys.Env` | arguments, variables | `std.os.args()`, `std.sys.Env.var("HOME")` |
 | `std.sys.Clock` | time | `std.sys.Clock.now()`, in nanoseconds |
 
-`blood map --sig` does not list the members of a service: `blood show --docs std.sys.Fs` does. `blood guide effects` explains the rules.
+Text fits wherever a signature says `[u8]`, so `write_out("$n\n")?` is right. `blood map --sig` does not list the members of a service: `blood show --docs std.sys.Fs` does. `blood guide effects` explains the rules.
 
 ## A program that is tested without disk or screen
 
@@ -157,7 +157,27 @@ place (`at`), the `field` and what was `expected`. `blood map --sig 'std.json.*'
 ## Failures
 
 - One `enum` per part of the program (`CsvError.Row { line, cells, want }`), with what the message needs. Text is written in `main`, not where it fails.
-- `fails` lists everything that can happen: `read_text` fails with `std.sys.IoError` and with `std.Malformed` (not UTF-8).
+- `fails` lists everything that can happen: `read_text` fails with `std.sys.IoError`, which holds the path, and with `std.Malformed` (not UTF-8), which does not. With more than one file, turn it into your own failure where the path is known:
+
+```blood
+struct NotText { path: str }
+
+fn read(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, NotText } {
+    std.sys.Fs.read_text(path) catch {
+        std.Malformed { .. } => fail NotText { path: path.clone() }
+        _ => ?                                          // every other failure passes on
+    }
+}
+
+test "the message can name the file" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.write_atomic("/x", [0xff])?
+        let seen = try { read("/x")? } catch { NotText { path } => path.clone(), _ => "other" }
+        assert seen == "/x"
+    }
+}
+```
+
 - `try f()` makes a `Result` only when `f` has exactly one failure type. With more: `try { f()?; .. } catch { .. }`.
 - `main` that lets a failure out prints `blood failure:` and ends with exit code 1. A trap ends with 101.
 - A `catch` that swallows everything (`_ => 0`) hides the next mistake. Name the failure; `blood lint` complains otherwise.

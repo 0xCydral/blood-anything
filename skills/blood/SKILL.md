@@ -18,7 +18,9 @@ echo '1ed9c1a22f26a5de04901a0cd2ac4e5dc86fc74dc1151231d30cc01f88a1b9c8  blood-0.
   mkdir -p ~/blood-0.0.19 && tar xzf blood-0.0.19-linux-x86_64.tar.gz -C ~/blood-0.0.19 && export PATH=~/blood-0.0.19:$PATH
 ```
 
-Windows has no release. Look for `%LOCALAPPDATA%\Programs\Blood\bin\blood.exe`, set `BLOOD` to it and `BLOOD_CC` to LLVM's `clang.exe`, and run `& $env:BLOOD check`. Not there: [how to build it once](https://github.com/0xCydral/blood-anything/blob/main/docs/llm/windows.md).
+Windows has no release. Look for `%LOCALAPPDATA%\Programs\Blood\bin\blood.exe` and run it by that path. Not there: [how to build it once](https://github.com/0xCydral/blood-anything/blob/main/docs/llm/windows.md).
+
+`check`, `show` and `map` need no Clang; `test`, `run` and `build` do. Not on PATH? Look in `C:\Program Files\LLVM\bin` and `C:\LLVM*\bin`, and set `BLOOD_CC` to its `clang.exe`. Don't search the whole disk: ask, or start with `blood test --engine vm`, which needs none.
 
 ## Work like this
 
