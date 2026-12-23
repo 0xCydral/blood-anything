@@ -47,7 +47,7 @@ fn filled(text: str) -> u64 {
     n
 }
 
-pub fn main() -> u8 needs { std.sys.Host } {     // files, printing, arguments, clock
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {   // arguments, files, printing
     let args = std.os.args()                      // without the program's own name
     if args.len() != 1 {
         std.sys.Stdio.eprintln("usage: count FILE")
@@ -67,6 +67,17 @@ test "empty lines do not count" { assert filled("a\n\n b \n") == 2 && filled("")
 ```
 
 `package.blood` names the start: `entry: "count.main"`. Keep the work in functions without `needs`, like `filled`: easy to test. A helper that reads files says `needs { std.sys.Fs } fails { std.sys.IoError }`.
+
+## Have it checked
+
+With the tool [blood-anything](https://github.com/0xCydral/blood-anything) new code gets a judge. It fits one function that only calculates, or a program with arguments, standard input, output and files:
+
+```sh
+blood-anything new NAME --kind library '(xs: [f64]) -> f64'    # or --kind program
+blood-anything -C NAME next                                     # names the one next step, until gate says PASS
+```
+
+The order is examples and rules by hand, `lock`, the code, `gate`. The page `new` has the files and what each refusal asks for. Without the tool: write the examples as tests before the code.
 
 ## The language in one example
 
@@ -181,4 +192,4 @@ Pages: `https://raw.githubusercontent.com/0xCydral/blood-anything/main/docs/llm/
 - `embedding`: calling Blood from C, Rust, Python and Node, structs, threads, Windows.
 - `more`: views, SIMD, threads.
 
-All in one file: https://raw.githubusercontent.com/0xCydral/blood-anything/main/llms-full.txt. The repository: https://github.com/0xCydral/blood-anything. Coming there: `blood-anything new` for new projects, and a `gate` for new code.
+All in one file: https://raw.githubusercontent.com/0xCydral/blood-anything/main/llms-full.txt. The repository: https://github.com/0xCydral/blood-anything.

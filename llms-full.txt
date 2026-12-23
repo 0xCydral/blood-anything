@@ -4,21 +4,21 @@
 
 Write something new in Blood, or port one pure function to it, and check the result. Blood 0.0.19, a young language you have not seen in training:
 **it looks like Rust and is not.** Read `docs/llm/blood.md` before writing any `.blood` file. Without this repository, `blood-anything guide PAGE`
-prints the same pages: `agents blood porting python javascript lua rust c go errors std output example more embedding windows float_text text_rules original_py`.
+prints the same pages: `agents skill new blood porting python javascript lua rust c go errors std output example more embedding windows float_text text_rules original_py`.
 
 | File | Tokens | Open it |
 |---|---|---|
-| `skills/blood/SKILL.md` | 3.0k | when you write something **new** in Blood, a program or a library: this one page is enough to start |
-| `docs/llm/new.md` | 3.0k | next, for a whole program or library: order of work, files, folders, JSON, network, tests in memory |
+| `skills/blood/SKILL.md` | 3.1k | when you write something **new** in Blood, a program or a library: this one page is enough to start |
+| `docs/llm/new.md` | 4.1k | next, for a whole program or library: order of work, files, folders, JSON, network, tests in memory |
 | `docs/llm/blood.md` | 7.7k | always, first, for a port: the language, right and wrong side by side |
 | `docs/llm/porting.md` | 2.9k | always: steps, settings, how languages differ |
 | `docs/llm/from-python.md` | 1.7k | your source is Python; else `from-javascript.md` (also TypeScript), `from-lua.md`, `from-rust.md`, `from-c.md`, `from-go.md` |
 | `docs/llm/errors.md` | 4.7k | only when the compiler or `diff` complains: search the code |
 | `docs/llm/std.md` | 6.1k | when you need a std function: search the name |
-| `docs/llm/output.md` | 0.6k | when a program reads the tool's `--json` |
+| `docs/llm/output.md` | 0.8k | when a program reads the tool's `--json` |
 | `docs/llm/example.md` | 1.8k | when you want to see a finished port |
 | `docs/llm/more.md` | 0.7k | views, SIMD, threads, files |
-| `docs/llm/embedding.md` | 2.4k | when you call a finished port from a program |
+| `docs/llm/embedding.md` | 2.6k | when another program calls your code |
 | `docs/llm/windows.md` | 0.9k | when you work on Windows or the program runs there |
 
 ## Which way
@@ -30,22 +30,19 @@ prints the same pages: `agents blood porting python javascript lua rust c go err
 
 ## Something new
 
-<!-- OPEN: run with the finished tool. -->
 ```sh
-blood-anything new NAME --kind library '(a: f64) -> f64'   # or --kind program; builds at once
-#   write NAME/examples.jsonl, five or more: {"args": [2.0], "ok": 4.0, "why": "worked out by hand: 2 x 2"}
-#   write NAME/rules.blood: pub fn rule_NAME(args.., answer) -> bool, true for every input
+blood-anything new NAME --kind library '(a: f64) -> f64'   # or --kind program, without a signature; builds at once
+#   write NAME/examples.jsonl, five or more: {"args": [2.0], "ok": 4.0, "why": "by hand: 2 x 2"}
+#   write NAME/rules.blood: pub fn rule_X(a: f64, answer: f64) -> bool, true for every input
 blood-anything -C NAME lock                                # before the code: at least five examples must fail now
-#   write the code and its tests
-blood-anything -C NAME build                               # check, test, build
+#   write NAME/src/NAME.blood
+blood-anything -C NAME build
 blood-anything -C NAME diff                                # the examples
 blood-anything -C NAME fuzz                                # the rules, on fresh inputs
 blood-anything -C NAME gate                                # the only command that says PASS. Done means PASS
 ```
 
-- Never take an expected answer from the program's own output. When the gate shows an input that no example covers, work out its answer by hand.
-- A new option in a finished project: add its examples, `lock`, see them fail, then write the code.
-- Keep error handling that no example reaches. Test it with a service that fails, or list the line with a reason.
+`docs/llm/new.md` has the form of a program's examples, the limits, and what each answer of `gate` asks for. Never take an expected answer from the program's own output.
 
 ## A port
 
@@ -121,13 +118,62 @@ this page is the next step. The language: [blood.md](blood.md). Calling a librar
 5. **Then the thin part**, tested in memory (below), and last `main`, which turns every failure into a message and an exit code.
 6. `blood lint`, `blood test --release`, `blood build`, and run the real program on real input, also with wrong usage and a missing file.
 
-Three complete examples in this repository, each written by an agent that had only the skill: `examples/csvstat` (arguments, files, standard input, JSON), `examples/closest`
+Two examples pass the gate below: `examples/split_bill` and `examples/csv_sum`. Three larger ones are plain Blood without it, each written by an agent that had only the skill: `examples/csvstat` (arguments, files, standard input, JSON), `examples/closest`
 (library for Python and Node.js) and `examples/linkcheck` (folders, files, network, threads).
+
+## Checked by `blood-anything`: the way to a PASS
+
+Use it when the code is one function that only calculates, or a program that uses arguments, standard input and output, and files. It has no network, no clock, starts no other program, and does not check speed.
+For anything else, follow the order above with `blood check` and `blood test`.
+
+```sh
+blood-anything new NAME --kind library '(total: u64, people: u32) -> [u64]'      # or: new NAME --kind program
+blood-anything -C NAME next                                                       # always names the one next step
+```
+
+1. **`examples.jsonl`**, one JSON object per line, five or more different inputs: `{"args": [1000, 3], "ok": [334, 333, 333], "why": "3 x 333 = 999, one cent is left for the first"}`. `why` says how you know.
+2. **`rules.blood`**: what must hold for **every** input, not a second copy of the code. Records of the signature are `NAME.Line` there.
+
+```blood
+namespace rules
+
+pub fn rule_nothing_lost(total: u64, people: u32, answer: [u64]) -> bool {
+    let sum: u64 = 0
+    for share in answer { sum += share }
+    people == 0 || sum == total
+}
+```
+
+3. **`lock`** before the code. At least five examples must fail against the empty code. An example with the answer of the empty code (`[]`, `0`) passes at once and does not count.
+4. **The code** in `src/NAME.blood`. A list in the signature is `[T]`, and the function returns `Vec<T>`. Then `build`, `diff` (the examples) and `fuzz` (fresh inputs and rules).
+5. **`gate`**. A later feature: add its examples, `lock`, see them fail, write it.
+
+**A program** gets `[[arguments], "standard input", [files]]`, runs in a folder with only these files, and answers with everything it leaves there. What it prints to standard error is not compared:
+
+```json
+{"args": [["a.csv", "2"], "", [{"name": "a.csv", "content": "x,10\ny,-4\n"}]], "ok": {"stdout": "6\n", "exit": 0, "files": [{"name": "a.csv", "content": "x,10\ny,-4\n"}]}, "why": "10 - 4 = 6"}
+```
+
+Its rules have the form `pub fn rule_X(args: [str], stdin: str, files: [program.File], answer: program.Outcome) -> bool`, with `answer.stdout`, `answer.exit` and `answer.files`.
+
+| `gate` says | It means | Do |
+|---|---|---|
+| `fresh`: no answer within 10 s, or a trap | an input you did not think of | handle it. If it can never come, limit it: `"domain": {"people": {"max": 1000}}` in `blood-anything.json` |
+| `strength`: a planted mistake was not caught, with an input | no example or rule notices when this line is wrong | work out the right answer for that input **by hand** and add it as an example, then `lock` |
+| `strength`: no input reaches a place | code that nothing tries | add an example that gets there, or a Blood test with a service that fails. If neither is possible: `{"at": "src/NAME.blood:38", "why": "only when the disk is full"}` in `accepted.jsonl`. **Never delete error handling for a PASS** |
+| `rules`: no planted mistake ever breaks a rule | the rule may say too little | only a hint, unless it is so for every rule |
+| `examples`: only N failed when they were locked | they came after the code | write examples for what is still missing first |
+| `sources` | an `@export`, another service, or a changed `package.blood` | take it out; to call the code from outside see below |
+
+**Calling a checked library:** `build` leaves `.work/libbridge.so` or `.work\bridge.dll` with one function, `ba_call`. [embedding.md](embedding.md) has a Python caller for it. For an `@export` of your own make a second package
+with a copy of `src` and one more file for the export; `gate` does not cover that file, so compare its answers with the examples yourself.
+
+A PASS says that the code does what the examples and rules say, and that they would notice a mistake. It can't say that they are what the person wanted: show them.
 
 ## Rights: `needs`, `provide`, `caps`
 
 - A function that touches the world says so: `needs { std.sys.Fs }`. So does every function that calls it. Without it: `service_wiring`.
-- `main` says `needs { std.sys.Host }` and gets files, printing, arguments and clock. A test says `provide { .. } { .. }` and chooses real or pretended ones.
+- `main` names what it uses: `needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }` for arguments, files and printing. `std.sys.Host` is all services at once; a program under `gate` can't use it. A test says `provide { .. } { .. }` and chooses real or pretended ones.
 - `caps` in `package.blood` is the upper limit for the whole package: `caps: []` for a library that must not touch anything, `caps: [.Fs, .Stdio, .Env]` for a file tool. Leave it out and the package may use what its `needs` add up to.
 
 | Service | For | Examples |
@@ -161,7 +207,7 @@ fn run(config: str) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError,
     std.sys.Stdio.write_out(report(c, text))?
 }
 
-pub fn main() -> u8 needs { std.sys.Host } {
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
     let args = std.os.args()
     if args.len() != 1 {
         std.sys.Stdio.eprintln("usage: report CONFIG < TEXT")
@@ -1663,9 +1709,13 @@ One check:
 | `cases` | up to five of `{"args", "expected", "actual"}`; `"error"` instead of `"actual"` when the port stopped. `"cut": true` when shortened |
 | `cases_total` `log` | how many cases the details file has; the first lines of the compiler |
 
-`gate` runs these checks: `recording` (unchanged, and the original still agrees), `literals` (no copied answers), `sources` (no way out of the
+For a port `gate` runs these checks: `recording` (unchanged, and the original still agrees), `literals` (no copied answers), `sources` (no way out of the
 port), `build`, `recursion`, `recorded`, `held-out` (fresh inputs), `speed`, `unchanged` (no file changed meanwhile).
 A failed `held-out` puts `--seed N` into `next`, so the same inputs come again. A pass with `--seed` asks for one more run without it.
+
+For new code `gate` runs: `sources`, `literals`, `build`, `recursion`, `examples`, `fresh` (2,000 new inputs for a library, 300 for a program, each twice), `rules`, `strength` (planted mistakes, only when all others pass) and
+`unchanged`. In `strength` a mistake that nothing noticed is a case `{"at", "change", "args"}`, without the program's own answer, and a place that no input reaches is `{"at", "change"}`. Its `counts` are `planted possible caught
+missed percent same refused accepted_not_caught tests_only_unnoticed`.
 
 <!-- docs/llm/example.md -->
 
@@ -1874,7 +1924,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
 
 <!-- docs/llm/embedding.md -->
 
-# Calling a finished port from a program
+# Calling Blood code from a program
 
 Answers: how to load Blood code from C, Rust, Python or any language with a C interface, on Linux and on Windows. Blood 0.0.19.
 
@@ -1900,6 +1950,27 @@ Keep the original in the program: use it when the library does not load, the CPU
 `uint64_t ba_call(uint64_t count, const uint8_t *in, size_t in_len, uint8_t *out, size_t out_len)` answers `count` cases, arguments one after the other: integers and floats in
 their size, `bool` one byte, text and lists a `u32` length and then the content, an optional value one byte 0 or 1 and then the value, a record its fields in order.
 It returns the bytes it needs; when that is more than `out_len`, nothing was written: call again with more room. `UINT64_MAX`: the input could not be read.
+
+The whole way in Python, for `(total: u64, people: u32) -> [u64]`:
+
+```python
+import ctypes, struct
+
+lib = ctypes.CDLL("split/.work/libbridge.so")                 # Windows: bridge.dll there, with its full path
+lib.ba_call.restype = ctypes.c_uint64
+lib.ba_call.argtypes = [ctypes.c_uint64, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_size_t]
+
+def split(total, people):
+    data = struct.pack("<QI", total, people)                  # the arguments, one after the other
+    out = ctypes.create_string_buffer(4 + 8 * people)         # room for a list: its length as u32, then its items
+    size = lib.ba_call(1, data, len(data), out, len(out))
+    if lib.blood_cdylib_last_trap():
+        raise RuntimeError("split trapped")
+    if size > len(out):                                       # too little room, or the input could not be read
+        raise RuntimeError("no answer")
+    count, = struct.unpack_from("<I", out)
+    return list(struct.unpack_from(f"<{count}Q", out, 4))
+```
 
 ## Your own export
 

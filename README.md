@@ -28,7 +28,7 @@ Not affiliated with the makers of Blood.
 
 [Blood](https://github.com/anomalyco/blood) is a young programming language that compiles to fast machine code. It is so new that a coding agent has to learn it first. This repository teaches it, and checks what the agent wrote:
 
-- **Write anything new:** a command-line program, or a library that Python, Node.js or C can call. The agent writes down examples and rules before the code. The tool then runs the code on both and on fresh inputs. It also plants mistakes, to see whether the examples would notice them.
+- **Write anything new:** a command-line program, or a library that Python, Node.js or C can call. The agent writes down examples and rules before the code. The tool then runs the examples, tries the rules on fresh inputs, and plants mistakes in the code to see whether anything notices them.
 - **Port anything old:** one slow function, from Python, JavaScript, C, Lua, Go or anything else that can read and write lines of text. The original stays. The tool records its answers and compares the new version with them, and on fresh inputs too.
 
 Either way it prints `PASS` only when every check ran and succeeded, and it lists what it did not test. You don't have to know Blood: the pages were tested with agents that had to learn it from them alone.
@@ -45,8 +45,6 @@ Either way it prints `PASS` only when every check ran and succeeded, and it list
   <img src="docs/assets/explainer.gif" alt="Explainer film without sound. blood-anything teaches your agent Blood, and checks the work. You ask your agent: make it fast, something new or old code to port. First the right answers are written down: by hand for new code, recorded from the original for old code. Blood is a young language, compiled to fast machine code, and your agent never learned it. blood-anything teaches it, and the agent writes the code. The code is checked against the right answers: for the square root of 100 it says 11 instead of 10. That one goes back, is fixed and is checked again. The end is a PASS that lists what was not tested." width="1012" style="width:100%;max-width:1012px;height:auto">
 </picture></p>
 
-The lock and the `PASS` in the film work for ports today; for new code they are being built.
-
 1. **You say what you want:** something new, or an old function that is too slow.
 2. **What is right gets written down first:** examples worked out by hand for new code, the recorded answers of the original for a port.
 3. **Your agent writes the Blood code.** This repository teaches it how.
@@ -56,15 +54,13 @@ The lock and the `PASS` in the film work for ports today; for new code they are 
 
 **Something new.** Replace the words in capitals:
 
-<!-- OPEN: the commands `new`, `lock` and the gate for new code must be in main. Run this text with a fresh agent before it goes public. -->
 ```text
 Write this in the Blood language, in the folder FOLDER: WHAT IT SHOULD DO.
-Get https://github.com/0xCydral/blood-anything and run `cargo install --path . --locked` in it.
-Read its skills/blood/SKILL.md and docs/llm/new.md completely before you write any code: Blood is newer
-than your training and is not Rust.
+Install https://github.com/0xCydral/blood-anything as its README says. Then read `blood-anything guide skill` and
+`blood-anything guide new` completely before you write any code: Blood is newer than your training and is not Rust.
 First write down examples and rules, with answers worked out by hand, and lock them. Then write the code.
 You are done when `blood-anything -C FOLDER gate` says PASS.
-Then show me the examples, a run of the finished program, and what the report lists as not tested.
+Then show me the examples and the rules, a run of the program, and what the report lists as not tested.
 ```
 
 **An existing function.** Replace `FUNCTION` and `FILE`:
@@ -79,19 +75,19 @@ You are done when `blood-anything -C blood/FUNCTION gate` says PASS.
 Then show me the report, including what it lists as not tested.
 ```
 
-If you already have a copy of this repository, name its folder instead of the address.
+If you already have a copy of this repository, name its folder instead of the address, and it is installed from there.
 
 ## Status
 
-Version 0.3.0. The tool runs end to end on Linux and on Windows, and a [script installs it](#install). Every push is [checked on Linux](https://github.com/0xCydral/blood-anything/actions/workflows/ci.yml): the tests, every code example in the pages, the gate on every ported example and the self-test. On Windows the push runs the tool's own tests only, and the rest is run by hand. The transcripts are in the repository.
+Version 0.3.0. The tool runs end to end on Linux and on Windows, and a [script installs it](#install). Every push is [checked on Linux](https://github.com/0xCydral/blood-anything/actions/workflows/ci.yml): the tests, every code example in the pages, the gate on every example that has one, three more examples, and the self-test. On Windows the push runs the tool's own tests only, and the rest is run by hand. The transcripts are in the repository.
 
 | Area | State |
 |---|---|
-| Checking a port on Linux | Works on x86-64. All four Python examples pass, and the tool refuses all 19 cheats of its self-test. [Transcript](docs/linux-proof.txt). |
+| Checking a port on Linux | Works on x86-64. All four Python examples pass, and the self-test refuses all 39 cheats it plants, 19 for ports and 20 for new code. [Transcript](docs/linux-proof.txt). |
 | Checking a port on Windows | Works on x86-64, with the same examples and self-test. Blood has no Windows release, so you build its compiler once with the scripts here. [Transcript](docs/windows.txt). |
-| Checking new code | <!-- OPEN: state and transcript, once the gate for new code is in main. --> |
+| Checking new code | Works on Linux and Windows, new in 0.3.0. Two examples pass, a library and a program. A library is one function that only calculates. A program may use its arguments, standard input and output, and files, but no network, clock or other programs. [What else it can't do](#known-limits). |
 | Teaching agents Blood | Works. Two models ported six functions each, and all 12 ports passed the gate. Two of them still treat one rare letter differently. Five agents wrote something new, and all five programs work. [Method and limits](docs/llm/evaluation.md). |
-| Speed | Depends on the original. Three of the Python examples became 3, 4 and 23 times faster. The fourth, mostly text and records, did not gain. Code that is already compiled often does not gain. |
+| Speed | Depends on the original. Three of the Python examples became 3, 4 and 24 times faster. The fourth, mostly text and records, did not gain. Code that is already compiled often does not gain. |
 | Blood itself | Early pre-alpha. Another version of Blood needs a new version of this tool. |
 | Other systems | macOS and ARM are not tested. |
 
@@ -102,11 +98,11 @@ Version 0.3.0. The tool runs end to end on Linux and on Windows, and a [script i
   <img src="docs/how-it-works.svg" alt="Flow diagram with two ways in. New: from the idea to examples and rules, written before the code. Old: from the original to a locked recording of its answers. Both lead to code in Blood, written by your agent. The check uses the real compiler, known answers and fresh inputs. The result is PASS with a list of what is not tested, or a wrong answer goes back with the input that caused it." width="880">
 </picture></p>
 
-1. **Say what is right, before the code.** For something new, the agent writes examples with answers worked out by hand, and rules that must hold for every input. For a port, the tool asks the original many questions: edge cases, random inputs and your own.
-2. **Lock it.** A later change is noticed. For new code the tool also notes which examples the code could not answer yet, because an example copied from finished code proves nothing.
-3. **Write.** Your agent writes the code in Blood, with tests.
+1. **Say what is right, before the code.** For something new, the agent writes at least five examples with answers worked out by hand, and rules that must hold for every input. For a port, the tool asks the original many questions: edge cases, random inputs and your own.
+2. **Lock it.** A later change is noticed. For new code the tool also runs the examples against the still empty code, and at least five must fail. An answer copied from finished code would prove nothing.
+3. **Write.** Your agent writes the code in Blood.
 4. **Build and compare.** The real compiler checks the types, runs the tests and builds. Without a compiler the tool stops. The code then answers the known inputs and thousands of fresh ones. A wrong answer is shown with the input that caused it.
-5. **Decide.** `gate` repeats all of this from a clean build and looks for ways to cheat, such as a copied answer table. For a port it also measures the speed. For new code it plants mistakes and asks for more examples when nothing notices them. Then it says `PASS` or what is wrong.
+5. **Decide.** `gate` repeats all of this from a clean build and looks for ways to cheat, such as a copied answer table. For a port it also measures the speed. For new code it plants up to 60 mistakes, one at a time. When one changes an answer and no example or rule notices, it shows that input and asks for its right answer. Then it says `PASS` or what is wrong.
 
 For example, [`examples/basket`](examples/basket) prices a shopping basket, and Python writes 0.625 there as 0.62. When one rule of the port is changed so that it writes 0.63, the port still builds and passes its own test, but the comparison fails with 497 of 509 answers right and shows the inputs that expose the mistake.
 
@@ -134,7 +130,7 @@ sh install.sh
 On Windows, in PowerShell:
 
 ```powershell
-Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/0xCydral/blood-anything/main/install.ps1 -OutFile install.ps1
+Invoke-WebRequest -UseBasicParsing -OutFile install.ps1 https://raw.githubusercontent.com/0xCydral/blood-anything/main/install.ps1
 notepad install.ps1
 powershell -ExecutionPolicy RemoteSigned -File install.ps1
 ```
@@ -218,23 +214,22 @@ blood-anything -C myport fuzz --count 20000
 blood-anything -C myport gate
 ```
 
-**Write something new:**
+**Write something new.** [`examples/split_bill`](examples/split_bill) is this library, finished:
 
-<!-- OPEN: run these with the finished tool and compare the names and the output. -->
 ```sh
-# 1. Make a project that builds at once. --kind program for a command-line program.
-blood-anything new mylib --kind library '(xs: [f64]) -> f64'
+# 1. Make a project. It builds at once and does nothing yet. For a command-line program: --kind program, and no signature.
+blood-anything new split --kind library '(total: u64, people: u32) -> [u64]'
 
-# 2. Write mylib/examples.jsonl and mylib/rules.blood, with answers worked out by hand. Then lock them.
-blood-anything -C mylib lock
+# 2. Write split/examples.jsonl and split/rules.blood, with answers worked out by hand. Then lock the examples.
+blood-anything -C split lock
 
-# 3. Write the code and its tests. Repeat until all are fine: build, the examples, the rules on fresh inputs.
-blood-anything -C mylib build
-blood-anything -C mylib diff
-blood-anything -C mylib fuzz
+# 3. Write split/src/split.blood. Repeat until all are fine: the build, the examples, the rules on fresh inputs.
+blood-anything -C split build
+blood-anything -C split diff
+blood-anything -C split fuzz
 
 # 4. Ask for the verdict.
-blood-anything -C mylib gate
+blood-anything -C split gate
 ```
 
 | Command | What it does |
@@ -242,16 +237,16 @@ blood-anything -C mylib gate
 | `next` | Says where the project stands and names the next command. |
 | `guide [PAGE]` | Prints the pages that teach an agent this tool and Blood. |
 | `doctor` | Looks for the compiler, Clang and the original. |
-| `new NAME --kind KIND` | <!-- OPEN --> Writes a project for a new `program` or `library`. |
-| `lock` | <!-- OPEN --> Locks the examples of new code, and notes which ones the code could not answer yet. |
-| `init NAME SIGNATURE` | Writes a project for a port. |
+| `new NAME --kind KIND` | Writes a project in the folder `NAME`: a new `program` or `library`, or a `port`. |
+| `lock` | Locks the examples of new code, and notes which of them the code fails now. |
+| `init NAME SIGNATURE` | Writes a project for a port into the folder that `-C` names. |
 | `record` | Asks the original of a port for answers and locks them. |
-| `build` | Checks, tests and builds the port. `--windows DIR` also makes objects for a Windows PC. |
+| `build` | Checks, tests and builds the code. For a port, `--windows DIR` also makes objects for a Windows PC. |
 | `diff` | Compares the code with the recording, or with the examples. |
 | `fuzz` | Checks on fresh inputs: against the original, or with the rules. `--count N`, and `--seed N` to repeat a run. |
-| `bench` | Times both versions. |
+| `bench` | Times the original and the port. |
 | `gate` | Runs every check. Only this says `PASS`. |
-| `selftest` | Checks the tool itself: one honest port must pass and every planted cheat must be refused. |
+| `selftest` | Checks the tool itself: 5 honest projects must pass and 39 planted cheats must be refused. |
 
 Every command takes `--json`. The exit code is 0 when all is fine, 1 when a check failed or could not be made, 2 for wrong usage and 3 when there is no Blood compiler.
 
@@ -368,7 +363,7 @@ NaN and the infinities travel as `"NaN"`, `"Infinity"` and `"-Infinity"`. A miss
 
 ### Settings
 
-`blood-anything.json` holds the settings of one port:
+`blood-anything.json` holds the settings of one project. New code uses `kind`, `name`, `signature`, `records` and `domain`; the rest is for ports:
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -414,8 +409,8 @@ int32_t  blood_cdylib_last_trap(void);
 
 - That the port is equal for every input. It is testing, not a proof. Each report lists what it did not test.
 - That the original is right. The port copies its mistakes.
-- That new code does what you wanted. It does what the examples and rules say, so read them: the report ends with them.
-- That there is no cheat of a kind `selftest` does not plant. It plants 19, for example a copied answer table, an edited recording and a crash on one rare value.
+- That new code does what you wanted. It does what `examples.jsonl` and `rules.blood` say, and no tool knows whether they say the right thing. Read them.
+- That there is no cheat of a kind `selftest` does not plant. It plants 39, for example a copied answer table, an edited recording, a rule that always says yes and a crash on one rare value.
 - That a rare value is found when it is not written in the source. Numbers in the code are always tried, others only by chance. It happened in our own test: two ports passed although they took the character `Ⅳ` for a letter and the original did not. The tool now tries that character and refuses both, but it can't try every one.
 - That your whole program gets faster. The time is for the function, called from Rust.
 - Anything about the original's own time. It is measured by the original's clock and only checked against the wall clock.
@@ -425,7 +420,7 @@ int32_t  blood_cdylib_last_trap(void);
 | Path | What it holds |
 |---|---|
 | `src/` | The tool. `checks.rs` has the checks of `gate`, `blood.rs` runs the compiler, `host.rs` calls the port, `selftest.rs` plants the cheats. |
-| `examples/` | Four ports that pass. Three new things: `csvstat`, `closest` and `linkcheck`. `embed` for calling Blood from C and Python, and a probe for traps. |
+| `examples/` | Four ports that pass. New code that passes: `split_bill` and `csv_sum`. New code without the gate: `csvstat`, `closest` and `linkcheck`. `embed` for calling Blood from C and Python, and a probe for traps. |
 | `AGENTS.md`, `docs/llm/`, `skills/`, `recipes/` | What agents read, and Blood code to copy. |
 | `llms.txt`, `llms-full.txt` | An index and all pages in one file, made by `scripts/docs.py make`. |
 | `evaluation/` | Six originals in five languages, used to test the pages with fresh agents. |
@@ -439,7 +434,7 @@ int32_t  blood_cdylib_last_trap(void);
 
 ```sh
 cargo test                             # the tool's own tests, no Blood compiler needed
-blood-anything selftest                # one honest port and 19 cheats, needs the compiler
+blood-anything selftest                # 5 honest projects and 39 cheats, needs the compiler
                                        # and up to 1 GB in the temporary folder, removed at the end
 python3 scripts/docs.py check          # compiles every Blood example in the pages for agents, on Linux
 python3 scripts/docs.py make --check   # llms.txt, llms-full.txt and the token counts are up to date
@@ -453,7 +448,10 @@ The diagrams and the layouts of the banner are drawn by [`scripts/pictures.py`](
 
 ### Known limits
 
-- One pure function at a time. Files, the clock, random numbers and shared state stay outside the port.
+- A port or a new library is one pure function at a time. Files, the clock, random numbers and shared state stay outside.
+- A new program under the gate has no network, no clock and starts no other program. Without the gate Blood can do more: [new.md](docs/llm/new.md).
+- New code has no bundle: it is checked on the system where it is built. Its speed is not checked.
+- An agent that breaks its finished code, locks the examples and repairs it again gets past the lock. The history in Git shows it, the tool does not.
 - Packing lists and text for a call can cost more than the function. An export of your own with plain numbers avoids that, and `gate` does not check such an export.
 - On Linux x86-64 the port runs with files, network and starting programs blocked by the kernel. On Windows it does not.
 - A Windows report from `gate --bundle` trusts that `blood check` and `blood test` passed on Linux, and says so.

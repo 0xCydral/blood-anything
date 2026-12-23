@@ -2,21 +2,21 @@
 
 Write something new in Blood, or port one pure function to it, and check the result. Blood 0.0.19, a young language you have not seen in training:
 **it looks like Rust and is not.** Read `docs/llm/blood.md` before writing any `.blood` file. Without this repository, `blood-anything guide PAGE`
-prints the same pages: `agents blood porting python javascript lua rust c go errors std output example more embedding windows float_text text_rules original_py`.
+prints the same pages: `agents skill new blood porting python javascript lua rust c go errors std output example more embedding windows float_text text_rules original_py`.
 
 | File | Tokens | Open it |
 |---|---|---|
-| `skills/blood/SKILL.md` | 3.0k | when you write something **new** in Blood, a program or a library: this one page is enough to start |
-| `docs/llm/new.md` | 3.0k | next, for a whole program or library: order of work, files, folders, JSON, network, tests in memory |
+| `skills/blood/SKILL.md` | 3.1k | when you write something **new** in Blood, a program or a library: this one page is enough to start |
+| `docs/llm/new.md` | 4.1k | next, for a whole program or library: order of work, files, folders, JSON, network, tests in memory |
 | `docs/llm/blood.md` | 7.7k | always, first, for a port: the language, right and wrong side by side |
 | `docs/llm/porting.md` | 2.9k | always: steps, settings, how languages differ |
 | `docs/llm/from-python.md` | 1.7k | your source is Python; else `from-javascript.md` (also TypeScript), `from-lua.md`, `from-rust.md`, `from-c.md`, `from-go.md` |
 | `docs/llm/errors.md` | 4.7k | only when the compiler or `diff` complains: search the code |
 | `docs/llm/std.md` | 6.1k | when you need a std function: search the name |
-| `docs/llm/output.md` | 0.6k | when a program reads the tool's `--json` |
+| `docs/llm/output.md` | 0.8k | when a program reads the tool's `--json` |
 | `docs/llm/example.md` | 1.8k | when you want to see a finished port |
 | `docs/llm/more.md` | 0.7k | views, SIMD, threads, files |
-| `docs/llm/embedding.md` | 2.4k | when you call a finished port from a program |
+| `docs/llm/embedding.md` | 2.6k | when another program calls your code |
 | `docs/llm/windows.md` | 0.9k | when you work on Windows or the program runs there |
 
 ## Which way
@@ -28,22 +28,19 @@ prints the same pages: `agents blood porting python javascript lua rust c go err
 
 ## Something new
 
-<!-- OPEN: run with the finished tool. -->
 ```sh
-blood-anything new NAME --kind library '(a: f64) -> f64'   # or --kind program; builds at once
-#   write NAME/examples.jsonl, five or more: {"args": [2.0], "ok": 4.0, "why": "worked out by hand: 2 x 2"}
-#   write NAME/rules.blood: pub fn rule_NAME(args.., answer) -> bool, true for every input
+blood-anything new NAME --kind library '(a: f64) -> f64'   # or --kind program, without a signature; builds at once
+#   write NAME/examples.jsonl, five or more: {"args": [2.0], "ok": 4.0, "why": "by hand: 2 x 2"}
+#   write NAME/rules.blood: pub fn rule_X(a: f64, answer: f64) -> bool, true for every input
 blood-anything -C NAME lock                                # before the code: at least five examples must fail now
-#   write the code and its tests
-blood-anything -C NAME build                               # check, test, build
+#   write NAME/src/NAME.blood
+blood-anything -C NAME build
 blood-anything -C NAME diff                                # the examples
 blood-anything -C NAME fuzz                                # the rules, on fresh inputs
 blood-anything -C NAME gate                                # the only command that says PASS. Done means PASS
 ```
 
-- Never take an expected answer from the program's own output. When the gate shows an input that no example covers, work out its answer by hand.
-- A new option in a finished project: add its examples, `lock`, see them fail, then write the code.
-- Keep error handling that no example reaches. Test it with a service that fails, or list the line with a reason.
+`docs/llm/new.md` has the form of a program's examples, the limits, and what each answer of `gate` asks for. Never take an expected answer from the program's own output.
 
 ## A port
 

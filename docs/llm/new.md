@@ -20,13 +20,62 @@ this page is the next step. The language: [blood.md](blood.md). Calling a librar
 5. **Then the thin part**, tested in memory (below), and last `main`, which turns every failure into a message and an exit code.
 6. `blood lint`, `blood test --release`, `blood build`, and run the real program on real input, also with wrong usage and a missing file.
 
-Three complete examples in this repository, each written by an agent that had only the skill: `examples/csvstat` (arguments, files, standard input, JSON), `examples/closest`
+Two examples pass the gate below: `examples/split_bill` and `examples/csv_sum`. Three larger ones are plain Blood without it, each written by an agent that had only the skill: `examples/csvstat` (arguments, files, standard input, JSON), `examples/closest`
 (library for Python and Node.js) and `examples/linkcheck` (folders, files, network, threads).
+
+## Checked by `blood-anything`: the way to a PASS
+
+Use it when the code is one function that only calculates, or a program that uses arguments, standard input and output, and files. It has no network, no clock, starts no other program, and does not check speed.
+For anything else, follow the order above with `blood check` and `blood test`.
+
+```sh
+blood-anything new NAME --kind library '(total: u64, people: u32) -> [u64]'      # or: new NAME --kind program
+blood-anything -C NAME next                                                       # always names the one next step
+```
+
+1. **`examples.jsonl`**, one JSON object per line, five or more different inputs: `{"args": [1000, 3], "ok": [334, 333, 333], "why": "3 x 333 = 999, one cent is left for the first"}`. `why` says how you know.
+2. **`rules.blood`**: what must hold for **every** input, not a second copy of the code. Records of the signature are `NAME.Line` there.
+
+```blood
+namespace rules
+
+pub fn rule_nothing_lost(total: u64, people: u32, answer: [u64]) -> bool {
+    let sum: u64 = 0
+    for share in answer { sum += share }
+    people == 0 || sum == total
+}
+```
+
+3. **`lock`** before the code. At least five examples must fail against the empty code. An example with the answer of the empty code (`[]`, `0`) passes at once and does not count.
+4. **The code** in `src/NAME.blood`. A list in the signature is `[T]`, and the function returns `Vec<T>`. Then `build`, `diff` (the examples) and `fuzz` (fresh inputs and rules).
+5. **`gate`**. A later feature: add its examples, `lock`, see them fail, write it.
+
+**A program** gets `[[arguments], "standard input", [files]]`, runs in a folder with only these files, and answers with everything it leaves there. What it prints to standard error is not compared:
+
+```json
+{"args": [["a.csv", "2"], "", [{"name": "a.csv", "content": "x,10\ny,-4\n"}]], "ok": {"stdout": "6\n", "exit": 0, "files": [{"name": "a.csv", "content": "x,10\ny,-4\n"}]}, "why": "10 - 4 = 6"}
+```
+
+Its rules have the form `pub fn rule_X(args: [str], stdin: str, files: [program.File], answer: program.Outcome) -> bool`, with `answer.stdout`, `answer.exit` and `answer.files`.
+
+| `gate` says | It means | Do |
+|---|---|---|
+| `fresh`: no answer within 10 s, or a trap | an input you did not think of | handle it. If it can never come, limit it: `"domain": {"people": {"max": 1000}}` in `blood-anything.json` |
+| `strength`: a planted mistake was not caught, with an input | no example or rule notices when this line is wrong | work out the right answer for that input **by hand** and add it as an example, then `lock` |
+| `strength`: no input reaches a place | code that nothing tries | add an example that gets there, or a Blood test with a service that fails. If neither is possible: `{"at": "src/NAME.blood:38", "why": "only when the disk is full"}` in `accepted.jsonl`. **Never delete error handling for a PASS** |
+| `rules`: no planted mistake ever breaks a rule | the rule may say too little | only a hint, unless it is so for every rule |
+| `examples`: only N failed when they were locked | they came after the code | write examples for what is still missing first |
+| `sources` | an `@export`, another service, or a changed `package.blood` | take it out; to call the code from outside see below |
+
+**Calling a checked library:** `build` leaves `.work/libbridge.so` or `.work\bridge.dll` with one function, `ba_call`. [embedding.md](embedding.md) has a Python caller for it. For an `@export` of your own make a second package
+with a copy of `src` and one more file for the export; `gate` does not cover that file, so compare its answers with the examples yourself.
+
+A PASS says that the code does what the examples and rules say, and that they would notice a mistake. It can't say that they are what the person wanted: show them.
 
 ## Rights: `needs`, `provide`, `caps`
 
 - A function that touches the world says so: `needs { std.sys.Fs }`. So does every function that calls it. Without it: `service_wiring`.
-- `main` says `needs { std.sys.Host }` and gets files, printing, arguments and clock. A test says `provide { .. } { .. }` and chooses real or pretended ones.
+- `main` names what it uses: `needs { std.sys.Env, std.sys.Fs, std.sys.Stdio }` for arguments, files and printing. `std.sys.Host` is all services at once; a program under `gate` can't use it. A test says `provide { .. } { .. }` and chooses real or pretended ones.
 - `caps` in `package.blood` is the upper limit for the whole package: `caps: []` for a library that must not touch anything, `caps: [.Fs, .Stdio, .Env]` for a file tool. Leave it out and the package may use what its `needs` add up to.
 
 | Service | For | Examples |
@@ -60,7 +109,7 @@ fn run(config: str) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError,
     std.sys.Stdio.write_out(report(c, text))?
 }
 
-pub fn main() -> u8 needs { std.sys.Host } {
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
     let args = std.os.args()
     if args.len() != 1 {
         std.sys.Stdio.eprintln("usage: report CONFIG < TEXT")
