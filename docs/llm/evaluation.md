@@ -1,6 +1,6 @@
 # Do these pages work? A test with fresh agents
 
-Answers: how well agents port with these pages alone, what it costs, and where Blood's own docs differ from its compiler. 2026-12-22, Blood 0.0.19.
+Answers: how well agents port and write new things with these pages alone, what it costs, and where Blood's own docs differ from its compiler. 2026-12-22, Blood 0.0.19.
 
 ## Setup
 
@@ -38,6 +38,23 @@ Afterwards every port was put into a clean project with the untouched original: 
 - The pages were improved between runs, so not every agent read the same text.
 - **PASS is not proof.** Both of Haiku's `word_count_go` ports treat `Ⅳ` and U+0345 as letters, and Go does not. No generated input held them then, so both passed. The page had named the risk. Opus printed Go's letter table and ported that. The tool now puts both characters into generated text. Checked again with it: both Haiku ports fail, with 50 wrong answers within the first 98 recorded inputs, and Opus's port passes all 508 recorded and 5,000 fresh ones. Characters like these that nobody has thought of yet can still slip through.
 - One run each: a repeat may differ.
+
+## Something new, with the skill `blood` alone
+
+Five fresh agents, Opus 5.6 and Haiku 5.5 at medium effort, got the skill, the native compiler on Windows and one task that is not a port. They could open the pages the skill names. No other help. One run each.
+
+| Task | Model | Result | Runs of `blood check` | Compiler errors |
+|---|---|---|---|---|
+| log counter: file, arguments | Opus | works | 4 | 1 (`u128` does not exist) |
+| moving median, called from Python | Haiku | works | 1 | 0 |
+| `examples/csvstat`: options, standard input, JSON | Haiku | works | 4 | 4, all a missing `?` |
+| `examples/closest`: for Python and Node.js | Opus | works | 6 | 2 (`type_mismatch`, `service_wiring`) |
+| `examples/linkcheck`: folders, network, threads | Opus | works | 6 | 4 (2 `type_mismatch`, `service_wiring`, `view_escapes`) |
+
+- "Works" was checked again without the agent for four of them: 500 random lists for the median, 120 random files for `csvstat`, 4,000 cases for `closest` with the agent's own comparison, and 33 links broken on
+  purpose for `linkcheck`. No difference. The log counter was only reported by its agent.
+- The skill was corrected after the first two runs, and the pages after all five. The gaps they named are in [new.md](new.md) now.
+- **Not tested:** these three examples on Linux, any program that runs for long, a server.
 
 ## Less text, same result
 

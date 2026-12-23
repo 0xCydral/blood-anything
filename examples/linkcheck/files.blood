@@ -1,0 +1,71 @@
+/// Reads the folder and checks the links that lead to files.
+namespace linkcheck
+
+/// The order of the fields is the order of the report.
+@derive(Eq, Ord, Show)
+pub struct Problem { pub file: str, pub line: u64, pub target: str, pub reason: str }
+
+/// Every Markdown file below `root`, by its path relative to `root`.
+pub fn read_pages(root: str) -> Map<str, Page> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let pages: Map<str, Page> = Map.new()
+    for path in markdown_files(root)? { pages.insert(path.clone(), read_page(root, path)?) }
+    pages
+}
+
+/// Symbolic links are not followed, so a circle of them does no harm.
+fn markdown_files(root: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let found: Vec<str> = []
+    let folders: Vec<str> = [""]
+    while folders.try_pop() is .Some(folder) {
+        for entry in std.sys.Fs.list(std.path.join(root, folder))? {
+            let path = std.path.join(folder, entry.name)
+            match entry.kind {
+                .Dir => folders.push(path)
+                .File if is_markdown(path) => found.push(path)
+                _ => {}
+            }
+        }
+    }
+    found
+}
+
+/// Bytes that are not UTF-8 are replaced: one odd character should not stop the check.
+fn read_page(root: str, path: str) -> Page needs { std.sys.Fs } fails { std.sys.IoError } {
+    let text = std.text.from_utf8_lossy(std.sys.Fs.read(std.path.join(root, path))?)
+    parse_page(text.strip_prefix("\u{feff}") ?? text)
+}
+
+pub fn check_files(root: str, pages: Map<str, Page>) -> Vec<Problem> needs { std.sys.Fs } {
+    let problems: Vec<Problem> = []
+    for (file, page) in pages.entries() {
+        for link in page.links {
+            if parse_target(link.target) is .Local { path, anchor } {
+                if file_fault(root, pages, resolve(file, path), anchor) is .Some(reason) {
+                    problems.push(problem(file, link, reason))
+                }
+            }
+        }
+    }
+    problems
+}
+
+fn problem(file: str, link: Link, move reason: str) -> Problem {
+    Problem { file: file.clone(), line: link.line, target: link.target.clone(), reason }
+}
+
+fn file_fault(root: str, pages: Map<str, Page>, path: str, anchor: str) -> Option<str> needs { std.sys.Fs } {
+    try {
+        if !std.sys.Fs.exists(std.path.join(root, path))? { return .Some("file not found") }
+        // Browsers go to the start of the page for `#` and `#top`.
+        if anchor.is_empty() || anchor == "top" || !is_markdown(path) { return .None }
+        // A link may lead out of the checked folder, to a file that was not read yet.
+        let known = if pages.get_view(path) is .Some(page) {
+            page.anchors.contains(anchor)
+        } else {
+            read_page(root, path)?.anchors.contains(anchor)
+        }
+        if known { .None } else { .Some("heading not found") }
+    } catch {
+        std.sys.IoError { .. } => .Some("cannot be read")
+    }
+}

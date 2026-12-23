@@ -1,0 +1,282 @@
+/// Finds links and headings in Markdown text. Nothing here reads a file or needs any right.
+///
+/// Not covered: reference links (`[text]: target`), HTML tags, and code spans over several lines.
+namespace linkcheck
+
+pub struct Link { pub line: u64, pub target: str }
+
+pub struct Page { pub links: Vec<Link> = [], pub anchors: Vec<str> = [] }
+
+/// What the lines above say about the next line.
+struct Blocks {
+    fence: str = "",                 // the opening ``` or ~~~, empty outside of a fenced block
+    code_may_start: bool = true,     // indented code cannot interrupt a paragraph
+    in_list: bool = false,           // indented text below a list item is not code
+    open_brackets: u64 = 0,          // a link text may start on one line and end on the next
+    paragraph: str = "",             // the line above, if `===` below it would make it a heading
+}
+
+pub fn parse_page(text: str) -> Page {
+    let page = Page {}
+    let blocks = Blocks {}
+    let number: u64 = 0
+    for raw in text.lines() {
+        number += 1
+        let line = without_quote_marks(raw)
+        if blocks.enter_code(line) { continue }
+        if line.trim().is_empty() { blocks.open_brackets = 0 }
+        for link in inline_links(line, mut blocks.open_brackets) {
+            page.links.push(Link { line: number, target: link.target.clone() })
+        }
+        if heading_text(line, blocks.paragraph) is .Some(heading) {
+            add_anchor(mut page.anchors, anchor_of(heading))
+            blocks.paragraph = ""
+        } else {
+            blocks.paragraph = if is_list_item(line) { "" } else { line.trim() }
+        }
+    }
+    page
+}
+
+fn without_quote_marks(line: str) -> str {
+    let rest = line.clone()
+    while rest.trim_start().starts_with(">") {
+        let inner = rest.trim_start()
+        rest = inner[1..].clone()
+        if rest.starts_with(" ") { rest = rest[1..].clone() }
+    }
+    rest
+}
+
+// Code blocks
+
+/// Moves on by one line and tells whether that line belongs to a code block.
+fn Blocks.enter_code(mut b: Blocks, line: str) -> bool {
+    if !b.fence.is_empty() {
+        if closes_fence(line, b.fence) { b.fence = "" }
+        return true
+    }
+    if line.trim().is_empty() {
+        b.code_may_start = true
+        return false
+    }
+    let indent = indent_width(line)
+    if is_list_item(line) { b.in_list = true } else if indent == 0 { b.in_list = false }
+    if indent >= 4 && b.code_may_start && !b.in_list { return true }
+    b.code_may_start = false
+    b.fence = fence_mark(line)
+    !b.fence.is_empty()
+}
+
+/// The ``` or ~~~ that opens a fenced block on this line, or an empty text.
+fn fence_mark(line: str) -> str {
+    let text = line.trim()
+    let first = byte_at(text, 0)
+    if first != '`' && first != '~' { return "" }
+    let length = run_length(text, 0)
+    if length < 3 { return "" }
+    // ```x``` on one line is a code span, not the start of a block.
+    if first == '`' && text[length..].contains("`") { return "" }
+    text[0..length].clone()
+}
+
+fn closes_fence(line: str, fence: str) -> bool {
+    let text = line.trim()
+    text.starts_with(fence) && run_length(text, 0) == text.len()
+}
+
+fn indent_width(line: str) -> u64 {
+    let width: u64 = 0
+    for c in line.chars() {
+        if c == ' ' { width += 1 } else if c == '\t' { width += 4 } else { break }
+    }
+    width
+}
+
+fn is_list_item(line: str) -> bool {
+    let text = line.trim_start()
+    let at: u64 = 0
+    while std.text.is_ascii_digit(byte_at(text, at)) { at += 1 }
+    let mark = byte_at(text, at)
+    let is_mark = if at > 0 { mark == '.' || mark == ')' } else { mark == '-' || mark == '*' || mark == '+' }
+    is_mark && is_space(byte_at(text, at + 1))
+}
+
+// Links
+
+/// One link in a line. The bytes `from..to` hold `](target)`.
+struct InlineLink { target: str, from: u64, to: u64 }
+
+fn inline_links(line: str, mut open_brackets: u64) -> Vec<InlineLink> {
+    let found: Vec<InlineLink> = []
+    let at: u64 = 0
+    while at < line.len() {
+        let next = at + 1
+        match line.byte(at) {
+            '\\' => next = at + 2
+            '`' => next = after_code_span(line, at)
+            '[' => open_brackets += 1
+            ']' if open_brackets > 0 => {
+                open_brackets -= 1
+                if read_target(line, at + 1) is .Some((target, end)) {
+                    next = end
+                    found.push(InlineLink { target: target.clone(), from: at, to: end })
+                }
+            }
+            _ => {}
+        }
+        at = next
+    }
+    found
+}
+
+/// Where the code span that starts at `at` ends. Without an end the backticks are plain text.
+fn after_code_span(line: str, at: u64) -> u64 {
+    let length = run_length(line, at)
+    let i = at + length
+    while i < line.len() {
+        if line.byte(i) != '`' { i += 1; continue }
+        let closing = run_length(line, i)
+        i += closing
+        if closing == length { return i }
+    }
+    at + length
+}
+
+/// Reads `(target)` or `(target "title")` at `at`: the target, and the position after it.
+fn read_target(line: str, at: u64) -> Option<(str, u64)> {
+    if byte_at(line, at) != '(' { return .None }
+    let start = skip_spaces(line, at + 1)
+    if byte_at(line, start) == '<' {
+        let end = (try line.find_from(">", start)).ok()?
+        let close = closing_bracket(line, end + 1)?
+        return .Some((unescape(line[start + 1..end]), close + 1))
+    }
+    let end = bare_target_end(line, start)
+    let close = closing_bracket(line, end)?
+    .Some((unescape(line[start..end]), close + 1))
+}
+
+/// A target without `<>` ends at a space or at the bracket that closes the link.
+fn bare_target_end(line: str, start: u64) -> u64 {
+    let depth: u64 = 0
+    let i = start
+    while i < line.len() {
+        let c = line.byte(i)
+        if is_space(c) || (c == ')' && depth == 0) { return i }
+        if c == '(' { depth += 1 }
+        if c == ')' { depth -= 1 }
+        i += if c == '\\' && is_punctuation(byte_at(line, i + 1)) { 2 } else { 1 }
+    }
+    line.len()
+}
+
+/// The position of the `)` that follows `at`, behind an optional title.
+fn closing_bracket(line: str, at: u64) -> Option<u64> {
+    let i = skip_spaces(line, at)
+    let c = byte_at(line, i)
+    if c == '"' || c == '\'' {
+        let quote = line[i..i + 1].clone()
+        let end = (try line.find_from(quote, i + 1)).ok()?
+        i = skip_spaces(line, end + 1)
+    }
+    if byte_at(line, i) == ')' { .Some(i) } else { .None }
+}
+
+/// Removes the backslash before punctuation, as in `a\(b\).md`.
+fn unescape(text: str) -> str {
+    let out = ""
+    let after_backslash = false
+    for c in text.chars() {
+        if c == '\\' && !after_backslash {
+            after_backslash = true
+            continue
+        }
+        if after_backslash && !(c < 128 && is_punctuation(c.to_u8())) { out.push("\\") }
+        out.push_char(c)
+        after_backslash = false
+    }
+    if after_backslash { out.push("\\") }
+    out
+}
+
+// Headings
+
+/// The text of a heading: `## Text`, or a paragraph line with `===` or `---` below it.
+fn heading_text(line: str, above: str) -> Option<str> {
+    let text = line.trim()
+    let level = if byte_at(text, 0) == '#' { run_length(text, 0) } else { 0 }
+    if level >= 1 && level <= 6 && (level == text.len() || is_space(text.byte(level))) {
+        return .Some(without_closing_marks(text[level..]))
+    }
+    let first = byte_at(text, 0)
+    let is_underline = (first == '=' || first == '-') && run_length(text, 0) == text.len()
+    if is_underline && !above.is_empty() { .Some(above.clone()) } else { .None }
+}
+
+/// `Text ##` is the heading `Text`, but `C#` keeps its mark.
+fn without_closing_marks(text: str) -> str {
+    let end = text.len()
+    while end > 0 && text.byte(end - 1) == '#' { end -= 1 }
+    if end == 0 || is_space(text.byte(end - 1)) { text[0..end].trim() } else { text.trim() }
+}
+
+/// The anchor GitHub gives a heading: lower case, no punctuation, hyphens for spaces.
+fn anchor_of(heading: str) -> str {
+    let out = ""
+    for c in without_link_targets(heading).chars() {
+        if c == ' ' {
+            out.push("-")
+        } else if c == '-' || c == '_' || std.text.is_alphanumeric(c) {
+            out.push_char(std.text.lower_char(c))
+        }
+    }
+    out
+}
+
+fn without_link_targets(text: str) -> str {
+    let out = ""
+    let from: u64 = 0
+    let open_brackets: u64 = 0
+    for link in inline_links(text, mut open_brackets) {
+        out.push(text[from..link.from])
+        from = link.to
+    }
+    out.push(text[from..])
+    out
+}
+
+/// A heading that comes again gets `-1`, `-2` and so on.
+fn add_anchor(mut anchors: Vec<str>, anchor: str) {
+    let unique = anchor.clone()
+    let n: u64 = 0
+    while anchors.contains(unique) {
+        n += 1
+        unique = "$anchor-$n"
+    }
+    anchors.push(unique)
+}
+
+// Bytes
+
+/// The byte at `at`, or 0 behind the end.
+fn byte_at(text: str, at: u64) -> u8 {
+    if at < text.len() { text.byte(at) } else { 0 }
+}
+
+/// How often the byte at `at` stands there in a row.
+fn run_length(text: str, at: u64) -> u64 {
+    let end = at
+    while end < text.len() && text.byte(end) == text.byte(at) { end += 1 }
+    end - at
+}
+
+fn skip_spaces(text: str, at: u64) -> u64 {
+    let i = at
+    while is_space(byte_at(text, i)) { i += 1 }
+    i
+}
+
+fn is_space(c: u8) -> bool { c == ' ' || c == '\t' }
+
+fn is_punctuation(c: u8) -> bool { c > ' ' && c < 127 && !std.text.is_ascii_alnum(c) }

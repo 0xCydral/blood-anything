@@ -1,0 +1,75 @@
+/// Asks web addresses for an answer.
+namespace linkcheck
+
+const AT_ONCE: u64 = 8
+
+const TIME_LIMIT: http.ClientTimeout =
+    http.ClientTimeout { connect_ms: 10_000, headers_ms: 10_000, total_ms: 15_000, idle_ms: 10_000 }
+
+/// Checks every web address once, however many links lead to it.
+pub fn check_web(pages: Map<str, Page>) -> Vec<Problem> needs { http.Client } {
+    let faults = web_faults(web_addresses(pages))
+    let problems: Vec<Problem> = []
+    for (file, page) in pages.entries() {
+        for link in page.links {
+            if parse_target(link.target) is .Web(address) {
+                if faults.get_cloned(address) is .Some(reason) { problems.push(problem(file, link, reason)) }
+            }
+        }
+    }
+    problems
+}
+
+fn web_addresses(pages: Map<str, Page>) -> Vec<str> {
+    let addresses: Set<str> = Set.new()
+    for (_, page) in pages.entries() {
+        for link in page.links {
+            if parse_target(link.target) is .Web(address) { let _ = addresses.insert(address.clone()) }
+        }
+    }
+    addresses.items()
+}
+
+/// The addresses that failed, each with the reason.
+fn web_faults(addresses: [str]) -> Map<str, str> needs { http.Client } {
+    let faults: Map<str, str> = Map.new()
+    let from: u64 = 0
+    // One small batch after another: the time limit of a request runs from the start of its batch,
+    // so requests that wait in a long batch would run out of time.
+    while from < addresses.len() {
+        let batch = addresses[from..std.num.min(from + AT_ONCE, addresses.len())]
+        let requests = [request(address) for address in batch]
+        let answers = http.Client.execute_all(requests, AT_ONCE)
+        for i in 0..batch.len() {
+            if fault_of(answers[i]) is .Some(reason) { faults.insert(batch[i].clone(), reason) }
+        }
+        from += AT_ONCE
+    }
+    faults
+}
+
+/// GET, because some servers refuse HEAD. Only the status counts, so a long body is cut off.
+fn request(address: str) -> http.ClientRequest {
+    http.ClientRequest.get(address).with_timeout(TIME_LIMIT).with_max_response_bytes(65_536)
+}
+
+fn fault_of(answer: Result<http.ClientResponse, http.ClientError>) -> Option<str> {
+    match answer {
+        .Ok(response) => status_fault(response.status)
+        .Err(.Response { status, .. }) => status_fault(status)        // the body was too long
+        .Err(.Request { kind, .. }) => .Some(no_answer(kind))
+    }
+}
+
+fn status_fault(status: u16) -> Option<str> {
+    if status >= 400 { .Some("status $status") } else { .None }
+}
+
+fn no_answer(kind: http.RequestError) -> str {
+    match kind {
+        .Timeout { .. } => "no answer in time"
+        .Dns { .. } => "host not found"
+        .Connect { .. } => "cannot connect"
+        _ => "no answer: $kind"
+    }
+}

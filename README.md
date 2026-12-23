@@ -322,7 +322,7 @@ int32_t  blood_cdylib_last_trap(void);
 | Path | What it holds |
 |---|---|
 | `src/` | The tool. `checks.rs` has the checks of `gate`, `blood.rs` runs the compiler, `host.rs` calls the port, `selftest.rs` plants the cheats. |
-| `examples/` | Four ports that pass, `embed` for calling Blood from C and Python, and a probe for traps. |
+| `examples/` | Four ports that pass. Three new things: `csvstat`, `closest` and `linkcheck`. `embed` for calling Blood from C and Python, and a probe for traps. |
 | `AGENTS.md`, `docs/llm/`, `skills/`, `recipes/` | What agents read, and Blood code to copy. |
 | `llms.txt`, `llms-full.txt` | An index and all pages in one file, made by `scripts/docs.py make`. |
 | `evaluation/` | Six originals in five languages, used to test the pages with fresh agents. |

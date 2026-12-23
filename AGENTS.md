@@ -7,6 +7,7 @@ prints the same pages: `agents blood porting python javascript lua rust c go err
 | File | Tokens | Open it |
 |---|---|---|
 | `skills/blood/SKILL.md` | 2.9k | when you write something **new** in Blood, a program or a library: this one page is enough to start |
+| `docs/llm/new.md` | 2.8k | next, for a whole program or library: order of work, files, folders, JSON, network, tests in memory |
 | `docs/llm/blood.md` | 7.7k | always, first, for a port: the language, right and wrong side by side |
 | `docs/llm/porting.md` | 2.9k | always: steps, settings, how languages differ |
 | `docs/llm/from-python.md` | 1.7k | your source is Python; else `from-javascript.md` (also TypeScript), `from-lua.md`, `from-rust.md`, `from-c.md`, `from-go.md` |
@@ -61,7 +62,7 @@ Lost? `blood-anything -C DIR next` reads the project and names the one next step
 
 Add ties, limits, empty lists and every branch to `inputs.jsonl` before `record`: random inputs miss them.
 
-Tested on fresh agents: `docs/llm/evaluation.md` has the results and what stays hard.
+Tested on fresh agents, for ports and for new programs: `docs/llm/evaluation.md` has the results and what stays hard.
 
 ## Working on this repository
 

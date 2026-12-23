@@ -1,0 +1,15 @@
+namespace linkcheck
+
+test "kinds of targets" {
+    assert parse_target("HTTPS://a.example/x?q=1#part") == .Web("HTTPS://a.example/x?q=1")
+    assert parse_target("mailto:a@b.example") == .Other && parse_target("//a.example/x") == .Other
+    assert parse_target("a%20b.md?plain=1#c%C3%A9") == .Local { path: "a b.md", anchor: "cé" }
+    assert parse_target("#top") == .Local { path: "", anchor: "top" }
+    assert parse_target("100%.md") == .Local { path: "100%.md", anchor: "" }
+}
+
+test "paths are seen from the file" {
+    assert resolve("docs/a.md", "b.md") == "docs/b.md" && resolve("a.md", "./b/") == "b"
+    assert resolve("docs/a.md", "../b.md") == "b.md" && resolve("a.md", "../b.md") == "../b.md"
+    assert resolve("docs/a.md", "/b.md") == "b.md" && resolve("docs/a.md", "") == "docs/a.md"
+}

@@ -1,6 +1,6 @@
 # Blood beyond a plain port
 
-Answers: views and moves in detail, SIMD, threads, files and programs. Blood 0.0.19. Read [blood.md](blood.md) first.
+Answers: views and moves in detail, SIMD, threads. Blood 0.0.19. Read [blood.md](blood.md) first. Whole programs, files and the network: [new.md](new.md).
 
 ## Views and moves
 
@@ -49,5 +49,5 @@ pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
 }
 ```
 
-- Files, clock, network, printing and threads are services: `needs { .. }` on every function on the way, `provide { .. }` in a test, nothing extra in `main`. `package.blood`: `caps: []` forbids them all.
+- Files, clock, network, printing and threads are services: `needs { .. }` on every function on the way, `provide { .. }` in a test. `main` with `needs { std.sys.Host }` has all but threads: those it must provide itself, `provide { std.tasks.PoolTasks } { .. }`. A helper cannot provide them. `package.blood`: `caps: []` forbids them all.
 - From C: `@export("name") pub fn ..` and `ffi: Ffi { symbols: ["name"] }` in `package.blood`, then `blood build PKG --emit cdylib --emit-header out.h -o lib.so`. See [embedding.md](embedding.md).

@@ -1,0 +1,41 @@
+/// `linkcheck [--web] DIR` reports the broken links in the Markdown files of a folder.
+namespace linkcheck
+
+bundle Network = {
+    std.sys.Clock, std.sys.Dns, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.TlsRoots
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, Network } {
+    let args = std.os.args()
+    let with_web = args.contains("--web")
+    let folders = args.filter { arg => arg != "--web" }
+    if folders.len() != 1 || folders[0].starts_with("-") {
+        std.sys.Stdio.eprintln("usage: linkcheck [--web] DIR")
+        return 2
+    }
+    let root = std.path.trim_dir_in(std.path.host_flavor(), folders[0])
+    try {
+        let pages = read_pages(root)?
+        let problems = check_files(root, pages)
+        if with_web {
+            // Documents may link to a server on the own computer or network, so those are allowed.
+            let config = http.ClientReactorConfig { allow_http: true, allow_private_ips: true }
+            provide { std.tasks.PoolTasks, http.DnsLookup, http.Client.Reactor(config) } {
+                provide { http.Client.Redirects(http.RedirectConfig {}) } {
+                    problems.append_move(check_web(pages))
+                }
+            }
+        }
+        problems.sort()
+        std.sys.Stdio.write_out(report(root, problems))?
+        if problems.is_empty() { 0 } else { 1 }
+    } catch {
+        std.sys.IoError { path, .. } => { std.sys.Stdio.eprintln("cannot read or write: $path"); 2 }
+    }
+}
+
+fn report(root: str, problems: [Problem]) -> str {
+    let out = ""
+    for p in problems { out.push("${std.path.join(root, p.file)}:${p.line} ${p.target} ${p.reason}\n") }
+    out
+}

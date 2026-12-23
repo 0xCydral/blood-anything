@@ -1,0 +1,37 @@
+namespace linkcheck
+
+fn page_with(targets: [str]) -> Map<str, Page> {
+    let page = Page { links: [Link { line: 1, target: target.clone() } for target in targets] }
+    let pages: Map<str, Page> = Map.new()
+    pages.insert("a.md", page)
+    pages
+}
+
+test "web answers become reasons" {
+    provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
+        http.ClientStubCtrl.on_get("/good", 200, "hello")
+        http.ClientStubCtrl.on_get("/gone", 404, "")
+        http.ClientStubCtrl.on_get("/long", 200, "x".repeat(70_000))
+        http.ClientStubCtrl.on_error(.Get, .Exact { path: "/slow" }, .Timeout { phase: .Header })
+        http.ClientStubCtrl.on_error(.Get, .Exact { path: "/down" }, .Connect { detail: "refused" })
+        let targets = ["https://a.example/$path" for path in ["good", "gone#x", "long", "slow", "down"]]
+        let problems = check_web(page_with(targets))
+        assert [p.reason.clone() for p in problems] == ["status 404", "no answer in time", "cannot connect"]
+        assert problems[0].target == "https://a.example/gone#x"
+    }
+}
+
+test "every address is asked once, also beyond one batch" {
+    provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
+        let targets = ["https://a.example/${i / 2}#$i" for i in 0u64..40]
+        assert check_web(page_with(targets)).len() == 40
+        assert http.ClientStubCtrl.request_count() == 20
+    }
+}
+
+test "files are not asked" {
+    provide { http.Client.Stub(http.ClientStubConfig.empty()) } {
+        assert check_web(page_with(["b.md", "mailto:a@b.example"])).is_empty()
+        assert http.ClientStubCtrl.request_count() == 0
+    }
+}

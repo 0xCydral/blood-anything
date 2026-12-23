@@ -172,10 +172,11 @@ Node and browsers: `blood build stats --target wasm32-unknown-unknown --emit cdy
 
 Pages: `https://raw.githubusercontent.com/0xCydral/blood-anything/main/docs/llm/NAME.md`, or `blood-anything guide NAME` where that tool is installed.
 
+- `new`: a whole program, step by step: files, folders, JSON, network, threads, and tests without disk or screen.
 - `blood`: the whole language, wrong beside right. Read it before you write more than about 100 lines.
 - `errors`: every compiler code and trap, with its fix. Search it.
 - `std`: signatures of pure std functions. Search it.
 - `embedding`: calling Blood from C, Rust, Python and Node, structs, threads, Windows.
-- `more`: views, SIMD, threads, services.
+- `more`: views, SIMD, threads.
 
 All in one file: https://raw.githubusercontent.com/0xCydral/blood-anything/main/llms-full.txt. The repository: https://github.com/0xCydral/blood-anything. Coming there: `blood-anything new` for new projects, and a `gate` for new code.

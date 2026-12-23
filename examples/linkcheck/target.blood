@@ -1,0 +1,53 @@
+/// Decides what a link target means. Nothing here needs any right.
+namespace linkcheck
+
+@derive(Eq)
+pub enum Target {
+    Web(str),                               // an http or https address, without its `#anchor`
+    Local { path: str, anchor: str },       // both may be empty
+    Other,                                  // mailto: and the like, which are not checked
+}
+
+pub fn parse_target(text: str) -> Target {
+    let (address, anchor) = split_at(text, "#")
+    let lower = address.lower()
+    if lower.starts_with("http://") || lower.starts_with("https://") { return .Web(address) }
+    if has_scheme(address) || address.starts_with("//") { return .Other }
+    let (path, _) = split_at(address, "?")
+    .Local { path: percent_decoded(path), anchor: percent_decoded(anchor) }
+}
+
+/// The path a link leads to, seen from `file`. Both are relative to the checked folder, and a
+/// path that starts with `/` counts from that folder, as GitHub counts it from the repository.
+pub fn resolve(file: str, path: str) -> str {
+    if path.is_empty() { return file.clone() }
+    if path.starts_with("/") { return std.path.normalize(".$path") }
+    let folder = std.path.parent(file) ?? ""
+    std.path.normalize(std.path.join(folder, path))
+}
+
+pub fn is_markdown(path: str) -> bool { path.lower().ends_with(".md") }
+
+/// The text before and after the first `mark`.
+fn split_at(text: str, mark: str) -> (str, str) {
+    let at = text.find(mark) catch { std.NotFound { .. } => return (text.clone(), "") }
+    (text[0..at].clone(), text[at + mark.len()..].clone())
+}
+
+/// `mailto:x` has a scheme. `C:\x` has none: a single letter is a drive.
+fn has_scheme(address: str) -> bool {
+    let end = address.find(":") ?? 0
+    if end < 2 || !std.text.is_ascii_alpha(address.byte(0)) { return false }
+    for i in 0..end {
+        let c = address.byte(i)
+        if !std.text.is_ascii_alnum(c) && c != '+' && c != '-' && c != '.' { return false }
+    }
+    true
+}
+
+/// A text with a bad escape, such as `100%.md`, is taken as it is.
+fn percent_decoded(text: str) -> str {
+    let out = ""
+    std.enc.push_percent_decode(mut out, text) catch { std.Malformed { .. } => return text.clone() }
+    out
+}

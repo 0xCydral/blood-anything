@@ -1,0 +1,61 @@
+namespace linkcheck
+
+fn targets(text: str) -> Vec<str> { [link.target.clone() for link in parse_page(text).links] }
+
+fn anchors(text: str) -> Vec<str> { parse_page(text).anchors }
+
+test "links have a target and a line" {
+    let links = parse_page("one\r\n[a](x.md) and [b](y.md#z)\r\n\r\n![c](z.png)").links
+    assert links.len() == 3
+    assert links[0].target == "x.md" && links[0].line == 2
+    assert links[1].target == "y.md#z" && links[1].line == 2
+    assert links[2].target == "z.png" && links[2].line == 4
+}
+
+test "forms of a target" {
+    assert targets("[a](x.md \"Title (1)\") [b](<my file.md>) [c]( y.md 'T' )") == ["x.md", "my file.md", "y.md"]
+    assert targets(r"[a](x_(1).md) [b](x\).md) [c](a\b.md)") == ["x_(1).md", "x).md", r"a\b.md"]
+    assert targets("[![logo](logo.png)](home.md)") == ["logo.png", "home.md"]
+    assert targets("[a [b] c](x.md)") == ["x.md"]
+    assert targets("[é](ü.md)") == ["ü.md"]
+}
+
+test "not a link" {
+    assert targets(r"a](x.md) \[a](x.md) [a] (x.md) [a](x.md").is_empty()
+    assert targets("[a](two words.md) [a](x.md \"open)").is_empty()
+    assert targets(r"\").is_empty()
+}
+
+test "a link text may continue on the next line" {
+    assert parse_page("see [a long\ntext](x.md)").links[0].line == 2
+    assert targets("a [ here\n\ntext](x.md)").is_empty()
+}
+
+test "code spans hide links" {
+    assert targets("`[a](x.md)` [b](y.md) ``[c](`z.md)``") == ["y.md"]
+    assert targets("one ` alone [a](x.md)") == ["x.md"]
+}
+
+test "fenced blocks hide links and headings" {
+    let text = "```sh\n[a](x.md)\n~~~\n# no\n```\n[b](y.md)\n~~~~\n~~~\n[c](z.md)\n~~~~\n# yes"
+    assert targets(text) == ["y.md"] && anchors(text) == ["yes"]
+    assert targets("> ```\n> [a](x.md)\n> ```\n> [b](y.md)") == ["y.md"]
+    assert targets("```a``` [b](y.md)") == ["y.md"]
+}
+
+test "indented blocks hide links, lists do not" {
+    assert targets("text\n\n    [a](x.md)\n    [b](x.md)\n\n[c](y.md)") == ["y.md"]
+    assert targets("text\n    [a](x.md)") == ["x.md"]
+    assert targets("- item\n\n    [a](x.md)\n\n1. item\n\n    [b](y.md)") == ["x.md", "y.md"]
+}
+
+test "headings become anchors" {
+    assert anchors("# Hello, World!\n## C# ##\n### `run` & go") == ["hello-world", "c", "run--go"]
+    assert anchors("# See [the docs](x.md)\n# Größe_ÄÖ 2") == ["see-the-docs", "größe_äö-2"]
+    assert anchors("Title\n===\n\nPart two\n---\n\n---\n- item\n---") == ["title", "part-two"]
+    assert anchors("#no\n####### no").is_empty()
+}
+
+test "equal headings are numbered" {
+    assert anchors("# A\n# A\n# A-1\n# A") == ["a", "a-1", "a-1-1", "a-2"]
+}

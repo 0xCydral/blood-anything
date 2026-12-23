@@ -1,0 +1,39 @@
+namespace linkcheck
+
+fn problems_in(root: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let problems = check_files(root, read_pages(root)?)
+    problems.sort()
+    ["${p.file}:${p.line} ${p.target} ${p.reason}" for p in problems]
+}
+
+fn write(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(std.path.parent(path) ?? "")?
+    std.sys.write_text(path, text)?
+}
+
+test "files and headings that exist" {
+    provide { std.sys.MemFs } {
+        write("/w/a.md", "\u{feff}# Top one\n[b](docs/b.md#part) [c](#top-one) [d](docs) [e](/docs/b.md) [f](#)")?
+        write("/w/docs/b.md", "# Part\n[a](../a.md) [n](../../n.md#note) [t](x.txt#L3) [m](mailto:a@b.example)")?
+        write("/w/docs/x.txt", "[no](no.md)")?
+        write("/n.md", "# Note\n[no](no.md)")?
+        assert problems_in("/w")?.is_empty()
+    }
+}
+
+test "missing files and headings" {
+    provide { std.sys.MemFs } {
+        write("/w/b.md", "# Part\n\n[x](x.md) [a](sub/A.MD#nope) [web](https://a.example/)")?
+        write("/w/sub/A.MD", "[b](../b.md#Part)\n[c](b.md)")?
+        assert problems_in("/w")? == [
+            "b.md:3 sub/A.MD#nope heading not found"
+            "b.md:3 x.md file not found"
+            "sub/A.MD:1 ../b.md#Part heading not found"
+            "sub/A.MD:2 b.md file not found"
+        ]
+    }
+}
+
+test "a missing folder is a failure" {
+    provide { std.sys.MemFs } { assert (try read_pages("/none")).is_err() }
+}
