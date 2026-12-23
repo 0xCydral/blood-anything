@@ -3,14 +3,14 @@
 ## Making a release
 
 1. `Cargo.toml`, `install.sh`, `install.ps1` and a dated entry in `CHANGELOG.md` name the same version.
-2. Write the notes of the release in `docs/releases/vX.Y.Z.md`, with [the last one](releases/v0.3.0.md) as the pattern: what is new, how to install, the table of files. This file becomes the text of the release. Check it with:
+2. Write the notes of the release in `docs/releases/vX.Y.Z.md`, with [the last one](releases/v0.3.0.md) as the pattern: what is new, how to install, the table of files. This file becomes the text of the release. Packages are signed since 0.3.1, so below the table of files goes this line: "Check where a package was built: `gh attestation verify FILE -R 0xCydral/blood-anything`." Check the notes with:
 
    ```sh
    scripts/release-notes.sh vX.Y.Z
    ```
 
 3. Make sure the last run of `ci` on `main` is green, and run `blood-anything selftest` on Windows by hand.
-4. Tag that commit and push the tag. The workflow `release` refuses the tag when a version differs or the notes are missing. Otherwise it tests, builds both packages and makes a complete **draft**: packages, checksums and notes. It publishes nothing.
+4. Tag that commit and push the tag. The workflow `release` refuses the tag when a version differs or the notes are missing. Otherwise it tests, builds both packages, signs where they were built, and makes a complete **draft**: packages, checksums and notes. It publishes nothing.
 5. Search every file for traces of the machine it was built on. No user name, machine name or private path goes out:
 
    ```sh
@@ -18,7 +18,7 @@
    ```
 
    Rust writes the builder's home folder into a program. So the tool's packages come from the workflow and never from a private PC.
-6. Look at the draft, publish it, then download every file from outside and compare it with `SHA256SUMS.txt`.
+6. Look at the draft, publish it, then download every file from outside and compare it with `SHA256SUMS.txt`. Run `gh attestation verify FILE -R 0xCydral/blood-anything` on both packages too. It proves which workflow and commit made a file, not that the code is good.
 
 ## The Blood compiler for Windows
 

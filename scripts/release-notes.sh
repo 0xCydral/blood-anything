@@ -11,6 +11,8 @@ bad() { echo "$notes: $*"; exit 1; }
 for name in "\`blood-anything-$ver-linux-x86_64.tar.gz\`" "\`blood-anything-$ver-windows-x86_64.zip\`" "\`SHA256SUMS.txt\`" "/$tag/install.sh" "/$tag/install.ps1" "/$tag/CHANGELOG.md"; do
   grep -qF -- "$name" "$notes" || bad "does not name $name"
 done
+# Packages are signed since 0.3.1, and the notes say how to check that.
+[ "$tag" = v0.3.0 ] || grep -qF "gh attestation verify" "$notes" || bad "does not say how to check a package: gh attestation verify FILE -R 0xCydral/blood-anything"
 # A link left over from the notes it was copied from.
 other=$(grep -oE 'blood-anything/(blob/|tree/)?v[0-9]+\.[0-9]+\.[0-9]+/[^)" ]*' "$notes" | grep -v "/$tag/" | sort -u || true)
 [ -z "$other" ] || bad "links to another version: $other"
