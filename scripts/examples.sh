@@ -55,7 +55,9 @@ linkcheck() (
   repo=$PWD
   fresh linkcheck
   "$BLOOD" build linkcheck.main -o linkcheck.out
-  want 0 ./linkcheck.out "$repo/docs"
+  # Every page of this repository, without what builds leave behind.
+  mkdir tree; tar -C "$repo" --exclude=./target --exclude=./dist --exclude=./.git --exclude=.work --exclude=.blood -cf - . | tar -C tree -xf -
+  want 0 ./linkcheck.out tree
   mkdir pages
   printf '# One\n\n[good](two.md#second-part) [gone](three.md) [no heading](two.md#third-part)\n' > pages/one.md
   printf '# Two\n\n## Second part\n\n[back](one.md)\n' > pages/two.md
