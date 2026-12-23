@@ -87,8 +87,9 @@ int main(void) {
 
 It prints `150 120` and `trapped: trap: bounds_check in embed:embed.totals at src/embed.blood:12`.
 
+- **Only other languages and tests can call an `@export` function.** Other Blood functions get `service_wiring`: put the work in a plain function and let the export call it.
 - An exported function has no `fails`, no `needs` and no type parameters. `[T]` becomes pointer and length, `mut [T]` a writable pointer and length, `@repr(C) @derive(Copy)` structs pass as they are. It cannot return a list: write into `mut out: [T]`.
-- `mut` ranges must not overlap other arguments. `(NULL, 0)` is an empty list, `(NULL, n)` traps.
+- `mut` ranges must not overlap other arguments, or the call traps. `(NULL, 0)` is an empty list, `(NULL, n)` traps.
 - Threads your program started may call without preparation. 16 threads at once gave no wrong answer.
 - A gate PASS covers the port function, not a new export around it. Compare the export with the original on the recorded inputs as well.
 - From LuaJIT use `ffi.load` and `ffi.new` arrays; return `f64`, `i32` or `u32`, because 64-bit integers become boxed values there.
@@ -125,6 +126,27 @@ link /NOLOGO /DLL /MACHINE:X64 /NODEFAULTLIB:libcmt /OUT:embed.dll obj\*.obj msv
 
 The DLL needs `VCRUNTIME140.dll` and the Universal C Runtime. Trap messages on Windows carry no file and line: repeat the input on Linux to see them.
 
-## WebAssembly
+## Node and browsers: WebAssembly
 
-`blood build lib --target wasm32-unknown-unknown --emit cdylib -o lib.wasm` makes a module with the same exports [from Blood's guide, not tested here].
+The same exports, one file, nothing to install. `examples/closest` is complete: `closest.mjs` calls it, and `compare.py` checks it against a plain Python version.
+
+```sh
+blood build closest --target wasm32-unknown-unknown --emit cdylib -o closest.wasm
+```
+
+It needs `wasm-ld`, which comes with LLVM. `BLOOD_WASM_LD` names it when it is not on PATH; setting `BLOOD_CC` is not enough. Clang 21 works, and **Clang 18 fails** ("expected type" at `getelementptr nuw`). Others were not tested.
+
+```js
+const module = new WebAssembly.Module(readFileSync("closest.wasm"));
+const { exports: blood } = new WebAssembly.Instance(module);      // no imports needed
+blood.__wasm_call_ctors();                                        // once
+const address = blood.blood_alloc(bytes.length, 16) >>> 0;        // 0 means no memory
+new Uint8Array(blood.memory.buffer, address, bytes.length).set(bytes);
+const status = blood.my_export(address, bytes.length);
+blood.blood_free(address, bytes.length);
+```
+
+- **A trap throws** `WebAssembly.RuntimeError` instead of returning 0, and there is no `blood_cdylib_last_trap`. The call stopped halfway: make a new instance.
+- Make a new view on `memory.buffer` after every call. When the memory grows, the old one is empty.
+- JavaScript reads `u32` as a signed number: write `result >>> 0`. `u64` is a `BigInt`. A `-1` or `NaN` you pass in silently becomes another number, so check it before the call.
+- Tested with Node 26 on Windows. Not tested: browsers.

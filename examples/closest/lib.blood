@@ -1,0 +1,191 @@
+/// Finds the words in a list that are most similar to a given word.
+namespace closest
+
+// The answers of `find`. 0 is not used: a call that trapped returns 0.
+const OK: u32 = 1
+const BAD_OFFSETS: u32 = 2
+const BAD_TEXT: u32 = 3
+const NO_ROOM: u32 = 4
+
+/// `index` is the position in the list of candidates.
+@repr(C) @derive(Copy, Eq, Show)
+pub struct Match { pub index: u32, pub distance: u32 }
+
+fn code_points(bytes: [u8]) -> Vec<u32> fails { std.Malformed } {
+    let text = std.text.from_utf8_slice(bytes)?
+    let points: Vec<u32> = []
+    for c in text.chars() {
+        let point: u32 = c
+        points.push(point)
+    }
+    points
+}
+
+/// Edit distance: insert, delete, replace, and swap of two neighbours each cost 1.
+/// A swapped pair is not changed again, so "ca" to "abc" is 3 (optimal string alignment).
+fn edit_distance(a: [u32], b: [u32]) -> u32 {
+    // Three rows of the usual table. `row[j]` is the distance from the first `i` of `a` to the first `j` of `b`.
+    let two_above: Vec<u32> = Vec.filled(b.len() + 1, 0)
+    let above: Vec<u32> = Vec.from_fn(b.len() + 1) { j => j.to_u32() }
+    let row: Vec<u32> = Vec.filled(b.len() + 1, 0)
+    for i in 1..=a.len() {
+        row[0] = i.to_u32()
+        for j in 1..=b.len() {
+            let replace_cost: u32 = if a[i - 1] == b[j - 1] { 0 } else { 1 }
+            let best = std.num.min(above[j], row[j - 1]) + 1
+            best = std.num.min(best, above[j - 1] + replace_cost)
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                best = std.num.min(best, two_above[j - 2] + 1)
+            }
+            row[j] = best
+        }
+        std.mem.swap(mut two_above, mut above)
+        std.mem.swap(mut above, mut row)
+    }
+    above[b.len()]
+}
+
+/// The distance, or nothing when it is more than `max_distance`.
+fn distance_within(a: [u32], b: [u32], max_distance: u32) -> Option<u32> {
+    // Every missing character costs at least 1, so very different lengths need no table.
+    let length_gap = if a.len() > b.len() { a.len() - b.len() } else { b.len() - a.len() }
+    if length_gap > max_distance.to_u64() { return .None }
+    let distance = edit_distance(a, b)
+    if distance <= max_distance { .Some(distance) } else { .None }
+}
+
+/// True when the offsets start at 0, never go back, and end at the end of the text.
+fn offsets_are_valid(offsets: [u32], text_len: u64) -> bool {
+    if offsets.len() == 0 || offsets.len() > std.u32.MAX.to_u64() { return false }
+    for i in 1..offsets.len() {
+        if offsets[i] < offsets[i - 1] { return false }
+    }
+    offsets[0] == 0 && offsets[offsets.len() - 1].to_u64() == text_len
+}
+
+/// All matches, nearest first. The offsets must be valid.
+fn matches(word: [u8], text: [u8], offsets: [u32], max_distance: u32) -> Vec<Match> fails { std.Malformed } {
+    let wanted = code_points(word)?
+    let found: Vec<Match> = []
+    for i in 0..offsets.len() - 1 {
+        let candidate = code_points(text[offsets[i].to_u64()..offsets[i + 1].to_u64()])?
+        if distance_within(wanted, candidate, max_distance) is .Some(distance) {
+            found.push(Match { index: i.to_u32(), distance: distance })
+        }
+    }
+    // The sort is stable: equal distances keep the order of the list.
+    found.sort_by { a, b => a.distance.cmp(b.distance) }
+    found
+}
+
+/// Finds at most `limit` candidates whose distance to `word` is at most `max_distance`.
+///
+/// The candidates are one buffer: `text` holds all of them as UTF-8, one after the other, without
+/// separators. `offsets` has one number more than there are candidates. Candidate `i` is
+/// `text[offsets[i]..offsets[i + 1]]`, so the first offset is 0 and the last is the length of `text`.
+///
+/// `out` needs room for `limit` matches, or for one per candidate when that is less.
+/// `out_count` needs room for one number: how many matches were written.
+///
+/// Returns 1 for success (also with no match), 2 for bad offsets, 3 for text that is not UTF-8,
+/// 4 for too little room. After 2, 3 and 4 the count is 0 and `out` is unchanged.
+@export("closest_find")
+pub fn find(
+    word: [u8], text: [u8], offsets: [u32], max_distance: u32, limit: u32,
+    mut out: [Match], mut out_count: [u32]
+) -> u32 {
+    if out_count.len() == 0 { return NO_ROOM }
+    out_count[0] = 0
+    if !offsets_are_valid(offsets, text.len()) { return BAD_OFFSETS }
+    if out.len() < std.num.min(limit.to_u64(), offsets.len() - 1) { return NO_ROOM }
+    let found = matches(word, text, offsets, max_distance) catch { std.Malformed { .. } => return BAD_TEXT }
+    let count = std.num.min(found.len(), limit.to_u64())
+    for i in 0..count { out[i] = found[i] }
+    out_count[0] = count.to_u32()
+    OK
+}
+
+fn distance_of(a: str, b: str) -> u32 fails { std.Malformed } {
+    edit_distance(code_points(a)?, code_points(b)?)
+}
+
+test "characters are counted, not bytes" {
+    assert code_points("añ😀")? == [97, 241, 128512]
+    assert (try code_points([0xff])).is_err()
+}
+
+test "each kind of edit costs one" {
+    assert distance_of("word", "word")? == 0
+    assert distance_of("word", "words")? == 1
+    assert distance_of("word", "wod")? == 1
+    assert distance_of("word", "ward")? == 1
+    assert distance_of("word", "wrod")? == 1
+    assert distance_of("señor", "senor")? == 1
+}
+
+test "distances of longer changes" {
+    assert distance_of("", "")? == 0
+    assert distance_of("", "abc")? == 3
+    assert distance_of("abc", "")? == 3
+    assert distance_of("kitten", "sitting")? == 3
+    assert distance_of("ca", "abc")? == 3
+}
+
+const EMPTY: Match = Match { index: 99, distance: 99 }
+// "tea", "", "tee", "eta", "té"
+const WORDS: str = "teateeetaté"
+const STARTS: [u32; 6] = [0, 3, 3, 6, 9, 12]
+
+test "nearest first, then the order of the list" {
+    let out = [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY]
+    let count: [u32; 1] = [0]
+    assert find("tea", WORDS, STARTS, 2, 5, mut out, mut count) == OK
+    assert count[0] == 4
+    assert out[0] == Match { index: 0, distance: 0 }
+    assert out[1] == Match { index: 2, distance: 1 }
+    assert out[2] == Match { index: 3, distance: 1 }
+    assert out[3] == Match { index: 4, distance: 2 }
+    assert out[4] == EMPTY
+}
+
+test "limit and max_distance cut the results" {
+    let out = [EMPTY, EMPTY]
+    let count: [u32; 1] = [9]
+    assert find("tea", WORDS, STARTS, 2, 2, mut out, mut count) == OK && count[0] == 2
+    assert find("tea", WORDS, STARTS, 0, 2, mut out, mut count) == OK && count[0] == 1
+    assert find("tea", WORDS, STARTS, 2, 0, mut out, mut count) == OK && count[0] == 0
+    assert find("tea", "", [0], 2, 2, mut out, mut count) == OK && count[0] == 0
+    assert find("tea", "tea", [0, 3], std.u32.MAX, std.u32.MAX, mut out, mut count) == OK && count[0] == 1
+}
+
+struct BadCase { word: Vec<u8>, text: Vec<u8>, offsets: Vec<u32>, status: u32 }
+
+test "bad offsets and bad text give a status" {
+    let cases: Vec<BadCase> = [
+        BadCase { word: ['a'], text: ['a', 'b', 'c'], offsets: [], status: BAD_OFFSETS },
+        BadCase { word: ['a'], text: ['a', 'b', 'c'], offsets: [0, 4], status: BAD_OFFSETS },
+        BadCase { word: ['a'], text: ['a', 'b', 'c'], offsets: [0, 9, 3], status: BAD_OFFSETS },
+        BadCase { word: ['a'], text: ['a', 'b', 'c'], offsets: [0, 2, 1, 3], status: BAD_OFFSETS },
+        BadCase { word: ['a'], text: ['a', 'b', 'c'], offsets: [1, 3], status: BAD_OFFSETS },
+        BadCase { word: ['a'], text: ['a', 'b', 'c'], offsets: [0, 2], status: BAD_OFFSETS },
+        BadCase { word: [0xff], text: ['a', 'b', 'c'], offsets: [0, 3], status: BAD_TEXT },
+        BadCase { word: ['a'], text: ['a', 0xc3], offsets: [0, 1, 2], status: BAD_TEXT },
+        // The whole buffer is a valid "é", but an offset cuts the character in two.
+        BadCase { word: ['a'], text: [0xc3, 0xa9], offsets: [0, 1, 2], status: BAD_TEXT }
+    ]
+    for c in cases {
+        let out = [EMPTY, EMPTY, EMPTY]
+        let count: [u32; 1] = [9]
+        assert find(c.word, c.text, c.offsets, 2, 3, mut out, mut count) == c.status
+        assert count[0] == 0 && out[0] == EMPTY
+    }
+}
+
+test "too little room gives a status" {
+    let one = [EMPTY]
+    let count: [u32; 1] = [9]
+    let no_count: [u32; 0] = []
+    assert find("tea", WORDS, STARTS, 2, 2, mut one, mut count) == NO_ROOM && count[0] == 0
+    assert find("tea", WORDS, STARTS, 2, 1, mut one, mut no_count) == NO_ROOM
+    assert find("tea", "tea", [0, 3], 2, 50, mut one, mut count) == OK
+}

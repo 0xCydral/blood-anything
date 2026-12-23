@@ -6,7 +6,7 @@ prints the same pages: `agents blood porting python javascript lua rust c go err
 
 | File | Tokens | Open it |
 |---|---|---|
-| `skills/blood/SKILL.md` | 2.8k | when you write something **new** in Blood, a program or a library: this one page is enough to start |
+| `skills/blood/SKILL.md` | 2.9k | when you write something **new** in Blood, a program or a library: this one page is enough to start |
 | `docs/llm/blood.md` | 7.7k | always, first, for a port: the language, right and wrong side by side |
 | `docs/llm/porting.md` | 2.9k | always: steps, settings, how languages differ |
 | `docs/llm/from-python.md` | 1.7k | your source is Python; else `from-javascript.md` (also TypeScript), `from-lua.md`, `from-rust.md`, `from-c.md`, `from-go.md` |
@@ -15,7 +15,7 @@ prints the same pages: `agents blood porting python javascript lua rust c go err
 | `docs/llm/output.md` | 0.6k | when a program reads the tool's `--json` |
 | `docs/llm/example.md` | 1.8k | when you want to see a finished port |
 | `docs/llm/more.md` | 0.7k | views, SIMD, threads, files |
-| `docs/llm/embedding.md` | 2.0k | when you call a finished port from a program |
+| `docs/llm/embedding.md` | 2.4k | when you call a finished port from a program |
 | `docs/llm/windows.md` | 0.9k | when you work on Windows or the program runs there |
 
 ## The loop

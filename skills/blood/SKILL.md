@@ -143,7 +143,7 @@ pub fn mean(xs: [f64], mut out: [f64]) -> u32 {
 }
 ```
 
-`blood build stats --emit cdylib --emit-header stats.h -o libstats.so` (Windows: `stats.dll`). A list arrives in C as pointer and length, and cannot be returned: fill a `mut out: [T]`, and return the length needed when it is too short. An export has no `fails`, and nothing is kept from one call to the next.
+`blood build stats --emit cdylib --emit-header stats.h -o libstats.so` (Windows: `stats.dll`). A list arrives in C as pointer and length, and cannot be returned: fill a `mut out: [T]`, and return the length needed when it is too short. An export has no `fails`, keeps nothing from one call to the next, and cannot be called by other Blood functions, only by tests.
 
 ```python
 import ctypes
@@ -159,6 +159,8 @@ def mean(xs):
     return out[0] if ok else None
 ```
 
+Node and browsers: `blood build stats --target wasm32-unknown-unknown --emit cdylib -o stats.wasm`. It needs LLVM 21's `wasm-ld`, named by `BLOOD_WASM_LD`. A trap throws there. The page `embedding` has the caller.
+
 ## Dangers
 
 - **A trap in a library returns 0 and looks like an answer.** Only `blood_cdylib_last_trap()` tells, and the next good call clears it. So let 0 mean "no answer", as above. A program ends with exit code 101.
@@ -173,7 +175,7 @@ Pages: `https://raw.githubusercontent.com/0xCydral/blood-anything/main/docs/llm/
 - `blood`: the whole language, wrong beside right. Read it before you write more than about 100 lines.
 - `errors`: every compiler code and trap, with its fix. Search it.
 - `std`: signatures of pure std functions. Search it.
-- `embedding`: calling Blood from C, Rust and Python, structs, threads, Windows.
+- `embedding`: calling Blood from C, Rust, Python and Node, structs, threads, Windows.
 - `more`: views, SIMD, threads, services.
 
 All in one file: https://raw.githubusercontent.com/0xCydral/blood-anything/main/llms-full.txt. The repository: https://github.com/0xCydral/blood-anything. Coming there: `blood-anything new` for new projects, and a `gate` for new code.
