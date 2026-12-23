@@ -262,7 +262,7 @@ mod tests {
         #[cfg(unix)]
         std::os::unix::fs::symlink(to, at).unwrap();
         #[cfg(windows)]
-        assert!(std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(at).arg(to).output().unwrap().status.success());
+        assert!(std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(at.display().to_string().replace('/', "\\")).arg(to).output().unwrap().status.success());
     }
 
     #[test]
