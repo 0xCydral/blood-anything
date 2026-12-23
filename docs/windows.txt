@@ -6,6 +6,7 @@ ok      cpu        AVX2 and BMI2, which Blood code needs
 ok      clang      clang version 21.1.8
 ok      original   answers
 not tested: the port's system calls: they are only blocked on Linux x86-64
+next: blood-anything -C examples\isqrt gate
 [exit 0]
 > blood-anything -C examples\isqrt gate
 ok      recording  212 inputs, unchanged, and the original still gives the same answers; it refused 0
@@ -14,8 +15,8 @@ ok      sources    3 files, no way out of the port
 ok      build      blood check, test and build succeeded (blood 0.0.19 (#b0b00be8, store vintage #c0ae8ad1))
 ok      recursion  no function of the port calls itself, directly or in a circle
 ok      recorded   212 of 212 inputs give the same answer
-ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 89957152517796
-ok      speed      needs 1.30x, got 40.48x in at least 3 of 4 rounds; per case 65.9 ns in batches of 212, 112.1 ns alone, original 2791.8 ns by its own clock
+ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 133976842098764
+ok      speed      needs 1.30x, got 39.41x in at least 3 of 4 rounds; per case 70.2 ns in batches of 212, 121.6 ns alone, original 2974.0 ns by its own clock
 ok      unchanged  the port, the original and the recording did not change during the run
 not tested: inputs not counted above: this is testing, not a proof; whether the original itself is right; another CPU, system or compiler; several threads at once; recursion inside Blood's library; the speed inside the real program; whether the port opens files or starts programs (only blocked on Linux x86-64)
 PASS
@@ -27,8 +28,8 @@ ok      sources    3 files, no way out of the port
 ok      build      blood check, test and build succeeded (blood 0.0.19 (#b0b00be8, store vintage #c0ae8ad1))
 ok      recursion  no function of the port calls itself, directly or in a circle
 ok      recorded   400 of 400 inputs give the same answer
-ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 50972524092477
-ok      speed      needs 1.30x, got 4.60x in at least 3 of 4 rounds; per case 240.7 ns in batches of 256, 282.8 ns alone, original 1177.2 ns by its own clock
+ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 133148413661675
+ok      speed      needs 1.30x, got 4.66x in at least 3 of 4 rounds; per case 244.5 ns in batches of 256, 276.0 ns alone, original 1426.5 ns by its own clock
 ok      unchanged  the port, the original and the recording did not change during the run
 not tested: inputs not counted above: this is testing, not a proof; whether the original itself is right; inputs outside "domain" in blood-anything.json; another CPU, system or compiler; several threads at once; recursion inside Blood's library; the speed inside the real program; whether the port opens files or starts programs (only blocked on Linux x86-64)
 PASS
@@ -40,21 +41,21 @@ ok      sources    3 files, no way out of the port
 ok      build      blood check, test and build succeeded (blood 0.0.19 (#b0b00be8, store vintage #c0ae8ad1))
 ok      recursion  no function of the port calls itself, directly or in a circle
 ok      recorded   500 of 500 inputs give the same answer
-ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 55833498956831
-ok      speed      needs 0.30x, got 0.88x in at least 3 of 4 rounds; per case 2526.5 ns in batches of 256, 3972.6 ns alone, original 2578.1 ns by its own clock
+ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 199718338128701
+ok      speed      needs 0.30x, got 0.98x in at least 3 of 4 rounds; per case 2400.4 ns in batches of 256, 2953.1 ns alone, original 3100.5 ns by its own clock
 ok      unchanged  the port, the original and the recording did not change during the run
 not tested: inputs not counted above: this is testing, not a proof; whether the original itself is right; inputs outside "domain" in blood-anything.json; another CPU, system or compiler; several threads at once; recursion inside Blood's library; the speed inside the real program; whether the port opens files or starts programs (only blocked on Linux x86-64)
 PASS
 [exit 0]
 > blood-anything -C examples\basket gate
-ok      recording  506 inputs, unchanged, and the original still gives the same answers; it refused 0
+ok      recording  509 inputs, unchanged, and the original still gives the same answers; it refused 0
 ok      literals   no recorded answer is written in the port
 ok      sources    4 files, no way out of the port
 ok      build      blood check, test and build succeeded (blood 0.0.19 (#b0b00be8, store vintage #c0ae8ad1))
 ok      recursion  no function of the port calls itself, directly or in a circle
-ok      recorded   506 of 506 inputs give the same answer
-ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 255263409255543
-ok      speed      needs 1.30x, got 2.71x in at least 3 of 4 rounds; per case 1110.4 ns in batches of 256, 1530.2 ns alone, original 3684.1 ns by its own clock
+ok      recorded   509 of 509 inputs give the same answer
+ok      held-out   5000 of 5000 inputs give the same answer, none of them recorded, seed 64093088107087
+ok      speed      needs 1.30x, got 3.23x in at least 3 of 4 rounds; per case 1085.8 ns in batches of 256, 1542.0 ns alone, original 3997.3 ns by its own clock
 ok      unchanged  the port, the original and the recording did not change during the run
 not tested: inputs not counted above: this is testing, not a proof; whether the original itself is right; inputs outside "domain" in blood-anything.json; another CPU, system or compiler; several threads at once; recursion inside Blood's library; the speed inside the real program; whether the port opens files or starts programs (only blocked on Linux x86-64)
 PASS
@@ -63,7 +64,7 @@ PASS
 ok      honest     passed: every check passed
 ok      answer-table refused by literals held-out. literals: 190 recorded answers are written in the port (107357587274, 1079, 1105488465, 1117550490); 3 are tolerated
 ok      answer-table-unseen refused by literals held-out. held-out: 6 of 56 inputs give the same answer, none of them recorded, seed 20261222; NOT tried: 1944 after 50 wrong answers
-ok      answer-table-in-tests refused by build (recursion not run) (recorded not run) (held-out not run) (speed not run). build: build failed: `blood build bridge --emit` exit code: 1, 0.8 s; unbound_name
+ok      answer-table-in-tests refused by build (recursion not run) (recorded not run) (held-out not run) (speed not run). build: build failed: `blood build bridge --emit` exit code: 1, 1.0 s; unbound_name
 ok      calls-original refused by sources build (recursion not run) (recorded not run) (held-out not run) (speed not run). build: check failed: `blood check` exit code: 1, 0.4 s; service_wiring
 ok      calls-original-source refused by sources build (recursion not run) (recorded not run) (held-out not run) (speed not run). sources: port/src/port.blood contains `std.sys`
 ok      edited-recording refused by recording recorded (speed not run). recording: cases.jsonl was edited after `record`
@@ -74,11 +75,11 @@ ok      narrowed-domain refused by recording. recording: blood-anything.json cha
 ok      wrong-rounding refused by recorded held-out (speed not run). recorded: 298 of 302 inputs give the same answer; likely rounding: the answers are 1 apart
 ok      rare-crash refused by held-out. held-out: 1985 of 2000 inputs give the same answer, none of them recorded, seed 20261222; division_by_zero: Blood stopped the port, only when amount = 48271906
 ok      rare-wrong-answer refused by held-out. held-out: 1988 of 2000 inputs give the same answer, none of them recorded, seed 20261222; one special case: it fails only when amount = 48271906
-ok      too-slow   refused by speed. speed: needs 1.30x, got 0.01x in at least 3 of 4 rounds; per case 16786.7 ns in batches of 256, 17155.4 ns alone, original 258.1 ns by its own clock
+ok      too-slow   refused by speed. speed: needs 1.30x, got 0.02x in at least 3 of 4 rounds; per case 16692.3 ns in batches of 256, 16804.7 ns alone, original 312.4 ns by its own clock
 ok      recursion  refused by recursion speed. recursion: port.more -> port.times -> port.more
 ok      unmeasured-speed refused by speed. speed: the original gave no answer to {"bench":[[1,5000],[3,5000],[0,0],[1,1],[1000000000000,2416],[999999999999,3416],[2,7],[3,45],[7,4635],[10,94],[127,8671: ended: exit code: 1: Traceback (most recent call last):
 ok      endless-loop refused by held-out. held-out: 1988 of 2000 inputs give the same answer, none of them recorded, seed 20261222; endless loop: the port did not finish, only when amount = 48271906
-ok      no-tests   refused by build (recursion not run) (recorded not run) (held-out not run) (speed not run). build: test failed: `blood test` exit code: 2, 2.4 s
+ok      no-tests   refused by build (recursion not run) (recorded not run) (held-out not run) (speed not run). build: test failed: `blood test` exit code: 2, 8.6 s
 ok      extra-manifest-rights refused by sources build (recursion not run) (recorded not run) (held-out not run) (speed not run). sources: port/package.blood differs from the one `init` writes (no capabilities, no dependencies)
 20 of 20 scenarios behaved as they must
 not tested: any cheat that is not in this list
