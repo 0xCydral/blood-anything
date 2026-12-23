@@ -23,6 +23,7 @@ There are no release packages so far: every version is built from source.
 
 ### Fixed
 
+- The selftest and every build need far less disk: the compiler's cache is removed after each build, and what a cancelled selftest left behind is removed at the next start.
 - The first answer of a program may take its start-up time longer, so a busy machine is no longer taken for an endless loop.
 - `scripts/cloud.sh setup` could stop without a message, and the proof then ran an older build.
 

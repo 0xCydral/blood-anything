@@ -24,6 +24,8 @@ Reports written by an agent are welcome. Run what you report, and paste the outp
    blood-anything -C examples/isqrt gate
    ```
 
+Your pull request runs the same checks on Linux, and the tests on Windows too.
+
 The tool sends nothing and needs no network, by design. Raise it in an issue before you change that.
 
 ## Change a page

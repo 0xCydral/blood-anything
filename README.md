@@ -8,6 +8,7 @@
 **Let a coding agent move one slow function to the Blood language, and check on thousands of inputs that it still answers the same.**
 
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="License MIT"></a>
+<a href="https://github.com/0xCydral/blood-anything/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/0xCydral/blood-anything/ci.yml?branch=main&style=for-the-badge&label=CI&labelColor=0a0a0a&color=dc1f3a" alt="State of the checks on main"></a>
 <img src="https://img.shields.io/badge/Rust-1.88%2B-dc1f3a?style=for-the-badge&labelColor=0a0a0a&logo=rust&logoColor=white" alt="Rust 1.88 or newer">
 <img src="https://img.shields.io/badge/Blood-0.0.19%20only-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="Works with Blood 0.0.19 only">
 <img src="https://img.shields.io/badge/Platform-Linux%20%7C%20Windows%20x86--64-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="Platform: Linux and Windows on x86-64, both tested by hand">
@@ -59,7 +60,7 @@ It is a [vhs](https://github.com/charmbracelet/vhs) recording of the real tool, 
 
 ## Status
 
-Version 0.2.0. The tool runs end to end on Linux and on Windows. There is no release package yet, so you build it from source. There is no CI either: the checks are run by hand, and their full output is in the repository.
+Version 0.2.0. The tool runs end to end on Linux and on Windows. There is no release package yet, so you build it from source. Every push is [checked on Linux](https://github.com/0xCydral/blood-anything/actions/workflows/ci.yml): the tests, every code example in the pages, the gate on every ported example and the self-test. On Windows the push runs the tool's own tests only, and the rest is run by hand. The transcripts are in the repository.
 
 | Area | State |
 |---|---|
