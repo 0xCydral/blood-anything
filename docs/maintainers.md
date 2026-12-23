@@ -2,29 +2,23 @@
 
 ## Making a release
 
-1. `Cargo.toml`, `install.sh`, `install.ps1` and a dated entry in `CHANGELOG.md` name the same version. The workflow `release` refuses a tag where they do not.
-2. Bring [release-text.md](release-text.md) and [release-text-without-compiler.md](release-text-without-compiler.md) up to date: versions, links, the table of files.
-3. Make sure the last run of `ci` on `main` is green, and run `blood-anything selftest` on Windows by hand.
-4. Tag that commit and push the tag. The workflow tests, builds both packages and makes a **draft**. It publishes nothing.
-5. Only when the Windows compiler goes out with this release: add it, its checksum and the text to the draft. Otherwise put [release-text-without-compiler.md](release-text-without-compiler.md) in and leave the rest of this step out.
+1. `Cargo.toml`, `install.sh`, `install.ps1` and a dated entry in `CHANGELOG.md` name the same version.
+2. Write the notes of the release in `docs/releases/vX.Y.Z.md`, with [the last one](releases/v0.3.0.md) as the pattern: what is new, how to install, the table of files. This file becomes the text of the release. Check it with:
 
    ```sh
-   V=v0.3.0; Z=blood-0.0.19-windows-x86_64-unofficial.zip
-   cd "$(mktemp -d)"; cp /path/to/dist/$Z .
-   gh release download $V -R 0xCydral/blood-anything -p SHA256SUMS.txt
-   sha256sum $Z >> SHA256SUMS.txt
-   gh release upload $V -R 0xCydral/blood-anything --clobber $Z SHA256SUMS.txt
-   gh release edit $V -R 0xCydral/blood-anything --notes-file /path/to/docs/release-text.md
+   scripts/release-notes.sh vX.Y.Z
    ```
 
-6. Search every file for traces of the machine it was built on. No user name, machine name or private path goes out:
+3. Make sure the last run of `ci` on `main` is green, and run `blood-anything selftest` on Windows by hand.
+4. Tag that commit and push the tag. The workflow `release` refuses the tag when a version differs or the notes are missing. Otherwise it tests, builds both packages and makes a complete **draft**: packages, checksums and notes. It publishes nothing.
+5. Search every file for traces of the machine it was built on. No user name, machine name or private path goes out:
 
    ```sh
    node scripts/scan-package.mjs FOLDER-OR-ZIP     # exit 1 and a list when it finds something
    ```
 
    Rust writes the builder's home folder into a program. So the tool's packages come from the workflow and never from a private PC.
-7. Look at the draft, publish it, then download every file from outside and compare it with `SHA256SUMS.txt`.
+6. Look at the draft, publish it, then download every file from outside and compare it with `SHA256SUMS.txt`.
 
 ## The Blood compiler for Windows
 
@@ -41,6 +35,7 @@ scripts\windows-package.ps1 -Llvm C:\LLVM -Work D:\blood-native           Window
 
 Rules for it:
 
+- It goes into a release as a file of its own, with a line in the notes and in `SHA256SUMS.txt`. The first line of those notes says that it is not made or supported by the makers of Blood, and that anybody can build it with these scripts instead.
 - The source is Blood's tag, unchanged. The package names the commit.
 - If the check finds a file that differs, the package is not published.
 - The package holds Blood's licence and notices, `UNOFFICIAL-BUILD.txt` and a SHA-256 for every file. No file of LLVM or Microsoft is in it. The script stops if it finds one.
