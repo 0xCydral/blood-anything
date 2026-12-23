@@ -2,8 +2,10 @@
 
 use crate::{Res, usage};
 
-const PAGES: [(&str, &str, &str); 19] = [
+const PAGES: [(&str, &str, &str); 21] = [
     ("agents", "start here: the loop, ten rules, which page answers what", include_str!("../AGENTS.md")),
+    ("skill", "write anything new in Blood: one page to start", include_str!("../skills/blood/SKILL.md")),
+    ("new", "from an idea to a tested program", include_str!("../docs/llm/new.md")),
     ("blood", "the language: right and wrong side by side", include_str!("../docs/llm/blood.md")),
     ("porting", "steps, settings, how languages differ", include_str!("../docs/llm/porting.md")),
     ("python", "from Python to Blood", include_str!("../docs/llm/from-python.md")),

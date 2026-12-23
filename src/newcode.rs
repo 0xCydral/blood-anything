@@ -1051,6 +1051,9 @@ pub fn gate(p: &Project, seed: Option<u64>) -> Res<Report> {
     r.data.insert("compiler".into(), c.json());
     let n = &mut r.not_tested;
     n.push(format!("whether {EXAMPLES} and {RULES} say what you wanted: read them"));
+    if !p.command.is_empty() {
+        n.push("a mistake that the code and the second version share".into());
+    }
     n.extend(notes);
     n.push("inputs not counted above: this is testing, not a proof".into());
     if p.domain.describe() != "none" {
