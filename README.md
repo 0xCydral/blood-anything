@@ -451,11 +451,18 @@ The diagrams and the layouts of the banner are drawn by [`scripts/pictures.py`](
 - A port or a new library is one pure function at a time. Files, the clock, random numbers and shared state stay outside.
 - A new program under the gate has no network, no clock and starts no other program. Without the gate Blood can do more: [new.md](docs/llm/new.md).
 - New code has no bundle: it is checked on the system where it is built. Its speed is not checked.
+- A `package.lock` that holds Blood's own package `http` fits one system only. The one in `examples/linkcheck` is from Linux, so on Windows run `blood pkg lock` there once.
 - An agent that breaks its finished code, locks the examples and repairs it again gets past the lock. The history in Git shows it, the tool does not.
 - Packing lists and text for a call can cost more than the function. An export of your own with plain numbers avoids that, and `gate` does not check such an export.
 - On Linux x86-64 the port runs with files, network and starting programs blocked by the kernel. On Windows it does not.
 - A Windows report from `gate --bundle` trusts that `blood check` and `blood test` passed on Linux, and says so.
 - Speed is measured on your machine at that moment. A busy machine gives other numbers.
+
+### Planned for 0.3.1
+
+- **Say when a port's recording is weak.** For new code the gate plants mistakes to see whether the examples notice them. For ports it does not. In an early test on the example `basket`, six planted mistakes sat in lines that none of its 509 recorded inputs tests, such as a discount code with a letter in its number. The gate also tries fresh inputs, but its PASS doesn't tell you about such lines. 0.3.1 closes the gaps in `basket` and adds a note for ports.
+- **Excuse a missed mistake with a reason.** Sometimes two answers to an input are both right. Today an example has to settle which one counts. 0.3.1 may accept a written reason for a few of them, and list it in the report.
+- **A script for maintainers** that tries a new version of Blood.
 
 ### Credits and licenses
 
