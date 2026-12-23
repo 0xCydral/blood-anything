@@ -3,10 +3,10 @@
 ## Making a release
 
 1. `Cargo.toml`, `install.sh`, `install.ps1` and a dated entry in `CHANGELOG.md` name the same version. The workflow `release` refuses a tag where they do not.
-2. Bring [release-text.md](release-text.md) up to date: versions, links, the table of files.
+2. Bring [release-text.md](release-text.md) and [release-text-without-compiler.md](release-text-without-compiler.md) up to date: versions, links, the table of files.
 3. Make sure the last run of `ci` on `main` is green, and run `blood-anything selftest` on Windows by hand.
 4. Tag that commit and push the tag. The workflow tests, builds both packages and makes a **draft**. It publishes nothing.
-5. Add the Windows compiler, its checksum and the text to the draft:
+5. Only when the Windows compiler goes out with this release: add it, its checksum and the text to the draft. Otherwise put [release-text-without-compiler.md](release-text-without-compiler.md) in and leave the rest of this step out.
 
    ```sh
    V=v0.3.0; Z=blood-0.0.19-windows-x86_64-unofficial.zip

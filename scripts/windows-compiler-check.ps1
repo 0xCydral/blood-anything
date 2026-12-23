@@ -1,5 +1,5 @@
 # On Windows, after scripts\windows-compiler.ps1: does the native compiler write the same code for itself as the
-# official Linux release did? Every file is compared by SHA-256 with the list the Linux side made. When all are the same,
+# official Linux release did? The compiler lists every file it writes with size and checksum; the two lists are compared. When all are the same,
 # building the compiler with itself again gives the same compiler. Needs about 9 GB of memory. Changes nothing outside -Work.
 #   scripts\windows-compiler-check.ps1 -Llvm C:\LLVM -Work D:\blood-native
 param(
@@ -11,10 +11,13 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
-$want = @{}
-foreach ($line in Get-Content $Manifest) {
-  if ($line -match '^(\S+\.ll) (\d+) ([0-9a-f]{64})$') { $want[$Matches[1]] = $Matches[3] }
+# Name -> size and checksum. The checksum is the compiler's own kind, not SHA-256, so only such lists can be compared.
+function Read-List([string]$Path) {
+  $list = @{}
+  foreach ($line in Get-Content $Path) { if ($line -match '^(\S+\.ll) (\d+ [0-9a-f]{64})$') { $list[$Matches[1]] = $Matches[2] } }
+  $list
 }
+$want = Read-List $Manifest
 if ($want.Count -eq 0) { throw "$Manifest names no files" }
 $env:CC = $env:BLOOD_CC = "$Llvm\bin\clang.exe"
 $env:BLOOD_JOBS = "$Jobs"
@@ -34,13 +37,16 @@ try {
   if ($LASTEXITCODE) { throw 'the compiler failed on its own source' }
   'built in {0:n0} s' -f ((Get-Date) - $t).TotalSeconds
 } finally { Pop-Location }
-$have = @(Get-ChildItem "$out\*.ll")
+$have = Read-List "$out\MANIFEST.txt"
 $same = 0
-foreach ($f in $have) {
-  if ($want[$f.Name] -eq (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()) { $same++ } else { "differs: $($f.Name)" }
+foreach ($name in $have.Keys | Sort-Object) {
+  # The size on disk ties the list to the files.
+  $size = (Get-Item "$out\$name").Length
+  if ($want[$name] -eq $have[$name] -and $have[$name].StartsWith("$size ")) { $same++ } else { "differs: $name" }
 }
+if (@(Get-ChildItem "$out\*.ll").Count -ne $have.Count) { throw 'the compiler wrote files it does not list' }
 "$same of $($want.Count) files are the same as those of the official release; this compiler wrote $($have.Count)"
+if ($same -ne $want.Count -or $have.Count -ne $want.Count) { "the files are left in $out"; exit 1 }
 Remove-Item -Recurse -Force $out
-if ($same -ne $want.Count -or $have.Count -ne $want.Count) { exit 1 }
 # windows-package.ps1 says that this compiler reproduces itself only when it finds this note about the very same file.
 [IO.File]::WriteAllText("$Work\reproduced.txt", "$((Get-FileHash $Blood -Algorithm SHA256).Hash.ToLower()) $same`n")

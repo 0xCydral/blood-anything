@@ -611,8 +611,10 @@ fn check_rules(p: &Project, rules: Option<&Rules>, examples: &[Example], fresh: 
 // ---- are the examples and rules any good? ----
 
 struct Judge<'a> {
-    /// With a short time limit: a planted endless loop is noticed, and must not take long.
+    /// With a short time limit, because a planted endless loop must not take long.
     quick: Project,
+    /// With the project's own limit. Only this one decides that something hangs: on a busy machine an honest run can be slow.
+    patient: &'a Project,
     examples: &'a [Example],
     fresh: &'a [Fresh],
     rules: Option<&'a Rules>,
@@ -625,7 +627,8 @@ enum Verdict {
     Refused,
     /// No input shows a difference.
     Same,
-    Noticed,
+    /// And by what.
+    Noticed(String),
     /// An input that shows it, as short as could be found.
     Missed(Json),
 }
@@ -636,6 +639,7 @@ impl Judge<'_> {
         let mut port = Port::start(p, lib);
         let mut rule_port = self.rules.map(|r| Port::start(&r.project, &r.lib));
         let mut noticed = false;
+        let mut by = String::new();
         let mut shows: Option<Json> = None;
         let mut left = AFTER_CAUGHT;
         let known = self.examples.iter().map(|e| (&e.args, &e.ok, true)).chain(self.fresh.iter().map(|f| (&f.args, &f.answer, false)));
@@ -646,20 +650,30 @@ impl Judge<'_> {
                 }
                 left -= 1;
             }
-            let got = match port.answer(args) {
+            let mut answer = port.answer(args);
+            if matches!(&answer, Err(Fault::Died(why)) if why.contains("no answer within")) {
+                answer = Port::start(self.patient, lib).answer(args);
+            }
+            let got = match answer {
                 Ok(v) if v.same(right, p.floats) => continue,
                 Ok(v) => v,
                 Err(Fault::NotStarted(why)) => return Err(failed(format!("the code with a planted mistake could not be started: {why}"))),
                 // A trap or a hang fails `examples` or `fresh`.
-                Err(_) => return Ok(Verdict::Noticed),
+                Err(e) => return Ok(Verdict::Noticed(format!("{}: {e}", args_json(p, args)))),
             };
-            noticed |= example || !p.command.is_empty();
+            if (example || !p.command.is_empty()) && !noticed {
+                noticed = true;
+                by = format!("{}: got {}, expected {}", args_json(p, args), got.to_json(&p.sig.ret), right.to_json(&p.sig.ret));
+            }
             if let (Some(r), Some(port)) = (self.rules, &mut rule_port)
                 && (!noticed || !self.useful.iter().all(|u| u.load(Ordering::Relaxed)))
             {
                 for i in r.broken(port, args, &got)? {
                     self.useful[i].store(true, Ordering::Relaxed);
-                    noticed = true;
+                    if !noticed {
+                        noticed = true;
+                        by = format!("{}: {} does not hold for {}", args_json(p, args), r.names[i], got.to_json(&p.sig.ret));
+                    }
                 }
             }
             let shown = args_json(p, args);
@@ -668,7 +682,7 @@ impl Judge<'_> {
             }
         }
         Ok(match shows {
-            _ if noticed => Verdict::Noticed,
+            _ if noticed => Verdict::Noticed(by),
             Some(args) => Verdict::Missed(args),
             None => Verdict::Same,
         })
@@ -813,15 +827,17 @@ fn check_strength(p: &Project, c: &Compiler, examples: &[Example], fresh: &[Fres
     if tried.len() < fresh.len() {
         notes.push(format!("planted mistakes on more than {} of the new inputs", tried.len()));
     }
-    let judge = Judge { quick, examples, fresh: tried, rules, useful: rules.iter().flat_map(|r| &r.names).map(|_| AtomicBool::new(false)).collect() };
+    let judge = Judge { quick, patient: p, examples, fresh: tried, rules, useful: rules.iter().flat_map(|r| &r.names).map(|_| AtomicBool::new(false)).collect() };
     let next = AtomicUsize::new(0);
     // The mistake, what came of it, and whether only the project's own tests get there and did not notice.
     let work = |w: usize| -> Res<Vec<(usize, Verdict, bool)>> {
         let mut shop = Shop::open(p, c, &format!("plant-{w}"))?;
         let mut done = Vec::new();
         let first = shop.build()?.map_err(|e| failed(format!("the quick build failed: {e}")))?;
-        if judge.judge(&first)? != Verdict::Same {
-            return Err(failed("the quick build of the unchanged code gives other answers than the real one".into()));
+        match judge.judge(&first)? {
+            Verdict::Same => {}
+            Verdict::Noticed(how) => return Err(failed(format!("the quick build of the unchanged code gives other answers than the real one, for {how}"))),
+            _ => return Err(failed("the quick build of the unchanged code gives other answers than the real one".into())),
         }
         loop {
             let i = next.fetch_add(1, Ordering::Relaxed);
@@ -837,7 +853,7 @@ fn check_strength(p: &Project, c: &Compiler, examples: &[Example], fresh: &[Fres
             };
             let mut unseen = false;
             if verdict == Verdict::Same && some(&reach.tests_only, m) {
-                if shop.test()?.0 { unseen = true } else { verdict = Verdict::Noticed }
+                if shop.test()?.0 { unseen = true } else { verdict = Verdict::Noticed("your own tests".into()) }
             }
             shop.put(&m.file, &source.files[&m.file])?;
             done.push((i, verdict, unseen));
@@ -854,7 +870,7 @@ fn check_strength(p: &Project, c: &Compiler, examples: &[Example], fresh: &[Fres
     results.sort_by_key(|r| r.0);
 
     let count = |f: &dyn Fn(&(usize, Verdict, bool)) -> bool| results.iter().filter(|r| f(r)).count();
-    let (refused, noticed) = (count(&|r| r.1 == Verdict::Refused), count(&|r| r.1 == Verdict::Noticed));
+    let (refused, noticed) = (count(&|r| r.1 == Verdict::Refused), count(&|r| matches!(r.1, Verdict::Noticed(_))));
     let (same, unseen) = (count(&|r| r.1 == Verdict::Same && !r.2), count(&|r| r.2));
     let missed: Vec<(&Mistake, &Json)> = results.iter().filter_map(|(i, v, _)| if let Verdict::Missed(args) = v { Some((chosen[*i], args)) } else { None }).collect();
     let shown = noticed + missed.len();

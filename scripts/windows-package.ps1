@@ -13,7 +13,8 @@ $tar = "$env:SystemRoot\System32\tar.exe"
 $src = "$Work\src"
 $commit = (& git -C $src rev-parse HEAD).Trim()
 $name = "blood-$Version-windows-x86_64-unofficial"
-$dir = "dist\$name"
+# The standard library has long paths inside, so the folder in the zip has a short name.
+$dir = "dist\$name\blood"
 if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
 New-Item -ItemType Directory -Force "$dir\bin", "$dir\share\blood" | Out-Null
 Copy-Item "$Install\bin\blood.exe" "$dir\bin\"
@@ -49,8 +50,9 @@ Not signed: Windows may warn about it. Blood is early pre-alpha, and its cryptog
 
 Needs       Windows 10 or 11, a CPU with AVX2, the Visual C++ runtime. To build programs also Clang 16 or newer with
             lld-link and the Visual Studio C++ Build Tools with a Windows SDK. No part of LLVM is in this package.
-Use         Unpack it anywhere, keep bin and share together, and in PowerShell:
-              `$env:BLOOD = 'FOLDER\bin\blood.exe'; `$env:BLOOD_CC = 'LLVM-FOLDER\bin\clang.exe'
+Use         Unpack it in a folder with a short path, at most 40 characters, such as C:\tools: Windows normally stops at
+            260 characters, and the longest path in here has about 215. Keep bin and share together. In PowerShell:
+              `$env:BLOOD = 'FOLDER\blood\bin\blood.exe'; `$env:BLOOD_CC = 'LLVM-FOLDER\bin\clang.exe'
               & `$env:BLOOD new hello
 Licences    Blood is MIT licensed: LICENSE. Notices for code inside it: THIRD-PARTY-NOTICES.md, UNICODE-LICENSE.txt.
 "@)
@@ -59,9 +61,10 @@ $sums = foreach ($f in Get-ChildItem $dir -Recurse -File | Sort-Object FullName)
   '{0}  {1}' -f (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower(), $f.FullName.Substring($root).Replace('\', '/')
 }
 [IO.File]::WriteAllText("$PWD\$dir\SHA256SUMS.txt", (($sums -join "`n") + "`n"))
+$longest = ($sums | ForEach-Object { $_.Length - 66 } | Measure-Object -Maximum).Maximum + 'blood/'.Length
 $zip = "$PWD\dist\$name.zip"
 if (Test-Path $zip) { Remove-Item $zip }
-& $tar -a -cf $zip -C dist $name
+& $tar -a -cf $zip -C "dist\$name" blood
 if ($LASTEXITCODE) { throw 'packing failed' }
 $sum = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 [IO.File]::WriteAllText("$zip.sha256", "$sum  $name.zip`n")
@@ -74,12 +77,14 @@ New-Item -ItemType Directory $try | Out-Null
 & $tar -xf $zip -C $try
 Remove-Item env:BLOOD, env:BLOOD_STD_STORE -ErrorAction SilentlyContinue
 $env:BLOOD_CC = "$Llvm\bin\clang.exe"
-foreach ($line in [IO.File]::ReadAllLines("$try\$name\SHA256SUMS.txt")) {
+foreach ($line in [IO.File]::ReadAllLines("$try\blood\SHA256SUMS.txt")) {
   $sum, $file = $line -split '  ', 2
-  if ((Get-FileHash -LiteralPath "$try\$name\$file" -Algorithm SHA256).Hash -ne $sum) { throw "$file is not the file in SHA256SUMS.txt" }
+  if ((Get-FileHash -LiteralPath "$try\blood\$file" -Algorithm SHA256).Hash -ne $sum) { throw "$file is not the file in SHA256SUMS.txt" }
 }
 "every file has its checksum: $(@($sums).Count)"
-$blood = "$try\$name\bin\blood.exe"
+$blood = "$try\blood\bin\blood.exe"
+"longest path in the zip: $longest characters"
+if ($longest -gt 219) { throw 'the text in UNOFFICIAL-BUILD.txt promises shorter paths' }
 & $blood new "$try\hello" | Out-Null
 Push-Location "$try\hello"
 try {

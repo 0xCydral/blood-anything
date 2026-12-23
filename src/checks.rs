@@ -189,7 +189,8 @@ pub fn check_sources(p: &Project) -> Res<Check> {
     }
     let ok = problems.is_empty();
     let check = Check::new("sources", ok, if ok { format!("{} files, {}", files.len(), if p.kind == Kind::Program { "nothing but files, arguments and the three streams is used" } else { "no way out of the code" }) } else { problems.join("; ") });
-    Ok(if ok { check } else { check.fix(if p.kind == Kind::Program { "Remove the word, also from comments, and leave package.blood as `new` wrote it; clock, network, chance and other programs cannot be checked yet" } else { "This code only calculates: remove the word, also from comments, and leave package.blood as it was written" }) })
+    let stray = check.summary.contains("is not a Blood source file");
+    Ok(if ok { check } else if stray { check.fix("Keep only .blood files in `src`; programs in other languages that call this code go beside it") } else { check.fix(if p.kind == Kind::Program { "Remove the word, also from comments, and leave package.blood as `new` wrote it; clock, network, chance and other programs cannot be checked yet" } else { "This code only calculates: remove the word, also from comments, and leave package.blood as it was written" }) })
 }
 
 /// Recorded answers that stand in the port's source but not in the original's.

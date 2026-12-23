@@ -16,6 +16,7 @@ On Linux, use [Blood's own release](https://github.com/anomalyco/blood/releases/
 - It is built from Blood's source at tag `v0.0.19`, commit `2d107f137191b2c89b36998034017627a48fbf34`, unchanged.
 - `UNOFFICIAL-BUILD.txt` in the package says how it was built and what was checked. `SHA256SUMS.txt` in the package lists every file.
 - Blood's licence and notices are inside. No part of LLVM is: you need Clang 16 or newer and the Visual Studio C++ Build Tools.
+- Unpack it in a folder with a short path, at most 40 characters: Windows normally stops at 260.
 - It is not signed, so Windows may warn about it.
 - Please report its faults [here](https://github.com/0xCydral/blood-anything/issues), not to the makers of Blood.
 - When Blood publishes a Windows release, this file goes and the install script takes theirs.
