@@ -179,6 +179,32 @@ fn play(s: &Scenario, dir: &Path) -> Played {
     })
 }
 
+const FOLDER: &str = "blood-anything-selftest-";
+/// Lies in the folder of every run, and is held open while the run lasts.
+const MARK: &str = "running";
+
+/// On Windows nobody can delete the file while it is held, which is how another run sees that this one is alive.
+fn hold(path: &Path) -> std::io::Result<std::fs::File> {
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create(true).truncate(true);
+    #[cfg(windows)]
+    std::os::windows::fs::OpenOptionsExt::share_mode(&mut o, 0);
+    o.open(path)
+}
+
+/// Removes what a cancelled run left behind. A folder without the mark, or of a process that lives, stays.
+fn clear_dead_runs() {
+    for entry in std::fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(pid) = name.strip_prefix(FOLDER).and_then(|p| p.parse::<u32>().ok()) else { continue };
+        // Where neither the held file nor /proc can tell, the folder counts as alive.
+        let alive = !cfg!(windows) && (!Path::new("/proc").exists() || Path::new(&format!("/proc/{pid}")).exists());
+        if !alive && std::fs::remove_file(entry.path().join(MARK)).is_ok() {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
 pub fn run(only: Option<&str>, keep: bool) -> Res<Report> {
     let list: Vec<&Scenario> = SCENARIOS.iter().filter(|s| only.is_none_or(|o| o == s.name)).collect();
     if list.is_empty() {
@@ -186,11 +212,14 @@ pub fn run(only: Option<&str>, keep: bool) -> Res<Report> {
         return Err(usage(format!("no such scenario; there are: {}", names.join(", "))));
     }
     let compiler = Compiler::find(COMPILER)?;
-    let root = std::env::temp_dir().join(format!("blood-anything-selftest-{}", std::process::id()));
+    clear_dead_runs();
+    let root = std::env::temp_dir().join(format!("{FOLDER}{}", std::process::id()));
+    std::fs::create_dir_all(&root).map_err(|e| failed(format!("cannot create {}: {e}", root.display())))?;
+    let running = hold(&root.join(MARK)).map_err(|e| failed(format!("cannot write in {}: {e}", root.display())))?;
     // Speed is judged with nothing else running; the other scenarios share the machine.
     let (timed, rest): (Vec<&Scenario>, Vec<&Scenario>) = list.iter().partition(|s| s.must.is_empty() || s.must == "speed");
     let mut results: Vec<(&str, Played)> = timed.iter().map(|s| (s.name, play(s, &root.join(s.name)))).collect();
-    let workers = std::thread::available_parallelism().map_or(1, |n| n.get() / 2).max(1);
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get() / 2).clamp(1, 4); // each needs about 190 MB of disk while it builds
     let next = std::sync::atomic::AtomicUsize::new(0);
     std::thread::scope(|scope| {
         let work = || {
@@ -219,7 +248,10 @@ pub fn run(only: Option<&str>, keep: bool) -> Res<Report> {
             Err(why) => Check::new(s.name, false, why.replace('\n', "; ")).fix("Do not trust the gate until this is right: it is a fault in the tool or the machine, not in your port"),
         });
     }
+    drop(running);
     let kept = if keep {
+        // Without the mark the next run leaves it alone.
+        let _ = std::fs::remove_file(root.join(MARK));
         format!("; kept in {}", root.display())
     } else {
         let _ = std::fs::remove_dir_all(&root);

@@ -220,9 +220,17 @@ pub fn library_name() -> String {
     format!("{}bridge{}", std::env::consts::DLL_PREFIX, std::env::consts::DLL_SUFFIX)
 }
 
+/// Builds the port and then drops the compiler's cache, about 190 MB that no later build would use.
+pub fn build(p: &Project, c: &Compiler, windows: Option<&Path>) -> Res<Build> {
+    let built = build_in_workspace(p, c, windows);
+    // A virus scanner can hold a file for a moment. The next build clears the folder anyway.
+    let _ = std::fs::remove_dir_all(p.work().join("ws").join(".blood"));
+    built
+}
+
 /// Copies the port into a fresh workspace and builds it there, so no old result or stray file can take part.
 /// With `windows`, that folder also receives a bundle: COFF objects that a Windows PC can link without Blood.
-pub fn build(p: &Project, c: &Compiler, windows: Option<&Path>) -> Res<Build> {
+fn build_in_workspace(p: &Project, c: &Compiler, windows: Option<&Path>) -> Res<Build> {
     let work = p.work();
     let ws = work.join("ws");
     clear(&ws)?;
