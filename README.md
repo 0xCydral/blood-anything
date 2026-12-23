@@ -38,6 +38,15 @@ For a port the tool prints `PASS` only when every check ran and succeeded, and i
 
 ## The idea in 30 seconds
 
+<p align="center"><picture>
+  <source media="(prefers-reduced-motion: reduce) and (max-width: 600px)" srcset="docs/assets/explainer-mobile-still.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/explainer-still.png">
+  <source media="(max-width: 600px)" srcset="docs/assets/explainer-mobile.gif">
+  <img src="docs/assets/explainer.gif" alt="Explainer film without sound. blood-anything teaches your agent Blood, and checks the work. You ask your agent: make it fast, something new or old code to port. First the right answers are written down: by hand for new code, recorded from the original for old code. Blood is a young language, compiled to fast machine code, and your agent never learned it. blood-anything teaches it, and the agent writes the code. The code is checked against the right answers: for the square root of 100 it says 11 instead of 10. That one goes back, is fixed and is checked again. The end is a PASS that lists what was not tested." width="1012" style="width:100%;max-width:1012px;height:auto">
+</picture></p>
+
+The lock and the `PASS` in the film work for ports today; for new code they are being built.
+
 1. **You say what you want:** something new, or an old function that is too slow.
 2. **What is right gets written down first:** examples worked out by hand for new code, the recorded answers of the original for a port.
 3. **Your agent writes the Blood code.** This repository teaches it how.
@@ -361,7 +370,7 @@ On a Linux x86-64 machine, `scripts/cloud.sh setup` fetches the pinned compiler 
 
 ### Rebuilding the pictures
 
-The diagrams and the layouts of the banner are drawn by [`scripts/pictures.py`](scripts/pictures.py). It names the two fonts it needs and where to get them. The banner itself moves: [`scripts/banner/`](scripts/banner/README.md) draws it with shaders and says how to make it again.
+The diagrams and the layouts of the banner are drawn by [`scripts/pictures.py`](scripts/pictures.py). It names the two fonts it needs and where to get them. The banner itself moves: [`scripts/banner/`](scripts/banner/README.md) draws it with shaders and says how to make it again. The film under "The idea in 30 seconds" comes from [`scripts/explainer/`](scripts/explainer/README.md).
 
 ### Known limits
 

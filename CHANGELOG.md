@@ -19,7 +19,7 @@ There are no release packages so far: every version is built from source.
 ### Changed
 
 - Generated text now holds letters that languages disagree about, such as `Ⅳ`. Two ports of the evaluation that had passed fail with it.
-- The README and its pictures. It now speaks of new programs as well as ports.
+- The README and its pictures, with a moving banner and a film that explains the idea. It now speaks of new programs as well as ports.
 
 ### Fixed
 
