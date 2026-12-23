@@ -9,7 +9,7 @@ prints the same pages: `agents skill new blood porting python javascript lua rus
 | File | Tokens | Open it |
 |---|---|---|
 | `skills/blood/SKILL.md` | 3.1k | when you write something **new** in Blood, a program or a library: this one page is enough to start |
-| `docs/llm/new.md` | 4.1k | next, for a whole program or library: order of work, files, folders, JSON, network, tests in memory |
+| `docs/llm/new.md` | 4.4k | next, for a whole program or library: order of work, files, folders, JSON, network, tests in memory |
 | `docs/llm/blood.md` | 7.7k | always, first, for a port: the language, right and wrong side by side |
 | `docs/llm/porting.md` | 2.9k | always: steps, settings, how languages differ |
 | `docs/llm/from-python.md` | 1.7k | your source is Python; else `from-javascript.md` (also TypeScript), `from-lua.md`, `from-rust.md`, `from-c.md`, `from-go.md` |
@@ -132,7 +132,7 @@ blood-anything -C NAME next                                                     
 ```
 
 1. **`examples.jsonl`**, one JSON object per line, five or more different inputs: `{"args": [1000, 3], "ok": [334, 333, 333], "why": "3 x 333 = 999, one cent is left for the first"}`. `why` says how you know.
-2. **`rules.blood`**: what must hold for **every** input, not a second copy of the code. Records of the signature are `NAME.Line` there.
+2. **`rules.blood`**: what must hold for **every** input, not a second copy of the code. Rules can't call your code: they see only the input and `answer`.
 
 ```blood
 namespace rules
@@ -144,6 +144,18 @@ pub fn rule_nothing_lost(total: u64, people: u32, answer: [u64]) -> bool {
 }
 ```
 
+**Records:** declare each one with `--record`, and `new` writes the `struct` into `src`. In an example a record is an object, in a rule its type is `NAME.Line`:
+
+```sh
+blood-anything new basket --kind library '(lines: [Line]) -> u64' --record 'Line=sku: str, cents: u64'
+```
+
+```json
+{"args": [[{"sku": "tea", "cents": 250}, {"sku": "cup", "cents": 400}]], "ok": 650, "why": "250 + 400"}
+```
+
+`pub fn rule_X(lines: [basket.Line], answer: u64) -> bool`
+
 3. **`lock`** before the code. At least five examples must fail against the empty code. An example with the answer of the empty code (`[]`, `0`) passes at once and does not count.
 4. **The code** in `src/NAME.blood`. A list in the signature is `[T]`, and the function returns `Vec<T>`. Then `build`, `diff` (the examples) and `fuzz` (fresh inputs and rules).
 5. **`gate`**. A later feature: add its examples, `lock`, see them fail, write it.
@@ -154,7 +166,12 @@ pub fn rule_nothing_lost(total: u64, people: u32, answer: [u64]) -> bool {
 {"args": [["a.csv", "2"], "", [{"name": "a.csv", "content": "x,10\ny,-4\n"}]], "ok": {"stdout": "6\n", "exit": 0, "files": [{"name": "a.csv", "content": "x,10\ny,-4\n"}]}, "why": "10 - 4 = 6"}
 ```
 
-Its rules have the form `pub fn rule_X(args: [str], stdin: str, files: [program.File], answer: program.Outcome) -> bool`, with `answer.stdout`, `answer.exit` and `answer.files`.
+Its rules have the form `pub fn rule_X(args: [str], stdin: str, files: [program.File], answer: program.Outcome) -> bool`, where `program.File` is `{ name: str, content: str }` and
+`program.Outcome` is `{ stdout: str, exit: i32, files: Vec<File> }`. A file in an example is always text, so test broken bytes with a Blood test in memory (below).
+
+**A program that writes a file:** compare its name with the input files first. On Windows `A.txt` and `a.txt` are the same file, and `std.path.normalize` does not know that: compare both with `std.text.lower` too.
+
+**Names that are not Rust's:** `m.contains(k)` for a map, not `contains_key`; `std.text.lower(s)`, not `to_lower`. All of them: [std.md](std.md).
 
 | `gate` says | It means | Do |
 |---|---|---|

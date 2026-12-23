@@ -86,7 +86,7 @@ Version 0.3.0. The tool runs end to end on Linux and on Windows, and a [script i
 | Checking a port on Linux | Works on x86-64. All four Python examples pass, and the self-test refuses all 39 cheats it plants, 19 for ports and 20 for new code. [Transcript](docs/linux-proof.txt). |
 | Checking a port on Windows | Works on x86-64, with the same examples and self-test. Blood has no Windows release, so you build its compiler once with the scripts here. [Transcript](docs/windows.txt). |
 | Checking new code | Works on Linux and Windows, new in 0.3.0. Two examples pass, a library and a program. A library is one function that only calculates. A program may use its arguments, standard input and output, and files, but no network, clock or other programs. [What else it can't do](#known-limits). |
-| Teaching agents Blood | Works. Two models ported six functions each, and all 12 ports passed the gate. Two of them still treat one rare letter differently. Five agents wrote something new, and all five programs work. [Method and limits](docs/llm/evaluation.md). |
+| Teaching agents Blood | Works. Two models ported six functions each, and all 12 ports passed the gate. Two of them still treat one rare letter differently. Ten agents wrote something new, and all ten results work, two of them with a PASS from the gate. [Method and limits](docs/llm/evaluation.md). |
 | Speed | Depends on the original. Three of the Python examples became 3, 4 and 24 times faster. The fourth, mostly text and records, did not gain. Code that is already compiled often does not gain. |
 | Blood itself | Early pre-alpha. Another version of Blood needs a new version of this tool. |
 | Other systems | macOS and ARM are not tested. |

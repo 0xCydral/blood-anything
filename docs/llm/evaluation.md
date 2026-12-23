@@ -79,6 +79,27 @@ What held them up, and what changed:
 Limits: one run per task, on one Windows PC where the compiler was already built. Haiku also loaded a copy of the skill that was installed there and names the compiler's place. The pages came from a local server,
 because they were not public yet; only the address in the text differed. Nothing here ran on Linux.
 
+## The text to paste, with the gate as the finish line
+
+The text in the README now ends with `gate` says PASS. Two more fresh agents got it, with a folder and one sentence filled in, and nothing else. One run each.
+
+| Task | Model | Result | Checked again without the agent | Examples failing before the code | Planted mistakes caught |
+|---|---|---|---|---|---|
+| rooms needed for a list of meetings, called from Python | Haiku | PASS | 3,000 random lists, no difference | 9 of 11 | 23 of 23 |
+| fill a text template from a file of values | Opus | PASS | 1,500 random runs, no difference | 23 of 27 | 39 of 39 |
+
+What held them up, and what changed:
+
+- **Records:** the pages did not say how to declare one for new code. Haiku found it in the tool's source. [new.md](new.md) shows it now.
+- **Rules that call the code:** Haiku tried, and the compiler refused. The page says now that they can't.
+- **The types in a program's rules:** Opus looked them up in the source. They are in the page now.
+- **Names guessed from Rust:** `contains_key` and `to_lower` cost Opus one failed check. Both are in the page now.
+- **What the gate found:** Opus's first gate failed on two places that no example reached. One got an example. The other, a message for a file that is not text, can't have one: Opus wrote down why and tested it by hand.
+- **What the gate did not find:** on Windows, Opus's program overwrites its own template when the result has the same name in other capitals. Its report said so itself. The page warns of it now.
+
+Limits: one run per task, on one Windows PC where the compiler was already built and where Haiku also read notes about it. Both installed from a local copy, because this version was not public yet. The changes above
+were not tested with another agent.
+
 ## Less text, same result
 
 After the first twelve runs the pages were split, so that a port needs about 13,000 tokens of reading in place of 29,000. Six fresh agents repeated the four harder ports.
