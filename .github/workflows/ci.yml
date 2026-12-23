@@ -40,6 +40,24 @@ jobs:
       - name: The tool refuses every cheat it knows
         run: target/release/blood-anything selftest
 
+  programs:
+    # What the pages show as finished work: a program, a library for Python and Node.js, and one that uses the network.
+    # No web site is asked for anything; linkcheck's own tests answer its requests.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BLOOD: /home/runner/blood-0.0.19/blood
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned compiler, check its checksum, build the tool
+        run: scripts/cloud.sh setup
+      - name: Clang for WebAssembly
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang-19 lld-19
+      - name: Build, test and run csvstat, closest and linkcheck
+        run: scripts/examples.sh
+
   windows:
     # Blood has no Windows release, so the gates run on Linux only.
     runs-on: windows-2025
