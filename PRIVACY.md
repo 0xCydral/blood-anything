@@ -12,7 +12,7 @@ Files in the project folder: the recording, the build in `.work/` and `.blood/`,
 
 ## What it collects or sends
 
-Nothing. The tool has no telemetry, no accounts and no network code. `doctor` prints a download command and does not run it.
+Nothing. The tool has no telemetry, no accounts and no network code. `doctor` prints a download command and does not run it. Only the install scripts fetch something, from GitHub: this tool, and on Linux the Blood compiler. Without a release they build from the source, and Cargo then fetches the libraries from crates.io.
 
 It starts three programs that are not part of it: the original you name, the Blood compiler and Clang. What they do is up to them. If a coding agent runs the tool, that agent sees the output, and its own privacy policy applies.
 

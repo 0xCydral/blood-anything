@@ -4,7 +4,7 @@
 
 ## Docs
 
-- [AGENTS.md](AGENTS.md): Port one pure function to Blood and prove it answers like the original. Blood 0.0.19, a young language you have not seen in training:
+- [AGENTS.md](AGENTS.md): Write something new in Blood, or port one pure function to it, and check the result. Blood 0.0.19, a young language you have not seen in training:
 - [docs/llm/new.md](docs/llm/new.md): Answers: how to plan, write and test a new program or library in Blood. Blood 0.0.19. Start with the skill [`blood`](../../skills/blood/SKILL.md);
 - [docs/llm/blood.md](docs/llm/blood.md): Answers: how to write Blood that compiles. Blood 0.0.19. Every block and table row here was run through that compiler.
 - [docs/llm/std.md](docs/llm/std.md): Answers: which std function exists, and its exact signature. Blood 0.0.19. Made by `scripts/std_page.py` from the compiler's own list.

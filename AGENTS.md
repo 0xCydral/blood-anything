@@ -1,6 +1,6 @@
 # blood-anything, for coding agents
 
-Port one pure function to Blood and prove it answers like the original. Blood 0.0.19, a young language you have not seen in training:
+Write something new in Blood, or port one pure function to it, and check the result. Blood 0.0.19, a young language you have not seen in training:
 **it looks like Rust and is not.** Read `docs/llm/blood.md` before writing any `.blood` file. Without this repository, `blood-anything guide PAGE`
 prints the same pages: `agents blood porting python javascript lua rust c go errors std output example more embedding windows float_text text_rules original_py`.
 
@@ -19,7 +19,33 @@ prints the same pages: `agents blood porting python javascript lua rust c go err
 | `docs/llm/embedding.md` | 2.4k | when you call a finished port from a program |
 | `docs/llm/windows.md` | 0.9k | when you work on Windows or the program runs there |
 
-## The loop
+## Which way
+
+| You want | Read first | Then |
+|---|---|---|
+| something **new**: a program, or a library for other languages | `skills/blood/SKILL.md`, `docs/llm/new.md` | "Something new" below |
+| an **existing** function in Blood, with the same answers | `docs/llm/blood.md`, `docs/llm/porting.md`, `docs/llm/from-LANGUAGE.md` | "A port" below |
+
+## Something new
+
+<!-- OPEN: run with the finished tool. -->
+```sh
+blood-anything new NAME --kind library '(a: f64) -> f64'   # or --kind program; builds at once
+#   write NAME/examples.jsonl, five or more: {"args": [2.0], "ok": 4.0, "why": "worked out by hand: 2 x 2"}
+#   write NAME/rules.blood: pub fn rule_NAME(args.., answer) -> bool, true for every input
+blood-anything -C NAME lock                                # before the code: at least five examples must fail now
+#   write the code and its tests
+blood-anything -C NAME build                               # check, test, build
+blood-anything -C NAME diff                                # the examples
+blood-anything -C NAME fuzz                                # the rules, on fresh inputs
+blood-anything -C NAME gate                                # the only command that says PASS. Done means PASS
+```
+
+- Never take an expected answer from the program's own output. When the gate shows an input that no example covers, work out its answer by hand.
+- A new option in a finished project: add its examples, `lock`, see them fail, then write the code.
+- Keep error handling that no example reaches. Test it with a service that fails, or list the line with a reason.
+
+## A port
 
 ```sh
 export BLOOD=/path/to/blood                       # or `blood` on PATH; also needs clang 16+
@@ -36,10 +62,10 @@ blood-anything -C DIR gate                        # the only command that says P
 
 Lost? `blood-anything -C DIR next` reads the project and names the one next step. Every command also ends with `next:`, and takes `--json`.
 
-## Use it in your project
+## A port in your project
 
 1. **Choose** a pure function that a profiler shows to be hot. If the whole run would get less than 1.3x faster with that function free, stop and say so.
-2. **Install:** `git clone https://github.com/0xCydral/blood-anything` or take a local clone, then `cargo install --path .` in it. `blood-anything doctor` then says what is missing and gives the exact command, also for Blood itself with its checksum.
+2. **Install:** `git clone https://github.com/0xCydral/blood-anything` or take a local clone, then `cargo install --path . --locked` in it. Without a clone: the install script, see `README.md`, which on Linux also fetches Blood. `blood-anything doctor` then says what is missing and gives the exact command, also for Blood itself with its checksum.
 3. **Make a folder** such as `blood/NAME/` in the project: `blood-anything -C blood/NAME init NAME '(..) -> ..'`. Put the original behind the line protocol by importing the project's real function, not a copy.
 4. **Port** with the loop above until PASS. Commit everything in the folder but `.work/` and `.blood/`.
 5. **Embed** as in `docs/llm/embedding.md`: load once, read the trap flag after every call, keep the original as the fallback behind a setting.

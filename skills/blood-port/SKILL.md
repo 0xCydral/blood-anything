@@ -7,7 +7,7 @@ description: Port one pure function from Python, JavaScript, TypeScript, Lua, Ru
 
 Blood is newer than your training. Do not write it from habit: it looks like Rust and is not.
 
-The tool carries its own documentation. Check it is there: `blood-anything guide`. Missing? It is a Rust program: `cargo install --path .` in the blood-anything repository. Building a port also needs the Blood 0.0.19 compiler (`$BLOOD` or `blood` on PATH) and clang 16+, on Linux x86-64; `blood-anything doctor` says what is missing.
+The tool carries its own documentation. Check it is there: `blood-anything guide`. Missing? The install script is at https://github.com/0xCydral/blood-anything#install; from a clone, `cargo install --path . --locked`. Building a port also needs the Blood 0.0.19 compiler (`$BLOOD` or `blood` on PATH) and clang 16+, on Linux x86-64; `blood-anything doctor` says what is missing.
 
 1. Read `blood-anything guide agents`, `guide blood`, `guide porting` and the page of the source language (`guide python`, `javascript`, `lua`, `rust`, `c` or `go`), whole. About 15,000 tokens; they save far more. Search the other pages only when needed.
 2. New port: `blood-anything -C DIR init NAME '(a: f64, xs: [u64]) -> f64'`, then put the original behind the line protocol (`guide original_py` prints a complete example). Existing port: read `DIR/blood-anything.json`, the original, and a few lines of `DIR/cases.jsonl`.

@@ -12,6 +12,11 @@ pub fn read_pages(root: str) -> Map<str, Page> needs { std.sys.Fs } fails { std.
     pages
 }
 
+/// Folders that hold copies and caches, not pages of this project.
+const SKIPPED: [str; 4] = [".git", ".blood", "node_modules", "target"]
+
+fn is_skipped(folder: str) -> bool { SKIPPED.any { name => name == folder } }
+
 /// Symbolic links are not followed, so a circle of them does no harm.
 fn markdown_files(root: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
     let found: Vec<str> = []
@@ -20,7 +25,7 @@ fn markdown_files(root: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.Io
         for entry in std.sys.Fs.list(std.path.join(root, folder))? {
             let path = std.path.join(folder, entry.name)
             match entry.kind {
-                .Dir => folders.push(path)
+                .Dir if !is_skipped(entry.name) => folders.push(path)
                 .File if is_markdown(path) => found.push(path)
                 _ => {}
             }

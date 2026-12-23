@@ -34,6 +34,14 @@ test "missing files and headings" {
     }
 }
 
+test "caches are not checked" {
+    provide { std.sys.MemFs } {
+        write("/w/.blood/pkgs/a.md", "[x](x.md)")?
+        write("/w/.github/b.md", "[y](y.md)")?
+        assert problems_in("/w")? == [".github/b.md:1 y.md file not found"]
+    }
+}
+
 test "a missing folder is a failure" {
     provide { std.sys.MemFs } { assert (try read_pages("/none")).is_err() }
 }

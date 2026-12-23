@@ -134,7 +134,7 @@ test "folders in memory" {
 
 The standard library has sockets (`std.sys.Net`) and no HTTP. HTTP and HTTPS come with Blood's own package `http`, tried here as a client on Windows:
 
-1. `blood pkg add http` stops and prints the rights it wants. Copy its `Dep` and `Grant` lines into `package.blood`. If your package has `caps`, they must include those of `http` too. Then `blood pkg lock`.
+1. `blood pkg add http` stops and prints the rights it wants. Copy its `Dep` and `Grant` lines into `package.blood`. If your package has `caps`, they must include those of `http` too. Then `blood pkg lock`. Its `package.lock` works on the system that made it: the checksum of `http` differs between Windows and Linux (`package hash mismatch`), so make it again there.
 2. `main` provides the client, and the functions in between say `needs { http.Client }`:
 
 ```blood skip=needs the package http, examples/linkcheck compiles it
