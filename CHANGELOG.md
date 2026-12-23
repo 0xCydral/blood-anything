@@ -11,7 +11,7 @@ What changed for people and agents who use blood-anything. Newest first. The ver
 - The self-test has 44 scenarios: 5 honest projects and 39 cheats, 20 of them for new code.
 - `guide skill` and `guide new` print the pages for new work.
 - Install scripts: `install.sh` for Linux, with Blood 0.0.19 and its checksum, and `install.ps1` for Windows. Neither script needs special rights, and both can remove it again.
-- Release packages for Linux and Windows with SHA-256 sums.
+- Release packages for Linux and Windows with SHA-256 sums and the licence notices of everything linked into the program.
 - Skill `blood`: write, build, test and debug anything new in Blood, a program or a library. It works without the tool.
 - Page `new`: from an idea to a tested program, with files, folders, JSON, threads and the network.
 - Example `linkcheck`: a new program that uses files and the network.

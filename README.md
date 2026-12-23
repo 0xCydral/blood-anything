@@ -7,7 +7,7 @@
   <img src="docs/assets/banner.gif" alt="blood-anything: write anything new, port anything old, checked either way. Blood runs down from four boxes, an idea and code in Python, Go and Lua, past a check mark into four boxes named .blood." width="1600" style="width:100%;max-width:1600px;height:auto">
 </picture></h1>
 
-**Let a coding agent write something new in the Blood language, or move one slow function to it, and have the result checked on thousands of inputs.**
+**Let a coding agent write something new in the Blood language, or move one slow function to it, and have the result checked against known answers and fresh inputs.**
 
 <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-dc1f3a?style=for-the-badge&labelColor=0a0a0a" alt="License MIT"></a>
 <a href="https://github.com/0xCydral/blood-anything/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/0xCydral/blood-anything/ci.yml?branch=main&style=for-the-badge&label=CI&labelColor=0a0a0a&color=dc1f3a" alt="State of the checks on main"></a>
@@ -55,24 +55,58 @@ Either way it prints `PASS` only when every check ran and succeeded, and it list
 **Something new.** Replace the words in capitals:
 
 ```text
-Write this in the Blood language, in the folder FOLDER: WHAT IT SHOULD DO.
-Install https://github.com/0xCydral/blood-anything as its README says. Then read `blood-anything guide skill` and
-`blood-anything guide new` completely before you write any code: Blood is newer than your training and is not Rust.
-First write down examples and rules, with answers worked out by hand, and lock them. Then write the code.
-You are done when `blood-anything -C FOLDER gate` says PASS.
-Then show me the examples and the rules, a run of the program, and what the report lists as not tested.
+Write this in the Blood language,
+in the folder FOLDER:
+WHAT IT SHOULD DO.
+
+Install
+github.com/0xCydral/blood-anything
+as its README says. Then read
+`blood-anything guide skill` and
+`blood-anything guide new` completely
+before you write any code: Blood is
+newer than your training and is not
+Rust.
+
+First write down examples and rules,
+with answers worked out by hand, and
+lock them. Then write the code.
+You are done when
+`blood-anything -C FOLDER gate`
+says PASS.
+
+Then show me the examples and the
+rules, a run of the program, and what
+the report lists as not tested.
 ```
 
 **An existing function.** Replace `FUNCTION` and `FILE`:
 
 ```text
-Port the function FUNCTION in FILE to Blood with blood-anything, and check that it answers like the original.
-Get https://github.com/0xCydral/blood-anything and run `cargo install --path . --locked` in it.
-Read its AGENTS.md, docs/llm/blood.md, docs/llm/porting.md and docs/llm/from-LANGUAGE.md (the language
-of the original) completely before you write any code: Blood is newer than your training and is not Rust.
-Work in blood/FUNCTION/ of my project. Do not change the original or its recorded answers to make a check pass.
-You are done when `blood-anything -C blood/FUNCTION gate` says PASS.
-Then show me the report, including what it lists as not tested.
+Port the function FUNCTION in FILE to
+Blood with blood-anything, and check
+that it answers like the original.
+
+Get
+github.com/0xCydral/blood-anything
+and run
+`cargo install --path . --locked`
+in it. Read its AGENTS.md,
+docs/llm/blood.md,
+docs/llm/porting.md and
+docs/llm/from-LANGUAGE.md (the
+language of the original) completely
+before you write any code: Blood is
+newer than your training and is not
+Rust.
+
+Work in blood/FUNCTION/ of my project.
+Do not change the original or its
+recorded answers to make a check pass.
+You are done when
+`blood-anything -C blood/FUNCTION gate`
+says PASS. Then show me the report,
+including what it lists as not tested.
 ```
 
 If you already have a copy of this repository, name its folder instead of the address, and it is installed from there.
@@ -86,8 +120,8 @@ Version 0.3.0. The tool runs end to end on Linux and on Windows, and a [script i
 | Checking a port on Linux | Works on x86-64. All four Python examples pass, and the self-test refuses all 39 cheats it plants, 19 for ports and 20 for new code. [Transcript](docs/linux-proof.txt). |
 | Checking a port on Windows | Works on x86-64, with the same examples and self-test. Blood has no Windows release, so you build its compiler once with the scripts here. [Transcript](docs/windows.txt). |
 | Checking new code | Works on Linux and Windows, new in 0.3.0. Two examples pass, a library and a program. A library is one function that only calculates. A program may use its arguments, standard input and output, and files, but no network, clock or other programs. [What else it can't do](#known-limits). |
-| Teaching agents Blood | Works. Two models ported six functions each, and all 12 ports passed the gate. Two of them still treat one rare letter differently. Ten agents wrote something new, and all ten results work, two of them with a PASS from the gate. [Method and limits](docs/llm/evaluation.md). |
-| Speed | Depends on the original. Three of the Python examples became 3, 4 and 24 times faster. The fourth, mostly text and records, did not gain. Code that is already compiled often does not gain. |
+| Teaching agents Blood | Works. Two models ported six functions each, and all 12 ports passed the gate. Two of them still treat one rare letter differently. Ten agents wrote something new. Nine of the results were checked again without the agent, and they work. The tenth was only reported by its agent. Two of the nine have a PASS from the gate. [Method and limits](docs/llm/evaluation.md). |
+| Speed | Depends on the original. Of the four Python examples in this repository, three became 3, 4 and 24 times faster. The fourth, mostly text and records, did not gain. Code that is already compiled often does not gain. |
 | Blood itself | Early pre-alpha. Another version of Blood needs a new version of this tool. |
 | Other systems | macOS and ARM are not tested. |
 
@@ -101,10 +135,10 @@ Version 0.3.0. The tool runs end to end on Linux and on Windows, and a [script i
 1. **Say what is right, before the code.** For something new, the agent writes at least five examples with answers worked out by hand, and rules that must hold for every input. For a port, the tool asks the original many questions: edge cases, random inputs and your own.
 2. **Lock it.** A later change is noticed. For new code the tool also runs the examples against the still empty code, and at least five must fail. An answer copied from finished code would prove nothing.
 3. **Write.** Your agent writes the code in Blood.
-4. **Build and compare.** The real compiler checks the types, runs the tests and builds. Without a compiler the tool stops. The code then answers the known inputs and thousands of fresh ones. A wrong answer is shown with the input that caused it.
-5. **Decide.** `gate` repeats all of this from a clean build and looks for ways to cheat, such as a copied answer table. For a port it also measures the speed. For new code it plants up to 60 mistakes, one at a time. When one changes an answer and no example or rule notices, it shows that input and asks for its right answer. Then it says `PASS` or what is wrong.
+4. **Build and compare.** The real compiler checks the types, runs the tests and builds. Without a compiler the tool stops. The code then answers the known inputs and fresh ones: 2,000 for a port or a library unless the project sets another number, 300 for a program. A wrong answer is shown with the input that caused it.
+5. **Decide.** `gate` repeats all of this from a clean build and looks for ways to cheat, such as a copied answer table. For a port it also measures the speed. For new code it plants up to 60 mistakes, one at a time. In a program, each of them meets the examples and up to 100 of the fresh inputs. When one changes an answer and no example or rule notices, it shows that input and asks for its right answer. Then it says `PASS` or what is wrong.
 
-For example, [`examples/basket`](examples/basket) prices a shopping basket, and Python writes 0.625 there as 0.62. When one rule of the port is changed so that it writes 0.63, the port still builds and passes its own test, but the comparison fails with 497 of 509 answers right and shows the inputs that expose the mistake.
+For example, [`examples/basket`](examples/basket) prices a shopping basket, and Python writes 0.625 there as 0.62. Change line 60 of [its port](examples/basket/port/src/port.blood) from `fmt_f64_fixed_ties_even` to `fmt_f64_fixed`, and it writes 0.63. The port still builds and passes its own test, but the comparison fails with 497 of 509 answers right and shows the inputs that expose the mistake.
 
 ## What you need
 
@@ -149,19 +183,19 @@ blood-anything doctor
 <details>
 <summary><b>Remove it again</b></summary>
 
-On Linux, with the same file:
+The script leaves a copy of itself beside the tool, and prints the command at the end. On Linux:
 
 ```sh
-sh install.sh uninstall
+sh ~/.local/share/blood-anything/install.sh uninstall
 ```
 
-On Windows, with the copy that the script left beside the tool:
+On Windows:
 
 ```powershell
 powershell -ExecutionPolicy RemoteSigned -File "$env:LOCALAPPDATA\Programs\blood-anything\install.ps1" uninstall
 ```
 
-This deletes only what the script put there: `~/.local/share/blood-anything` and its links in `~/.local/bin`, or `%LOCALAPPDATA%\Programs\blood-anything`.
+The copy always means the folder it is in. It deletes only the files that the script put there, and on Linux its links in `~/.local/bin`. If something else is in the folder, that stays, and the script names it.
 
 </details>
 
@@ -277,7 +311,7 @@ It means the new version gave the same answers as the original on every input th
 <details>
 <summary><b>Will my whole program get faster?</b></summary>
 
-Only if the function takes a large part of its time. Measure that first with a profiler. If the program would gain less than 1.3 times even with a function that costs nothing, leave it as it is. The language of the original matters too: in our tests the ports ran 6 to 9 times faster than Python, and at 0.2 to 1.3 times the speed of C, Go, LuaJIT and Node.js. Most of that cost is packing lists and text for the call. [The measurements](docs/llm/evaluation.md).
+Only if the function takes a large part of its time. Measure that first with a profiler. If the program would gain less than 1.3 times even with a function that costs nothing, leave it as it is. The language of the original matters too: in the test with fresh agents, two other Python functions became 6 and 8.6 times faster, and the ports from C, Go, LuaJIT and Node.js ran at 0.2 to 1.3 times the speed of their originals. Most of that cost is packing lists and text for the call. [The measurements](docs/llm/evaluation.md).
 
 </details>
 
@@ -319,7 +353,7 @@ After an overflow or a bad index, Blood stops the call and returns 0, which look
 <details>
 <summary><b>What leaves my machine?</b></summary>
 
-The tool has no network code. It runs your original and the Blood compiler. It writes into the folders you name, and `selftest` into a temporary folder that it removes. On Linux the port itself runs with files, network and starting programs blocked. On Windows that protection does not exist. The coding agent you use has its own rules about what it sends.
+The tool has no network code. It runs your original and the Blood compiler. It writes into the folders you name, and `selftest` into a temporary folder that it removes. On Linux a port or a library is checked in a process that can't open files, use the network or start programs. It could still delete or rename files. A new program, and everything on Windows, runs with your rights. The coding agent you use has its own rules about what it sends.
 
 </details>
 
@@ -438,6 +472,7 @@ blood-anything selftest                # 5 honest projects and 39 cheats, needs 
                                        # and up to 1 GB in the temporary folder, removed at the end
 python3 scripts/docs.py check          # compiles every Blood example in the pages for agents, on Linux
 python3 scripts/docs.py make --check   # llms.txt, llms-full.txt and the token counts are up to date
+python3 scripts/notices.py --check     # THIRD-PARTY-NOTICES.md has the licence of every linked crate
 ```
 
 On a Linux x86-64 machine, `scripts/cloud.sh setup` fetches the pinned compiler and checks its checksum, and `scripts/cloud.sh proof` runs every command on the examples. `scripts/windows.ps1` does the same on Windows.
@@ -454,7 +489,7 @@ The diagrams and the layouts of the banner are drawn by [`scripts/pictures.py`](
 - A `package.lock` that holds Blood's own package `http` fits one system only. The one in `examples/linkcheck` is from Linux, so on Windows run `blood pkg lock` there once.
 - An agent that breaks its finished code, locks the examples and repairs it again gets past the lock. The history in Git shows it, the tool does not.
 - Packing lists and text for a call can cost more than the function. An export of your own with plain numbers avoids that, and `gate` does not check such an export.
-- On Linux x86-64 the port runs with files, network and starting programs blocked by the kernel. On Windows it does not.
+- On Linux x86-64 the kernel stops a port or a library from opening files, using the network and starting programs while it is checked. Deleting and renaming files is not stopped. A new program is not held back at all, and on Windows nothing is.
 - A Windows report from `gate --bundle` trusts that `blood check` and `blood test` passed on Linux, and says so.
 - Speed is measured on your machine at that moment. A busy machine gives other numbers.
 

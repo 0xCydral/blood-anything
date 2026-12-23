@@ -3,9 +3,10 @@
 # Download this file, read it, and run it:
 #
 #   sh install.sh
-#   sh install.sh uninstall
+#   sh install.sh uninstall        # or, from any folder: sh ~/.local/share/blood-anything/install.sh uninstall
 #
 # Everything goes into BLOOD_ANYTHING_HOME (~/.local/share/blood-anything), with links in BLOOD_ANYTHING_BIN (~/.local/bin).
+# The copy of this file in there always means its own folder. Uninstall deletes only what the script put there.
 # It changes no PATH and no shell file. A Blood 0.0.19 that is already there is used and left alone.
 set -eu
 umask 022
@@ -44,16 +45,33 @@ link() {
   ln -s "$2" "$bin/$1"
 }
 
+# remove_blood: the files of the compiler that this script unpacked, by its own list, and the folders that are empty then.
+remove_blood() {
+  [ -f "$home/blood-files" ] || return 0
+  old=$home/$(sed -n '1s,/.*,,p' "$home/blood-files")  # its folder, also when it was another version
+  (cd "$home" && while IFS= read -r file; do rm -f "$file"; done) < "$home/blood-files"
+  find "$old" -depth -type d -exec rmdir {} \; 2> /dev/null || :
+  rm -f "$home/blood-files"
+}
+
 uninstall() {
+  if [ ! -f "$home/$mark" ]; then say "nothing of this script in $home"; return; fi
+  # The folder of the links is the one that was used then, whatever is set now.
+  was=$(sed -n 's/^links in //p' "$home/$mark"); bin=${was:-$bin}
   for name in blood-anything blood; do
     case "$(readlink "$bin/$name" 2> /dev/null)" in
       "$home"/*) rm -f "$bin/$name"; say "removed   $bin/$name" ;;
     esac
   done
-  if [ -f "$home/$mark" ]; then
-    rm -rf "$home"; say "removed   $home"
+  remove_blood
+  rm -rf "$home"/tmp-install.??????
+  for file in bin/blood-anything bin/blood-anything.new cargo/bin/blood-anything cargo/.crates.toml cargo/.crates2.json version install.sh "$mark"; do rm -f "$home/$file"; done
+  for dir in bin cargo/bin cargo .; do rmdir "$home/$dir" 2> /dev/null || :; done
+  rmdir "$home" 2> /dev/null || :
+  if [ -d "$home" ]; then
+    say "kept      $home, because these are not from this script:"; ls -A "$home" | sed 's/^/            /'
   else
-    say "nothing of this script in $home"
+    say "removed   $home"
   fi
   say "Your own projects, and a Blood that this script did not install, are untouched."
 }
@@ -105,8 +123,10 @@ install_blood() {
   mkdir "$temp/blood"
   tar xzf "$temp/blood.tar.gz" -C "$temp/blood"
   is_blood "$temp/blood/blood" || stop "Blood does not start on this system. It was not installed."
-  rm -rf "$home/blood-$BLOOD_VERSION"
+  remove_blood
+  [ ! -e "$home/blood-$BLOOD_VERSION" ] || stop "$home/blood-$BLOOD_VERSION holds files that are not from this script. Blood was not installed."
   mv "$temp/blood" "$home/blood-$BLOOD_VERSION"
+  (cd "$home" && find "blood-$BLOOD_VERSION" ! -type d) > "$home/blood-files"
   blood=$home/blood-$BLOOD_VERSION/blood
   say "installed Blood $BLOOD_VERSION"
 }
@@ -129,6 +149,14 @@ main() {
   home=${BLOOD_ANYTHING_HOME:-${HOME:?}/.local/share/blood-anything}
   bin=${BLOOD_ANYTHING_BIN:-$HOME/.local/bin}
   mark=installed-by-install.sh
+  # This file, when it is one and not a pipe. An installed copy means its own folder, whatever is set.
+  self=
+  if [ -f "$0" ] && grep -q '^# Installs blood-anything, and the Blood compiler' "$0"; then
+    here=$(cd "$(dirname "$0")" && pwd -P); self=$here/$(basename "$0")
+    if [ -f "$here/$mark" ]; then
+      home=$here; was=$(sed -n 's/^links in //p' "$here/$mark"); bin=${was:-$bin}
+    fi
+  fi
   case "$home" in /?*) ;; *) stop "BLOOD_ANYTHING_HOME must be an absolute path." ;; esac
   case "$bin" in /?*) ;; *) stop "BLOOD_ANYTHING_BIN must be an absolute path." ;; esac
   case "${1:-install}" in
@@ -144,8 +172,11 @@ main() {
     stop "$home exists and is not from this script. Set BLOOD_ANYTHING_HOME to another folder."
   fi
   mkdir -p "$home" "$bin"
-  say "Made by install.sh of $REPO. Remove it all with: install.sh uninstall" > "$home/$mark"
-  temp=$(mktemp -d "$home/tmp.XXXXXX")
+  home=$(cd "$home" && pwd -P); bin=$(cd "$bin" && pwd)
+  was=$(sed -n 's/^links in //p' "$home/$mark" 2> /dev/null) || was=
+  [ -z "$was" ] || [ "$was" = "$bin" ] || stop "the links of this installation are in $was. Uninstall it first to move them."
+  { say "Made by install.sh of $REPO"; say "links in $bin"; } > "$home/$mark"
+  temp=$(mktemp -d "$home/tmp-install.XXXXXX")
   trap 'rm -rf "$temp"' 0
   trap 'exit 1' HUP INT TERM
 
@@ -166,7 +197,12 @@ main() {
     say "\`blood\` on your PATH is another version. blood-anything needs this one:"; say "  export BLOOD=\"$blood\""
   fi
   say "Check it:  blood-anything doctor"
-  say "Remove it: sh install.sh uninstall"
+  if [ -n "$self" ]; then
+    [ "$self" = "$home/install.sh" ] || cp "$self" "$home/install.sh"
+    say "Remove it: sh \"$home/install.sh\" uninstall"
+  else
+    say "Remove it: BLOOD_ANYTHING_HOME=\"$home\" sh install.sh uninstall"
+  fi
 }
 
 # On the last line, so that a download that breaks off runs nothing.
