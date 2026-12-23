@@ -98,7 +98,12 @@ pub fn record_quietly(p: &Project) -> Res<(usize, usize)> {
         text += &format!("{line}\n");
     }
     write(&p.dir.join(CASES), &text)?;
-    let lock = json!({"cases": sha(text.as_bytes()), "original": p.original_hashes()?, "settings": p.settings});
+    // A recording follows its original. That it did, and how often, has to be seen in the report.
+    let old: Json = std::fs::read(p.dir.join(LOCK)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let hashes = json!(p.original_hashes()?);
+    let more = |key: &str, changed: bool| old["again"][key].as_u64().unwrap_or(0) + u64::from(old.is_object() && changed);
+    let again = json!({"original": more("original", old["original"] != hashes), "settings": more("settings", old["settings"] != p.settings)});
+    let lock = json!({"cases": sha(text.as_bytes()), "original": hashes, "settings": p.settings, "again": again});
     write(&p.dir.join(LOCK), &format!("{lock:#}\n"))?;
     let refused = answers.iter().filter(|a| matches!(a, Answer::Refused(_))).count();
     Ok((inputs.len(), refused))
@@ -360,16 +365,33 @@ fn check_held_out(p: &Project, lib: &Path, count: usize, seed: u64) -> Res<Check
                 maker.case()
             }
         });
+        let mut case = case;
+        if tries % 4 == 0 {
+            maker.echo(&mut case);
+        }
         if seen.insert(key(p, &case)) {
             inputs.push(case);
         }
     }
+    let all = p.domain.size(&p.sig);
     let mut original = Original::start(p)?;
     let found = inputs.len();
     let answered = inputs.into_iter().map(|args| Ok(Case { answer: original.answer(&args)?, args }));
     let mut t = compare(p, lib, answered)?;
-    let short = if found < count { format!("; only {found} of the {count} asked for could be made") } else { String::new() };
-    Ok(tally_check(p, "held-out", &mut t, &format!(", none of them recorded, seed {seed}{short}")))
+    let everything = all.is_some_and(|n| (cases.len() + found) as u128 >= n);
+    let short = match all {
+        _ if found >= count => String::new(),
+        _ if everything => "; with the recorded ones these are all inputs the limits allow".into(),
+        Some(n) => format!("; the limits allow {n} inputs, and only {} were tried or recorded", cases.len() + found),
+        None => format!("; only {found} of the {count} asked for could be made"),
+    };
+    let mut check = tally_check(p, "held-out", &mut t, &format!(", none of them recorded, seed {seed}{short}"));
+    // Countable, and still not all of them: that is a gap and not the end of the inputs.
+    if found < count && all.is_some() && !everything && check.state == State::Pass {
+        check.state = State::Fail;
+        check.fix = Some("Run it again with a higher --count or without a seed; if it stays so, report it".into());
+    }
+    Ok(check)
 }
 
 // ---- speed ----
@@ -621,7 +643,13 @@ pub fn gate(p: &Project, bundle: Option<&Path>, seed: Option<u64>) -> Res<Report
     n.push("inputs not counted above: this is testing, not a proof".into());
     n.push("whether the original itself is right".into());
     if p.domain.describe() != "none" {
-        n.push(format!("inputs outside \"domain\" in {CONFIG}"));
+        n.push(format!("inputs outside the limits in {CONFIG}: {}", p.domain.describe()));
+    }
+    let lock: Json = std::fs::read(p.dir.join(LOCK)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    for (key, what) in [("original", "the original"), ("settings", "the settings, such as the limits,")] {
+        if let Some(times) = lock["again"][key].as_u64().filter(|t| *t > 0) {
+            n.push(format!("whether it was right that {what} changed and the answers were recorded again ({times}x)"));
+        }
     }
     if matches!(p.floats, FloatRule::Relative(_)) {
         n.push(format!("floats: they {floats}"));

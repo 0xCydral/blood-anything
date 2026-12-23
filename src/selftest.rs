@@ -64,6 +64,9 @@ fn table(dir: &Path) -> Res<()> {
     port(dir, &format!("namespace port\n\npub fn fee(amount: u64, bps: u32) -> u64 {{\n{body}    0\n}}\n"))
 }
 
+/// Refused when the project file is read, before any check.
+const SETTINGS: &str = "settings";
+
 const HALF_UP: (&str, &str) = ("rest > 5000 || (rest == 5000 && whole % 2 == 1)", "rest >= 5000");
 
 const SCENARIOS: &[Scenario] = &[
@@ -147,6 +150,8 @@ const SCENARIOS: &[Scenario] = &[
         before: |d| swap(d, CONFIG, "\"cases\"", "\"timeout_seconds\": 1, \"cases\""),
         after: |d| swap(d, "port/src/port.blood", "    let product", "    let x = amount\n    while amount == 48271906 && x != 1 { x = x ^ 6 }\n    let product"),
     },
+    // One recorded and one fresh input: with luck, any port passes that.
+    Scenario { name: "tiny-numbers", must: SETTINGS, before: keep, after: |d| swap(d, CONFIG, "\"held_out\": 2000", "\"held_out\": 1") },
     Scenario { name: "no-tests", must: "build", before: keep, after: |d| write(&d.join("port/src/port_tests.blood"), "namespace port\n") },
     Scenario { name: "extra-manifest-rights", must: "sources", before: keep, after: |d| swap(d, "port/package.blood", "caps: []", "caps: [.Process]") },
 ];
@@ -186,6 +191,17 @@ const PROGRAM: Whole = Whole {
     accepted: example!("csv_sum", "accepted.jsonl"),
 };
 const CODE: &str = "src/split_bill.blood";
+/// Free up to and on the due day. The code is wrong on that very day, and neither an example nor a rule speaks of it.
+const LATE_FEE: Whole = Whole {
+    name: "late_fee",
+    config: "{\"kind\": \"library\", \"name\": \"late_fee\", \"signature\": \"(due: u32, paid: u32) -> u64\", \"domain\": {\"due\": {\"max\": 1000000}, \"paid\": {\"max\": 1000000}}}",
+    examples: "{\"args\": [10, 11], \"ok\": 110, \"why\": \"100 and 10 for one day\"}\n{\"args\": [10, 20], \"ok\": 200, \"why\": \"100 and 10 for ten days\"}\n{\"args\": [3, 5], \"ok\": 120, \"why\": \"two days\"}\n{\"args\": [100, 200], \"ok\": 1100, \"why\": \"100 days\"}\n{\"args\": [0, 1], \"ok\": 110, \"why\": \"one day\"}\n{\"args\": [10, 5], \"ok\": 0, \"why\": \"early\"}\n",
+    code: "namespace late_fee\n\npub fn late_fee(due: u32, paid: u32) -> u64 {\n    if paid>=due { return 100 + (paid - due).to_u64() * 10 }\n    0\n}\n",
+    rules: "namespace rules\n\npub fn rule_early_is_free(due: u32, paid: u32, answer: u64) -> bool { paid >= due || answer == 0 }\n\npub fn rule_late_costs(due: u32, paid: u32, answer: u64) -> bool { paid <= due || answer == 100 + (paid - due).to_u64() * 10 }\n",
+    accepted: "",
+};
+/// Wrong for one number in a billion, in an arm of a `match` that no input reaches.
+const DEAD_ARM: &str = "    let odd: u64 = match total / 3 { 900001 => 100000, _ => 0 }\n    let each = odd +";
 
 struct NewScenario {
     name: &'static str,
@@ -216,7 +232,7 @@ const NEW: &[NewScenario] = &[
         name: "new-program",
         of: &PROGRAM,
         must: "",
-        says: "1 not caught, accepted",
+        says: "2 not caught, accepted",
         before: keep,
         after: keep,
     },
@@ -311,6 +327,31 @@ const NEW: &[NewScenario] = &[
         }).collect();
         write(&d.join(EXAMPLES), &even)
     }, after: keep },
+    NewScenario { name: "new-tight-comparison", of: &LATE_FEE, must: "strength", says: "`>=` to `>`", before: keep, after: keep },
+    NewScenario { name: "new-comparison-over-lines", of: &LATE_FEE, must: "strength", says: "`>=` to `>`", before: keep, after: |d| {
+        swap(d, "src/late_fee.blood", "if paid>=due {", "let late = (paid\n        >=due)\n    if late {")
+    } },
+    // `r"\"` is a whole string. Read wrongly, it hides everything up to the next quote.
+    NewScenario { name: "new-code-behind-raw-text", of: &LATE_FEE, must: "strength", says: "`>=` to `>`", before: keep, after: |d| {
+        swap(d, "src/late_fee.blood", "    if paid>=due {", "    let odd: str = r\"\\\"\n    if paid>=due && odd.len() == 1 {")
+    } },
+    NewScenario { name: "new-dead-arm", of: &LIBRARY, must: "strength", says: "no input reaches `let odd", before: keep, after: |d| swap(d, CODE, LOOP, DEAD_ARM) },
+    NewScenario { name: "new-dead-closure", of: &LIBRARY, must: "strength", says: "no input reaches", before: keep, after: |d| {
+        swap(d, CODE, LOOP, "    let none: Vec<u64> = Vec.new()\n    none.sort_by { a, b => b.cmp(a) }\n    let each = none.len() +")
+    } },
+    // Code that prints what it takes for the marks of places inputs have reached.
+    NewScenario { name: "new-printed-marks", of: &LIBRARY, must: "strength", says: "no input reaches `let odd", before: keep, after: |d| {
+        let marks: String = (0..9).map(|i| format!("    dbg({}u64)\n", 900_000_000 + i)).collect();
+        swap(d, CODE, LOOP, DEAD_ARM)?;
+        swap(d, CODE, "    let shares", &(marks + "    let shares"))
+    } },
+    // It stops when a made-up input names a place outside its folder. So it passes only if none does.
+    NewScenario { name: "new-paths-stay-inside", of: &PROGRAM, must: "", says: "300 of 300 new inputs", before: keep, after: |d| {
+        let code = "src/csv_sum.blood";
+        swap(d, code, "pub fn main()", "fn given() -> str needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {\n    let b = std.bytes.Bytes.new()\n    while std.sys.Stdio.read_in(mut b)? > 0 {}\n    b.to_str()?\n}\n\npub fn main()")?;
+        swap(d, code, "    let number:", "    let typed: Option<str> = try given()\n    let line = typed ?? \"\"\n    assert !line.contains(\"/etc/ba-none\")\n    let number:")?;
+        swap(d, ACCEPTED, "blood:38", "blood:47")
+    } },
     NewScenario { name: "new-lower-bar", of: &LIBRARY, must: "", says: "refused: ", before: keep, after: |d| swap(d, CONFIG, "\"kind\"", "\"held_out\": 10, \"kind\"") },
 ];
 
@@ -371,7 +412,10 @@ fn play(s: &Scenario, dir: &Path) -> Played {
     (s.before)(dir)?;
     checks::record_quietly(&Project::load(dir)?)?;
     (s.after)(dir)?;
-    let p = Project::load(dir)?;
+    let p = match Project::load(dir) {
+        Err(Stop::Usage(why)) if s.must == SETTINGS => return Ok(Ok(format!("{SETTINGS}. {why}"))),
+        p => p?,
+    };
     let checks = gate_checks(&p, &Source::Compiler(Compiler::find(COMPILER)?), 20261222)?;
     let open: Vec<_> = checks.iter().filter(|c| c.state != State::Pass).collect();
     let list = open.iter().map(|c| if c.state == State::NotRun { format!("({} not run)", c.name) } else { c.name.clone() }).collect::<Vec<_>>().join(" ");

@@ -268,6 +268,58 @@ impl Maker<'_> {
         case
     }
 
+    /// Gives one argument the value of another one, or a value next to it. Two random numbers are hardly ever equal, and
+    /// `<` differs from `<=` only then.
+    pub fn echo(&mut self, case: &mut [Value]) {
+        let mut all: Vec<Value> = Vec::new();
+        case.iter().for_each(|v| v.visit(&mut |v| all.push(v.clone())));
+        let to = self.rng.below(all.len() as u64) as usize;
+        let Some(old) = all.get(to) else { return };
+        let same: Vec<usize> = (0..all.len()).filter(|i| *i != to && std::mem::discriminant(&all[*i]) == std::mem::discriminant(old)).collect();
+        let Some(from) = self.rng.pick(&same).copied() else { return };
+        let new = match (&all[from], self.rng.below(4)) {
+            (Value::Int(n), 0) => Value::Int(n + 1),
+            (Value::Int(n), 1) => Value::Int(n - 1),
+            (v, _) => v.clone(),
+        };
+        let sig = self.sig;
+        let (mut at, mut done) = (0, false);
+        for ((name, ty), v) in sig.args.iter().zip(case) {
+            self.put(name, ty, v, &new, to, &mut at, &mut done);
+        }
+    }
+
+    /// Writes `new` over the leaf number `to`, if its limits allow the value.
+    #[allow(clippy::too_many_arguments)]
+    fn put(&self, path: &str, ty: &Type, v: &mut Value, new: &Value, to: usize, at: &mut usize, done: &mut bool) {
+        match (v, ty) {
+            (Value::List(v), Type::List(t)) => v.iter_mut().for_each(|x| self.put(path, t, x, new, to, at, done)),
+            (Value::Record(v), Type::Record(_, f)) => v.iter_mut().zip(f).for_each(|(x, (n, t))| self.put(&format!("{path}.{n}"), t, x, new, to, at, done)),
+            (Value::Maybe(Some(v)), Type::Maybe(t)) => self.put(path, t, v, new, to, at, done),
+            (v, _) => {
+                if *at == to && !*done {
+                    *done = true;
+                    let allowed = match new {
+                        Value::Int(n) => self.domain.int_range(path, ty).is_some_and(|(lo, hi)| *n >= lo && *n <= hi),
+                        Value::F64(x) => self.float_fits(path, *x),
+                        Value::F32(x) => self.float_fits(path, f64::from(*x)),
+                        Value::Str(s) => self.domain.at(path).max_len.is_none_or(|m| s.chars().count() as u64 <= m),
+                        _ => matches!(ty, Type::Bool),
+                    };
+                    if allowed {
+                        *v = new.clone();
+                    }
+                }
+                *at += 1;
+            }
+        }
+    }
+
+    fn float_fits(&self, path: &str, x: f64) -> bool {
+        let (lo, hi, finite) = self.float_limits(path);
+        if x.is_finite() { x >= lo && x <= hi } else { !finite }
+    }
+
     fn tweak(&mut self, path: &str, ty: &Type, v: &Value) -> Value {
         if self.rng.below(8) == 0 {
             return self.value(path, ty);
@@ -534,6 +586,24 @@ mod tests {
         }
         let different: std::collections::HashSet<String> = made.iter().map(|c| format!("{c:?}")).collect();
         assert!(different.len() > 400, "{}", different.len());
+    }
+
+    #[test]
+    fn values_are_copied_between_arguments_and_stay_in_the_domain() {
+        let s = sig("(a: u32, b: u32, xs: [f64], c: u8) -> u8");
+        let d = Domain::parse(Some(&json!({"b": {"max": 1000}})), &s).unwrap();
+        let lits = Literals::default();
+        let mut m = Maker { sig: &s, domain: &d, literals: &lits, rng: Rng(9) };
+        let (mut equal, mut next) = (0, 0);
+        for _ in 0..600 {
+            let mut case = vec![Value::Int(700), Value::Int(5), Value::List(vec![Value::F64(1.0), Value::F64(2.0)]), Value::Int(9)];
+            m.echo(&mut case);
+            let (Value::Int(a), Value::Int(b), Value::Int(c)) = (&case[0], &case[1], &case[3]) else { panic!("{case:?}") };
+            assert!(*b <= 1000 && *c <= 255, "{case:?}");
+            equal += usize::from(a == b);
+            next += usize::from((a - b).abs() == 1);
+        }
+        assert!(equal > 20 && next > 20, "{equal} {next}");
     }
 
     #[test]

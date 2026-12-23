@@ -19,6 +19,9 @@ pub const INSTALL: &str = "curl -fsSLO https://github.com/anomalyco/blood/releas
 /// SHA-256 of the `blood` binary inside `blood-0.0.19-linux-x86_64.tar.gz`, the build this tool was tested with.
 const TESTED_BINARY: &str = "64eca06fd298496edcc7b99600f6f7dbee20939b64cfa46b2c255155e76c573d";
 
+/// SHA-256 of `blood.exe` in our unofficial Windows build of the same source, which this tool was tested with too.
+const TESTED_WINDOWS: &str = "8c3088118a82124538ce87ea9267c2d468a7f6eb474b35f76230ec583c62fa7f";
+
 /// The only `package.blood` the gate accepts. A program may use files, its arguments and its three streams.
 pub fn manifest(kind: Kind, package: &str) -> String {
     let caps = if kind == Kind::Program { ".Fs, .Stdio, .Env" } else { "" };
@@ -65,11 +68,15 @@ impl Compiler {
     }
 
     pub fn json(&self) -> Json {
-        json!({"version": self.version, "path": self.path.display().to_string(), "sha256": self.sha, "tested": self.sha == TESTED_BINARY})
+        json!({"version": self.version, "path": self.path.display().to_string(), "sha256": self.sha, "tested": self.sha == TESTED_BINARY || self.sha == TESTED_WINDOWS})
     }
 
     pub fn describe(&self) -> String {
-        let known = if self.sha == TESTED_BINARY { "the binary this tool was tested with" } else { "NOT the binary this tool was tested with" };
+        let known = match self.sha.as_str() {
+            TESTED_BINARY => "the binary this tool was tested with",
+            TESTED_WINDOWS => "our unofficial Windows build, which this tool was tested with",
+            _ => "NOT the binary this tool was tested with",
+        };
         format!("{} at {}, {known}", self.version, self.path.display())
     }
 }

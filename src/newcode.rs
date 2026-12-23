@@ -29,10 +29,13 @@ pub const ACCEPTED: &str = "accepted.jsonl";
 // The bar. It is the same for every project, and no setting lowers it.
 const EXAMPLES_NEEDED: usize = 5;
 const FAILED_NEEDED: usize = 5;
-const MISTAKES: usize = 60;
+const MISTAKES: usize = 100;
+const MISTAKES_IN_PROGRAM: usize = 60;
 
 /// Each run of a program is a process of its own, so a planted mistake there meets fewer of the new inputs.
 const RUNS_PER_MISTAKE: usize = 100;
+/// Shown in the report; the details file has all.
+const NAMED: usize = 8;
 /// Inputs a planted mistake still meets after it was caught, to see which other rules object to it as well.
 const AFTER_CAUGHT: usize = 40;
 
@@ -431,6 +434,9 @@ fn fresh_inputs(p: &Project, examples: &[Example], count: usize, seed: u64) -> R
             }
             _ => maker.case(),
         });
+        if tries % 4 == 0 {
+            maker.echo(&mut case);
+        }
         if p.kind == Kind::Program {
             program::tidy(&mut case);
         }
@@ -475,6 +481,9 @@ fn check_fresh(p: &Project, lib: &Path, inputs: Vec<Vec<Value>>, seed: u64) -> R
     let mut c = Check::new("fresh", cases.is_empty() && !good.is_empty(), format!("{} of {total} new inputs give an answer, and the same one twice; seed {seed}", good.len()));
     if untried > 0 {
         c.summary += &format!("; NOT tried: {untried} after {DEATHS} that hung or ended the process");
+    }
+    if total < p.held_out && p.domain.size(&p.sig).is_none() {
+        c.summary += &format!("; only {total} different ones could be made");
     }
     c.counts = Some(json!({"tried": total - untried, "same": good.len(), "wrong": cases.len(), "untried": untried}));
     cases.sort_by_key(|c| c["args"].to_string().len());
@@ -765,7 +774,8 @@ struct Strength {
 }
 
 fn check_strength(p: &Project, c: &Compiler, examples: &[Example], fresh: &[Fresh], rules: Option<&Rules>) -> Res<Strength> {
-    let source = Source::read(code_files(p)?);
+    // Not the gate's seed, which is known: code that could guess the markers could print them itself.
+    let source = Source::read(code_files(p)?, crate::random_seed());
     let some = |v: &BTreeSet<usize>, m: &Mistake| m.block.is_some_and(|b| v.contains(&b));
     let place = |b: usize| format!("{}:{}", source.blocks[b].file, source.blocks[b].line);
     let quick = Project { timeout: p.timeout.min(Duration::from_secs(3)), ..p.clone() };
@@ -821,8 +831,12 @@ fn check_strength(p: &Project, c: &Compiler, examples: &[Example], fresh: &[Fres
 
     let (dead, alive): (Vec<&Mistake>, Vec<&Mistake>) = source.mistakes.iter().partition(|m| some(&reach.never, m));
     let not_caught = dead.iter().filter(|m| m.block.is_some_and(is_accepted)).count();
-    let take = alive.len().min(MISTAKES);
-    let chosen: Vec<&Mistake> = (0..take).map(|i| alive[i * alive.len() / take]).collect();
+    let chosen = Source::choose(&alive, if p.kind == Kind::Program { MISTAKES_IN_PROGRAM } else { MISTAKES });
+    let take = chosen.len();
+    let silent = source.silent();
+    if !silent.is_empty() {
+        notes.push(format!("functions in which no mistake can be planted ({})", silent.join(", ")));
+    }
     let tried = if p.kind == Kind::Program { &fresh[..fresh.len().min(RUNS_PER_MISTAKE)] } else { fresh };
     if tried.len() < fresh.len() {
         notes.push(format!("planted mistakes on more than {} of the new inputs", tried.len()));
@@ -887,7 +901,20 @@ fn check_strength(p: &Project, c: &Compiler, examples: &[Example], fresh: &[Fres
         let at: Vec<String> = results.iter().filter(|r| r.2).map(|r| format!("{}:{}", chosen[r.0].file, chosen[r.0].line)).collect();
         notes.push(format!("{unseen} planted mistakes that only your own tests reach and that they do not notice ({})", at.join(", ")));
     }
+    // Nobody knows whether such a mistake is harmless or the inputs are too few, so each one is named.
+    let named_ones = |which: &dyn Fn(&(usize, Verdict, bool)) -> bool| -> Vec<String> {
+        results.iter().filter(|r| which(r)).map(|r| format!("{}:{} {}", chosen[r.0].file, chosen[r.0].line, chosen[r.0].what)).collect()
+    };
+    let (silent_ones, refused_ones) = (named_ones(&|r| r.1 == Verdict::Same && !r.2), named_ones(&|r| r.1 == Verdict::Refused));
+    let list = |v: &[String]| v.iter().take(NAMED).cloned().chain((v.len() > NAMED).then(|| format!("and {} more in the details", v.len() - NAMED))).collect::<Vec<_>>().join("; ");
+    if same > 0 {
+        notes.push(format!("whether these planted mistakes are harmless, since no input tells them from the code: {}", list(&silent_ones)));
+    }
+    if refused > 0 {
+        notes.push(format!("planted mistakes the compiler refused: {}", list(&refused_ones)));
+    }
     let mut check = Check::new("strength", false, summary);
+    check.log = silent_ones.iter().map(|s| format!("changes no answer: {s}")).chain(refused_ones.iter().map(|s| format!("refused: {s}"))).collect();
     check.counts = Some(json!({
         "planted": take, "possible": alive.len(), "caught": noticed, "missed": missed.len(), "percent": percent, "same": same, "refused": refused,
         "accepted_not_caught": not_caught, "tests_only_unnoticed": unseen, "blocks": source.blocks.len(), "unreached": reach.never.len(), "accepted_blocks": named, "accepted_limit": limit,

@@ -84,6 +84,14 @@ impl Project {
     pub fn load(dir: &Path) -> Res<Project> {
         let path = dir.join(CONFIG);
         let text = std::fs::read_to_string(&path).map_err(|e| usage(format!("cannot read {}: {e} (start with `new`)", path.display())))?;
+        // Everything in `.work` is written and cleared without asking, so it must be a real folder in the project.
+        let work = dir.join(".work");
+        let inside = std::fs::read_dir(&work).into_iter().flatten().flatten().map(|e| e.path());
+        for path in std::iter::once(work.clone()).chain(inside) {
+            if std::fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink()) {
+                return Err(usage(format!("{} is a link; the tool clears that folder, so it must not lead anywhere else", path.display())));
+            }
+        }
         Project::from_json(dir, &serde_json::from_str(&text).map_err(|e| usage(format!("{CONFIG}: {e}")))?)
     }
 
@@ -140,8 +148,8 @@ impl Project {
         let (cases, seed) = (number("cases", 300)?, number("seed", 1)?);
         let standard = if kind == Kind::Program { 300 } else { 2000 };
         let (held_out, batch, seconds) = (number("held_out", standard)?, number("batch", 256)?, number("timeout_seconds", 10)?);
-        if kind != Kind::Port && held_out < standard {
-            return Err(bad("held_out", &format!("{standard} or more: the bar is the same for all new code")));
+        if held_out < standard {
+            return Err(bad("held_out", &format!("{standard} or more: the bar is the same for everybody")));
         }
         if cases == 0 || held_out == 0 || batch == 0 || seconds == 0 {
             return Err(usage(format!("{CONFIG}: cases, held_out, batch and timeout_seconds must be above 0")));
@@ -242,5 +250,38 @@ impl Project {
 
     pub fn work(&self) -> PathBuf {
         self.dir.join(".work")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A link to a folder. On Windows a junction, which needs no special rights.
+    fn link(to: &Path, at: &Path) {
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(to, at).unwrap();
+        #[cfg(windows)]
+        assert!(std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(at).arg(to).output().unwrap().status.success());
+    }
+
+    #[test]
+    fn a_work_folder_that_leads_elsewhere_is_refused() {
+        let root = std::env::temp_dir().join(format!("blood-anything-link-{}", std::process::id()));
+        let elsewhere = root.join("elsewhere");
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        write(&elsewhere.join("mine.txt"), "keep").unwrap();
+        for at in [".work", ".work/ws"] {
+            let dir = root.join(at.replace(['.', '/'], "_"));
+            write(&dir.join(CONFIG), "{}").unwrap();
+            if at.contains('/') {
+                std::fs::create_dir(dir.join(".work")).unwrap();
+            }
+            link(&elsewhere, &dir.join(at));
+            let Err(crate::Stop::Usage(why)) = Project::load(&dir) else { panic!("{at} was accepted") };
+            assert!(why.contains("is a link"), "{why}");
+        }
+        assert!(elsewhere.join("mine.txt").exists());
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

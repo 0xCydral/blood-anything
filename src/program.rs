@@ -22,16 +22,47 @@ pub fn is_file_name(s: &str) -> bool {
     plain && !device && s.len() <= 60 && !s.is_empty() && !s.starts_with(['.', ' ', '-']) && !s.ends_with(['.', ' '])
 }
 
+/// Text in which no word is a path that leaves the folder: no `/` or `\` at the start of one, no `C:`, no `..`. A program can
+/// take a path from its input as well as from its arguments. `12:30` and `a/b` stay.
+fn inside_only(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        let mut before = out.chars().rev();
+        let last = before.next();
+        let drop = match c {
+            '/' | '\\' => !last.is_some_and(|l| l.is_alphanumeric() || l == '_' || l == '-'),
+            ':' => last.is_some_and(|l| l.is_ascii_alphabetic()) && !before.next().is_some_and(char::is_alphanumeric),
+            '.' => last == Some('.'),
+            _ => c == '\0',
+        };
+        if !drop {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// Makes a generated input harmless. A program that is told to write a file writes it, so no made-up argument may
 /// name a place outside the folder it runs in.
 pub fn tidy(case: &mut [Value]) {
-    let [Value::List(args), _, Value::List(files)] = case else { return };
+    let [Value::List(args), stdin, Value::List(files)] = case else { return };
+    let harmless = |v: &mut Value| {
+        if let Value::Str(s) = v {
+            *s = inside_only(s);
+        }
+    };
+    harmless(stdin);
     for a in args.iter_mut() {
         if let Value::Str(s) = a {
             s.retain(|c| !matches!(c, '/' | '\\' | ':' | '\0'));
             while s.contains("..") {
                 *s = s.replace("..", ".");
             }
+        }
+    }
+    for f in files.iter_mut() {
+        if let Value::Record(r) = f {
+            r[1..].iter_mut().for_each(harmless);
         }
     }
     let mut seen = std::collections::HashSet::new();
@@ -201,9 +232,13 @@ mod tests {
     fn made_up_inputs_stay_inside_the_folder() {
         let s = |s: &str| Value::Str(s.into());
         let f = |n: &str| Value::Record(vec![s(n), s("x")]);
-        let mut case = vec![Value::List(vec![s("../../etc/passwd"), s("C:\\x"), s("....a")]), s("/in/../put"), Value::List(vec![f("a.txt"), f("../b"), f("A.txt"), f("nul.txt"), f("")])];
+        let mut case = vec![Value::List(vec![s("../../etc/passwd"), s("C:\\x"), s("....a")]), s("/in/../put C:\\x \"/etc/x\" 12:30 a/b"), Value::List(vec![f("a.txt"), f("../b"), f("A.txt"), f("nul.txt"), f("")])];
         tidy(&mut case);
         let shown = format!("{case:?}");
-        assert_eq!(shown, format!("{:?}", vec![Value::List(vec![s(".etcpasswd"), s("Cx"), s(".a")]), s("/in/../put"), Value::List(vec![f("a.txt")])]));
+        assert_eq!(shown, format!("{:?}", vec![Value::List(vec![s(".etcpasswd"), s("Cx"), s(".a")]), s("in/.put C\\x \"etc/x\" 12:30 a/b"), Value::List(vec![f("a.txt")])]));
+        for path in ["/etc/passwd", "C:\\Windows", "c:/x", "../up", "a/../../up", "\\\\host\\share", "=/etc/x", "file:///etc/x"] {
+            let left = inside_only(path);
+            assert!(!left.starts_with(['/', '\\']) && !left.contains("..") && !left.contains(":/") && !left.contains(":\\") && !left.contains("=/"), "{path}: {left}");
+        }
     }
 }
