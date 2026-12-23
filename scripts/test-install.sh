@@ -44,6 +44,13 @@ BLOOD_CC=$t/none run 0; has "CLANG IS MISSING"; ok "says that Clang is missing"
 BLOOD_CC=$t/fake/old-clang run 0; has "CLANG IS TOO OLD: this is 14"; ok "says that Clang is too old"
 run 0 uninstall; [ ! -e "$home" ] && [ ! -L "$bin/blood-anything" ] && [ -x "$BLOOD" ] || fail "uninstall left something, or took too much"; ok "uninstalls only its own files"
 run 0 uninstall; has "nothing of this script"; ok "uninstalls twice without harm"
+# A compiler of one's own, outside the folder: the link to it is ours, the compiler is not.
+run 0; [ "$(readlink "$bin/blood")" = "$BLOOD" ] || fail "no link to the compiler"
+(unset BLOOD; PATH=$bin:$PATH; run 0; has "kept      Blood 0.0.19"; "$bin/blood" --version | grep -q "^blood 0.0.19") || fail "a second install broke the link to the compiler"
+run 0 uninstall; [ ! -L "$bin/blood" ] && [ ! -L "$bin/blood-anything" ] && "$BLOOD" --version > /dev/null || fail "uninstall left a link, or took the compiler"
+ln -s "$BLOOD" "$bin/blood"; run 0; run 0 uninstall; [ -L "$bin/blood" ] || fail "uninstall removed a link it did not make"; rm "$bin/blood"
+run 0; ln -sf "$t/fake/clang" "$bin/blood"; run 0 uninstall; [ -L "$bin/blood" ] || fail "uninstall removed a link that was changed since"; rm "$bin/blood"
+ok "removes its link to a compiler of others, and no other link"
 # Two installations. The command that the script prints for the second is run later, when nothing is set any more.
 run 0; own=$t/own/tool
 BLOOD_ANYTHING_HOME=$own BLOOD_ANYTHING_BIN=$t/own/links run 0
@@ -72,7 +79,7 @@ PATH=$bin:$PATH
 blood --version
 blood-anything doctor
 cp -r examples/isqrt "$t/isqrt"; blood-anything -C "$t/isqrt" gate | tail -1 | tee "$t/out"; has PASS
-run 0; has "kept      Blood 0.0.19"
+run 0; has "kept      Blood 0.0.19"; blood --version || fail "a second install broke the link to the compiler"
 echo mine > "$home/blood-0.0.19/notes"
 run 0 uninstall; [ "$(find "$home" -type f)" = "$home/blood-0.0.19/notes" ] || fail "uninstall left something of the compiler, or took a file of others: $(find "$home" | head)"
 rm -r "$home"

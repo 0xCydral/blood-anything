@@ -34,14 +34,15 @@ is_blood() {
 # checked FILE SHA256
 checked() { printf '%s  %s\n' "$2" "$1" | sha256sum -c - > /dev/null 2>&1; }
 
+# our_link NAME: a link that this script made, by its own list, and that still points where it did then.
+our_link() { [ -L "$bin/$1" ] && grep -qxF "link $1 $(readlink "$bin/$1")" "$home/$mark"; }
+
 # link NAME TARGET: never replaces a file that is not a link of ours.
 link() {
-  if [ -e "$bin/$1" ] || [ -L "$bin/$1" ]; then
-    case "$(readlink "$bin/$1" 2> /dev/null)" in
-      "$home"/*) rm -f "$bin/$1" ;;
-      *) say "kept      $bin/$1, which is not from this script. Ours is $2"; return ;;
-    esac
-  fi
+  [ "$2" != "$bin/$1" ] || return 0  # the compiler was found through this very name
+  if our_link "$1"; then rm -f "$bin/$1"
+  elif [ -e "$bin/$1" ] || [ -L "$bin/$1" ]; then say "kept      $bin/$1, which is not from this script. Ours is $2"; return; fi
+  grep -qxF "link $1 $2" "$home/$mark" || say "link $1 $2" >> "$home/$mark"
   ln -s "$2" "$bin/$1"
 }
 
@@ -59,9 +60,7 @@ uninstall() {
   # The folder of the links is the one that was used then, whatever is set now.
   was=$(sed -n 's/^links in //p' "$home/$mark"); bin=${was:-$bin}
   for name in blood-anything blood; do
-    case "$(readlink "$bin/$name" 2> /dev/null)" in
-      "$home"/*) rm -f "$bin/$name"; say "removed   $bin/$name" ;;
-    esac
+    if our_link "$name"; then rm -f "$bin/$name"; say "removed   $bin/$name"; fi
   done
   remove_blood
   rm -rf "$home"/tmp-install.??????
@@ -175,7 +174,8 @@ main() {
   home=$(cd "$home" && pwd -P); bin=$(cd "$bin" && pwd)
   was=$(sed -n 's/^links in //p' "$home/$mark" 2> /dev/null) || was=
   [ -z "$was" ] || [ "$was" = "$bin" ] || stop "the links of this installation are in $was. Uninstall it first to move them."
-  { say "Made by install.sh of $REPO"; say "links in $bin"; } > "$home/$mark"
+  links=$(sed -n '/^link /p' "$home/$mark" 2> /dev/null) || links=
+  { say "Made by install.sh of $REPO"; say "links in $bin"; [ -z "$links" ] || say "$links"; } > "$home/$mark"
   temp=$(mktemp -d "$home/tmp-install.XXXXXX")
   trap 'rm -rf "$temp"' 0
   trap 'exit 1' HUP INT TERM
